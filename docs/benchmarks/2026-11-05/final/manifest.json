@@ -1,0 +1,72 @@
+{
+  "date": "2026-11-05",
+  "cpu": "Apple M5 Max",
+  "ram_bytes": 38654705664,
+  "os": "macOS 27.2 (26B123)",
+  "architecture": "arm64",
+  "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "trial_range": [
+    40,
+    46
+  ],
+  "trial_order_seed": "1651 + trial",
+  "notes": [
+    "Warm caches; no cold-launch claim.",
+    "No builds or vmmap sampling during measured trials.",
+    "Equal grid/font, unequal outer window pixel areas.",
+    "Raw CPU field renamed from cpu_ns to cpu_time_raw; values unchanged and not analyzed.",
+    "Warp Computer Use access denied; user manually ran one probe, stored separately in warp-manual-1.json.",
+    "Earlier trial set 30-36 is retained one directory above; results vary with desktop scheduling and driver allocation state."
+  ],
+  "binaries": {
+    "lyn_0_2_executable": {
+      "sha256": "7f1c5aad6d80deebdf554b3054acda93852e8ade46fe4b1cd5a864d8e630a499",
+      "bytes": 9021840
+    },
+    "lyn_0_1_executable": {
+      "sha256": "daca5c3462c893ddb365a4672ded3fc8dd137f458a12870e35a68f52ac4b2b46",
+      "bytes": 8988000
+    },
+    "ghostty_executable": {
+      "sha256": "4b30ac9b049cdf9eb75b6d8c7764856c2b882de97c688dce8a1b80916b55271b",
+      "bytes": 45165232
+    },
+    "lyn_0_2_bundle_executable": {
+      "sha256": "152e5e0482c090ad27a6b45c5ee6fb4b3ea39a3c9bcd5958e6ea7cee9c667667",
+      "bytes": 8969520
+    },
+    "measurement_probe": {
+      "sha256": "2186e994e4de017ec5df1a7a55e388bca417999960f016575eb2aa2415ab13be",
+      "bytes": 34760
+    }
+  },
+  "vendor_downloads": {
+    "ghostty": {
+      "version": "1.4.0",
+      "url": "https://release.files.ghostty.org/1.4.0/Ghostty.dmg",
+      "sha256": "3a02075dbd24318d778426af41dee5507d53ecc4578ede96912ec9ce6d18d3e8"
+    },
+    "warp": {
+      "version": "0.2026.11.03.17.08.stable_00",
+      "url": "https://app.warp.dev/download?package=dmg",
+      "sha256": "8a9d76225e851ef2f5c91fd973ec5425a80c09280d067808dc3ed105f8ad76be",
+      "measured": "One user-run existing-app trial, separate protocol and grid; startup unmeasured"
+    }
+  },
+  "source_sha256": {
+    "Cargo.lock": "97c73fa00fdfc0f130dd0d326377ea5093eca99977f0370c6355bd34b526d2cd",
+    "Cargo.toml": "ff0eb055df0526700f26e81ed4c53e7f719bbe955f0282255e178ea86bead61c",
+    "src/session.rs": "3958e6d935a04d2870d20c2e7cba2ac062e55fb0d89dc233c6e6cf18343afbd1",
+    "src/render.rs": "90a1c5532c412c8d146450e0f83dcad65147fe2265d77f1228a0463bde50839b",
+    "src/lib.rs": "8a99776fc85cdb755be6f73879db6fa9b1a734c66b1e944dea136186888e00f7",
+    "src/theme.rs": "a05084f89089f2384d81914e316271e2a25bde61009822a5356482bbc0ad75ce",
+    "src/main.rs": "804df445a1dc03c08ebf244c26cfe28cb67910b6d33bab6f12b451508b124f92",
+    "src/input.rs": "832007d32cac7af333e49557986720fe804614f86865dba86d0909c16d80a5d1",
+    "src/search.rs": "efffaaf76aecc7ab9248ab9a0f89bd62d04444c95d3cb6e5a68f0cdd0b10a635",
+    "src/app.rs": "0dc9b1e74ff889ae3da8327f61451ff7eaf4de34118dc9dc0045254ce9f2da68",
+    "src/settings.rs": "c9f9248f997579511a6b8c92af033566f91af434a45fab9e6650640692aa821d",
+    "src/bin/lyn-bench.rs": "439a092c39154dea8fc955043f0343e3c5942bff547d834d8648f70563a3bea3"
+  },
+  "stage": "Final packaged build after vectorized shell-marker scanning",
+  "measurement_probe_source_sha256": "577a932d494c36ba9ac2edb26af3ef44516ea611699506c6426f203d6d139189"
+}

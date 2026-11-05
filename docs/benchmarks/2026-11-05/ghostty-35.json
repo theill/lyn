@@ -1,0 +1,115 @@
+{
+  "terminal": "ghostty",
+  "trial": 35,
+  "command": [
+    "/tmp/lyn-benchmark-20261105/apps/Ghostty.app/Contents/MacOS/ghostty",
+    "--config-default-files=false",
+    "--shell-integration=none",
+    "--command=/bin/zsh",
+    "--font-family=Menlo",
+    "--font-size=14",
+    "--window-width=106",
+    "--window-height=31",
+    "--scrollback-limit=64000000",
+    "--window-save-state=never",
+    "--quit-after-last-window-closed=true",
+    "--confirm-close-surface=false",
+    "--working-directory=/tmp"
+  ],
+  "events": [
+    {
+      "event": "ready",
+      "rows": 31,
+      "cols": 106,
+      "pid": 53380,
+      "parent_ms": 187.270792
+    },
+    {
+      "event": "idle",
+      "parent_ms": 4650.204459,
+      "memory": {
+        "main": {
+          "pid": 53376,
+          "rss_bytes": 127598592,
+          "footprint_bytes": 230999336,
+          "cpu_time_raw": 7847778
+        },
+        "tree": [
+          {
+            "pid": 53376,
+            "rss_bytes": 127598592,
+            "footprint_bytes": 230999336,
+            "cpu_time_raw": 7847778
+          },
+          {
+            "pid": 53380,
+            "rss_bytes": 1900544,
+            "footprint_bytes": 1327464,
+            "cpu_time_raw": 456079
+          }
+        ],
+        "tree_footprint_bytes": 232326800
+      }
+    },
+    {
+      "event": "latency",
+      "phase": "idle",
+      "count": 1000,
+      "errors": 0,
+      "p50_us": 55.0,
+      "p95_us": 69.0,
+      "p99_us": 80.0,
+      "parent_ms": 6997.860375
+    },
+    {
+      "event": "throughput",
+      "bytes": 1320000,
+      "elapsed_ms": 41.456,
+      "parent_ms": 7039.289584
+    },
+    {
+      "event": "loaded",
+      "parent_ms": 9040.876417,
+      "memory": {
+        "main": {
+          "pid": 53376,
+          "rss_bytes": 145981440,
+          "footprint_bytes": 232441128,
+          "cpu_time_raw": 12694740
+        },
+        "tree": [
+          {
+            "pid": 53376,
+            "rss_bytes": 145981440,
+            "footprint_bytes": 232441128,
+            "cpu_time_raw": 12694740
+          },
+          {
+            "pid": 53380,
+            "rss_bytes": 1900544,
+            "footprint_bytes": 1327464,
+            "cpu_time_raw": 2114149
+          }
+        ],
+        "tree_footprint_bytes": 233768592
+      }
+    },
+    {
+      "event": "latency",
+      "phase": "after_20k_lines",
+      "count": 1000,
+      "errors": 0,
+      "p50_us": 57.0,
+      "p95_us": 71.0,
+      "p99_us": 84.0,
+      "parent_ms": 10387.352459
+    },
+    {
+      "event": "done",
+      "parent_ms": 10387.529875
+    }
+  ],
+  "started_at": 1793890228.64392,
+  "pid": 53376,
+  "startup_ready_ms": 187.270792
+}

@@ -1,0 +1,4 @@
+ZDOTDIR=$LYN_USER_ZDOTDIR
+[[ -r $ZDOTDIR/.zshrc ]] && source "$ZDOTDIR/.zshrc"
+export LYN_USER_ZDOTDIR=$ZDOTDIR
+export ZDOTDIR=$LYN_SHELL_DIR

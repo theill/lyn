@@ -1,0 +1,6 @@
+/target
+/dist
+.DS_Store
+
+# Generated icon comparison download bundles
+/assets/icon-concepts/*.zip

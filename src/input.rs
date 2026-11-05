@@ -1,0 +1,281 @@
+use alacritty_terminal::term::TermMode;
+use eframe::egui::{Key, Modifiers};
+
+pub fn key_bytes(key: Key, m: Modifiers, mode: TermMode, option_as_alt: bool) -> Option<Vec<u8>> {
+    if m.mac_cmd {
+        return None;
+    }
+    let modifier = 1 + u8::from(m.shift) + 2 * u8::from(m.alt) + 4 * u8::from(m.ctrl);
+    let arrow = match key {
+        Key::ArrowUp => Some('A'),
+        Key::ArrowDown => Some('B'),
+        Key::ArrowRight => Some('C'),
+        Key::ArrowLeft => Some('D'),
+        Key::Home => Some('H'),
+        Key::End => Some('F'),
+        _ => None,
+    };
+    if let Some(letter) = arrow {
+        return Some(
+            if m.alt && !m.ctrl && !m.shift && matches!(key, Key::ArrowLeft | Key::ArrowRight) {
+                if key == Key::ArrowLeft {
+                    b"\x1bb".to_vec()
+                } else {
+                    b"\x1bf".to_vec()
+                }
+            } else if modifier > 1 {
+                format!("\x1b[1;{modifier}{letter}").into_bytes()
+            } else if mode.contains(TermMode::APP_CURSOR) {
+                format!("\x1bO{letter}").into_bytes()
+            } else {
+                format!("\x1b[{letter}").into_bytes()
+            },
+        );
+    }
+    if m.ctrl {
+        let name = key.name();
+        if name.len() == 1 {
+            let b = name.as_bytes()[0].to_ascii_uppercase();
+            if (b'@'..=b'_').contains(&b) {
+                return Some(vec![b & 0x1f]);
+            }
+        }
+        match key {
+            Key::Space | Key::Num2 => return Some(vec![0]),
+            Key::OpenBracket => return Some(vec![27]),
+            Key::Backslash => return Some(vec![28]),
+            Key::CloseBracket => return Some(vec![29]),
+            Key::Num6 => return Some(vec![30]),
+            Key::Minus => return Some(vec![31]),
+            _ => {}
+        }
+    }
+    if modifier > 1 {
+        let function = match key {
+            Key::F1 => Some('P'),
+            Key::F2 => Some('Q'),
+            Key::F3 => Some('R'),
+            Key::F4 => Some('S'),
+            _ => None,
+        };
+        if let Some(c) = function {
+            return Some(format!("\x1b[1;{modifier}{c}").into_bytes());
+        }
+        let number = match key {
+            Key::Insert => Some(2),
+            Key::Delete => Some(3),
+            Key::PageUp => Some(5),
+            Key::PageDown => Some(6),
+            Key::F5 => Some(15),
+            Key::F6 => Some(17),
+            Key::F7 => Some(18),
+            Key::F8 => Some(19),
+            Key::F9 => Some(20),
+            Key::F10 => Some(21),
+            Key::F11 => Some(23),
+            Key::F12 => Some(24),
+            _ => None,
+        };
+        if let Some(n) = number {
+            return Some(format!("\x1b[{n};{modifier}~").into_bytes());
+        }
+    }
+    let sequence: &[u8] = match key {
+        Key::Enter if m.alt => b"\x1b\r",
+        Key::Enter => b"\r",
+        Key::Space if m.alt && option_as_alt => b"\x1b ",
+        Key::Backspace if m.ctrl => b"\x08",
+        Key::Backspace if m.alt => b"\x1b\x7f",
+        Key::Backspace => b"\x7f",
+        Key::Tab if m.shift => b"\x1b[Z",
+        Key::Tab => b"\t",
+        Key::Escape => b"\x1b",
+        Key::Insert => b"\x1b[2~",
+        Key::Delete => b"\x1b[3~",
+        Key::PageUp => b"\x1b[5~",
+        Key::PageDown => b"\x1b[6~",
+        Key::F1 => b"\x1bOP",
+        Key::F2 => b"\x1bOQ",
+        Key::F3 => b"\x1bOR",
+        Key::F4 => b"\x1bOS",
+        Key::F5 => b"\x1b[15~",
+        Key::F6 => b"\x1b[17~",
+        Key::F7 => b"\x1b[18~",
+        Key::F8 => b"\x1b[19~",
+        Key::F9 => b"\x1b[20~",
+        Key::F10 => b"\x1b[21~",
+        Key::F11 => b"\x1b[23~",
+        Key::F12 => b"\x1b[24~",
+        _ => {
+            if option_as_alt && m.alt && key.name().len() == 1 {
+                let c = if m.shift {
+                    key.name().to_uppercase()
+                } else {
+                    key.name().to_lowercase()
+                };
+                return Some(format!("\x1b{c}").into_bytes());
+            }
+            return None;
+        }
+    };
+    Some(sequence.to_vec())
+}
+pub fn paste_bytes(text: &str, mode: TermMode) -> Vec<u8> {
+    // Remove escape characters so pasted text cannot terminate bracketed paste early.
+    let text = text
+        .replace(['\x1b', '\0'], "")
+        .replace("\r\n", "\n")
+        .replace('\r', "\n");
+    if mode.contains(TermMode::BRACKETED_PASTE) {
+        format!("\x1b[200~{text}\x1b[201~").into_bytes()
+    } else {
+        text.replace('\n', "\r").into_bytes()
+    }
+}
+pub fn mouse_report(
+    button: u8,
+    column: usize,
+    row: usize,
+    release: bool,
+    mode: TermMode,
+) -> Option<Vec<u8>> {
+    if mode.contains(TermMode::SGR_MOUSE) {
+        Some(
+            format!(
+                "\x1b[<{};{};{}{}",
+                button,
+                column + 1,
+                row + 1,
+                if release { 'm' } else { 'M' }
+            )
+            .into_bytes(),
+        )
+    } else if mode.contains(TermMode::UTF8_MOUSE) && column < 2015 && row < 2015 {
+        let button = 32 + if release { 3 | (button & 28) } else { button };
+        Some(
+            format!(
+                "\x1b[M{}{}{}",
+                char::from(button),
+                char::from_u32(33 + column as u32)?,
+                char::from_u32(33 + row as u32)?
+            )
+            .into_bytes(),
+        )
+    } else if !mode.contains(TermMode::UTF8_MOUSE) && column < 223 && row < 223 {
+        Some(vec![
+            27,
+            b'[',
+            b'M',
+            32 + if release { 3 | (button & 28) } else { button },
+            33 + column as u8,
+            33 + row as u8,
+        ])
+    } else {
+        None
+    }
+}
+pub fn mouse_modifiers(modifiers: Modifiers) -> u8 {
+    (u8::from(modifiers.shift) * 4)
+        | (u8::from(modifiers.alt) * 8)
+        | (u8::from(modifiers.ctrl) * 16)
+}
+/// Keep shell keys out of egui focus navigation (especially Tab and arrow keys).
+pub fn capture_terminal_events(events: &mut Vec<eframe::egui::Event>) -> Vec<eframe::egui::Event> {
+    use eframe::egui::Event;
+    let mut captured = Vec::new();
+    events.retain(|event| {
+        let take = match event {
+            Event::Key { modifiers, .. } => !modifiers.mac_cmd,
+            Event::Text(_)
+            | Event::Paste(_)
+            | Event::Copy
+            | Event::Ime(_)
+            | Event::WindowFocused(_) => true,
+            _ => false,
+        };
+        if take {
+            captured.push(event.clone());
+        }
+        !take
+    });
+    captured
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn modified_function_keys_and_navigation() {
+        assert_eq!(
+            key_bytes(Key::F1, Modifiers::CTRL, TermMode::empty(), false).unwrap(),
+            b"\x1b[1;5P"
+        );
+        assert_eq!(
+            key_bytes(Key::F12, Modifiers::SHIFT, TermMode::empty(), false).unwrap(),
+            b"\x1b[24;2~"
+        );
+        assert_eq!(
+            key_bytes(Key::Delete, Modifiers::CTRL, TermMode::empty(), false).unwrap(),
+            b"\x1b[3;5~"
+        );
+        assert_eq!(
+            key_bytes(Key::Space, Modifiers::ALT, TermMode::empty(), true).unwrap(),
+            b"\x1b "
+        );
+    }
+    #[test]
+    fn cursor_modes_and_modifiers() {
+        assert_eq!(
+            key_bytes(Key::ArrowUp, Modifiers::NONE, TermMode::empty(), false).unwrap(),
+            b"\x1b[A"
+        );
+        assert_eq!(
+            key_bytes(Key::ArrowUp, Modifiers::NONE, TermMode::APP_CURSOR, false).unwrap(),
+            b"\x1bOA"
+        );
+        assert_eq!(
+            key_bytes(Key::C, Modifiers::CTRL, TermMode::empty(), false).unwrap(),
+            [3]
+        );
+        assert_eq!(
+            key_bytes(Key::ArrowRight, Modifiers::SHIFT, TermMode::empty(), false).unwrap(),
+            b"\x1b[1;2C"
+        );
+    }
+    #[test]
+    fn bracketed_paste_cannot_be_terminated_by_clipboard() {
+        assert_eq!(
+            paste_bytes("echo ok\x1b[201~\r\n", TermMode::BRACKETED_PASTE),
+            b"\x1b[200~echo ok[201~\n\x1b[201~"
+        );
+    }
+    #[test]
+    fn sgr_mouse_coordinates_are_one_based() {
+        assert_eq!(
+            mouse_report(0, 0, 4, false, TermMode::SGR_MOUSE).unwrap(),
+            b"\x1b[<0;1;5M"
+        );
+        assert_eq!(
+            mouse_report(0, 0, 4, true, TermMode::SGR_MOUSE).unwrap(),
+            b"\x1b[<0;1;5m"
+        );
+    }
+    #[test]
+    fn mouse_buttons_modifiers_and_extended_coordinates() {
+        let modifiers = mouse_modifiers(Modifiers::CTRL | Modifiers::ALT);
+        assert_eq!(modifiers, 24);
+        assert_eq!(
+            mouse_report(2 | modifiers, 4, 8, true, TermMode::SGR_MOUSE).unwrap(),
+            b"\x1b[<26;5;9m"
+        );
+        assert_eq!(
+            mouse_report(2 | modifiers, 4, 8, true, TermMode::empty()).unwrap(),
+            [27, 91, 77, 59, 37, 41]
+        );
+        assert_eq!(
+            mouse_report(1, 300, 8, false, TermMode::UTF8_MOUSE).unwrap(),
+            "\x1b[M!ō)".as_bytes()
+        );
+        assert!(mouse_report(0, 2015, 0, false, TermMode::UTF8_MOUSE).is_none());
+    }
+}

@@ -1,0 +1,9 @@
+Lyn terminal-core benchmark · aarch64 · 0.1.0
+5 runs; median; parser + bounded command capture; 120 × 40; 20,000 history lines
+
+plain    byte dispatch       91.5 MiB/s     118.80 ms   10.9 MiB
+plain    8 KiB batches      187.2 MiB/s      58.07 ms   10.9 MiB
+ANSI     byte dispatch       96.0 MiB/s     141.08 ms   13.5 MiB
+ANSI     8 KiB batches      158.8 MiB/s      85.30 ms   13.5 MiB
+Unicode  byte dispatch       80.1 MiB/s     171.46 ms   13.7 MiB
+Unicode  8 KiB batches      199.7 MiB/s      68.76 ms   13.7 MiB

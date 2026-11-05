@@ -1,0 +1,109 @@
+# Lyn
+
+**A quiet, quick terminal for macOS.** Lyn is Danish for lightning.
+
+Written in Rust, with a Metal renderer, native macOS windows, and a real PTY. Inspired by Ghostty's restraint and Warp's command workflow. No AI, accounts, telemetry, web views, or network service.
+
+![Lyn](docs/lyn.png)
+
+## Run the Mac app
+
+Open `dist/Lyn.app`, or drag it into Applications. The bundled build targets Apple Silicon. It is locally ad-hoc signed, not Developer ID signed or notarized for distribution to other Macs.
+
+```sh
+open dist/Lyn.app
+```
+
+macOS controls access to protected folders separately. The app includes folder-access descriptions; you decide whether to grant access when macOS asks. During validation, a script inside Documents stalled in the OS file-open call and was interrupted successfully; the same script ran from `/tmp` in 11 ms. Folder-access behavior still needs validation after your permission choice.
+
+Or build it yourself with Rust 1.88+ and Xcode Command Line Tools:
+
+```sh
+cargo run --release -- --directory "$HOME"
+./scripts/bundle.sh
+```
+
+The bundle script produces `dist/Lyn.app` and `dist/Lyn-macOS.zip`. It requires Xcode with the macOS 26 SDK or newer (for native SwiftUI Settings), Python 3, `sips`, `iconutil`, and `codesign`. Fonts are read from macOS at runtime and are not redistributed. `Cargo.lock` pins dependencies.
+
+## What works
+
+- Real login shells, normal shell configuration, Ctrl-C/Ctrl-D, Tab completion, vim, alternate-screen applications, ANSI/256/truecolor output, wide characters and combining marks.
+- Automatic workspace restoration: tabs, each pane’s folder, split proportions, active tab/pane, custom names, and color dots survive quitting. Fresh shells start in the saved folders; running programs and scrollback are not restored.
+- Tabs and up to four nested split panes per tab. Split the focused pane right or below without rearranging other panes.
+- A zsh command journal with exit status, duration, directory, copy command, insert for editing, and captured output with copy support.
+- Up to 500 journal entries and 32 KiB of captured output per command. Truncation is visible. Captured output is reconstructed at 120 columns and is intended for ordinary command output, not a replay of interactive applications.
+- 20,000 scrollback lines by default, configurable up to 100,000.
+- Cancellable background scrollback search, including matches across soft-wrapped lines and history outside the viewport. Results refresh as output changes and are capped at the 2,000 most recent matches. Queries are limited to 4,096 characters.
+- Mouse selection, double-click word selection, triple-click line selection, clipboard copy/paste, wheel scrolling, SGR/legacy/UTF-8 mouse reporting with left, middle, right buttons and modifiers, and Shift to select instead of sending mouse input to applications.
+- ⌘-click HTTP(S) OSC 8 links, modified function keys and navigation keys.
+- Bracketed paste, with a preview before multi-line paste into programs that haven't enabled it. Pasting is capped at 1 MiB.
+- System Menlo terminal text, San Francisco interface text, system Unicode fallback, steady cursor, command palette, and native SwiftUI Settings.
+
+The command journal is local to each pane and kept only in memory. Your shell may independently persist its own history. Shell integration uses files in `~/Library/Application Support/Lyn/shell`; it sources your existing zsh startup files and does not edit them. Other shells work as terminals without the journal. SSH sessions do not automatically install remote integration.
+
+Workspace changes are saved in the background to `~/Library/Application Support/Lyn/workspace.json`, with an immediate flush on quit. Closing a pane removes it from the saved workspace. Unavailable folders fall back to your home directory. Invalid workspace files are preserved without overwriting them. An explicit `--directory PATH` launch starts an isolated workspace without restoring or replacing the normal saved workspace.
+
+## Keyboard
+
+| Shortcut | Action |
+| --- | --- |
+| ⌘T | New tab, inheriting the current directory |
+| ⌘⇧R | Rename tab and choose its color |
+| ⌘W | Close active pane |
+| ⌘D / ⌘⇧D | Split right / below |
+| ⌘⌥+ / ⌘⌥− | Grow / shrink the focused pane by 40 points |
+| ⌘⌥← / ⌘⌥→ | Focus pane to the left / right |
+| ⌘⌥↑ / ⌘⌥↓ | Focus pane above / below |
+| ⌘⇧→ | Focus pane to the right (alternate shortcut) |
+| ⌘1…9 | Select tab |
+| ⌘⇧[ / ⌘⇧] | Previous / next tab (also accepts { / }) |
+| ⌘P | Command palette |
+| ⌘F | Search scrollback |
+| ⌘⇧H | Toggle command journal |
+| ⌘C / ⌘V | Copy selection / paste |
+| ⌘K | Send Ctrl-L to the shell |
+| ⌘+ / ⌘− / ⌘0 | Increase / decrease / reset text size |
+| ⌘, | Settings |
+| Shift-PageUp / Shift-PageDown | Scrollback by page |
+| Esc | Return from scrollback or dismiss search |
+
+Double-click a tab (or right-click it) to edit its name and color in a native sheet. Choose from six muted colors or None; only a small dot beside the tab title changes. Leave the name empty to restore the current folder title. Custom names and colors last for the lifetime of the tab, including across pane splits and directory changes.
+
+Drag any split divider to resize it. ⌘⌥+ / ⌘⌥− adjust the focused pane at its nearest split by 40 logical pixels (macOS points), with minimum pane sizes of 120 points wide and 80 points tall when space permits. Split proportions survive window resizing.
+
+Pane navigation follows the visible layout and stops at the edge without wrapping. Each split divides only the focused pane in half; closing a pane expands its sibling into the freed space. Closing a pane with a running journal command asks for confirmation. macOS Quit ends all sessions. Your shell's Option key behavior is preserved by default; enable Option-as-Alt in Settings if you use Meta shortcuts.
+
+Settings open in a separate native macOS window with Appearance, Terminal, and Keyboard sections. The sidebar uses Liquid Glass on macOS 26 and newer, with native vibrancy on older systems. The SwiftUI library loads only when Settings or the command palette first opens; the terminal remains Rust / Metal. Text size, the journal, and Option-as-Alt update immediately. Shell and scrollback changes apply to new sessions. Settings are saved atomically to `~/Library/Application Support/Lyn/config.toml`. The bundle includes `Contents/Frameworks/libLynSettings.dylib`; direct Cargo builds find the library in their build output.
+
+## Speed and validation
+
+See [PERFORMANCE.md](docs/PERFORMANCE.md) for methodology, measurements, and boundaries. The important implementation choices are:
+
+- Blocking PTY reads and input queues: no idle polling loop.
+- Batched parsing on a separate thread, bounded lock durations, and coalesced redraw requests.
+- Only the visible viewport is snapshotted. Layout and paint shapes are cached until output, selection, size, or font changes.
+- ASCII runs share text layouts instead of issuing one layout per cell. Wide glyphs retain terminal-cell positioning.
+- Immutable completed transcripts are shared; the journal is refreshed by revision instead of copied every frame.
+- Memory-mapped system fonts shared for the process lifetime; no duplicated font-file buffers.
+- Keyboard dispatch before UI layout and immediate, coalesced output redraw requests.
+- Metal presentation with a single queued frame, release LTO, and a stripped executable.
+
+```sh
+cargo test
+cargo clippy --all-targets -- -D warnings
+cargo run --release --bin lyn-bench
+```
+
+Tests cover parser behavior, input routing, scrollback bounds, real PTY execution/resizing/interrupts, synchronized-output timeout recovery, bounded command transcripts, and cached rendering. Live Mac checks covered zsh, Tab completion, vim editing and exit, tabs/splits, palette, search, Unicode, and output inspection.
+
+## Honest limits
+
+This is a working 0.2 release. A reproducible comparison against Lyn 0.1 and Ghostty 1.4 is recorded in [PERFORMANCE.md](docs/PERFORMANCE.md), including startup readiness, PTY response times, RSS, and physical footprint. Superiority over both Ghostty and Warp has **not** been established. Warp access was blocked by the Computer Use tool; a separate user-run probe supplied one exploratory memory/PTY result at a different grid size. Warp startup and real key-to-visible-pixel latency remain unmeasured.
+
+Still missing: Kitty graphics/keyboard protocol, Sixel, rich emoji, comprehensive complex-script shaping, full terminal-content accessibility, automatic session restoration, arbitrary nested/resizable split layouts, and exhaustive keyboard/mouse compatibility coverage. IME commit/preedit plumbing exists, but needs native input-method validation. The macOS menu currently uses the toolkit's basic application menu.
+
+The terminal core is [Alacritty Terminal](https://docs.rs/alacritty_terminal/0.26.0/alacritty_terminal/), PTYs use [portable-pty](https://docs.rs/portable-pty/0.9.0/portable_pty/), and the UI uses [egui/eframe](https://docs.rs/eframe/0.33.3/eframe/). Upstream notices are included in the app's Resources/Licenses directory. Lyn's source is MIT licensed.
+
+Native Settings and command-palette regression checks (mock persistence; no user settings changed): `./scripts/test-native-settings.sh`.
+
+The ⌘P command palette is a native SwiftUI glass panel with immediate search focus, command aliases, arrow-key selection, Return to run, and Escape or a second ⌘P to dismiss. It closes when focus leaves the panel. Its command catalog comes from the Rust action dispatcher.

@@ -1,0 +1,32 @@
+[
+  {
+    "variant": "before",
+    "trial": 0,
+    "output": "Lyn terminal-core benchmark \u00b7 aarch64 \u00b7 0.2.0\n5 runs; median; parser + bounded command capture; 120 \u00d7 40; 20,000 history lines\n\nplain    byte dispatch       96.5 MiB/s     112.70 ms   10.9 MiB\nplain    8 KiB batches      190.5 MiB/s      57.06 ms   10.9 MiB\nANSI     byte dispatch      101.9 MiB/s     132.86 ms   13.5 MiB\nANSI     8 KiB batches      164.7 MiB/s      82.23 ms   13.5 MiB\nUnicode  byte dispatch       87.7 MiB/s     156.53 ms   13.7 MiB\nUnicode  8 KiB batches      209.6 MiB/s      65.50 ms   13.7 MiB\n"
+  },
+  {
+    "variant": "after",
+    "trial": 0,
+    "output": "Lyn terminal-core benchmark \u00b7 aarch64 \u00b7 0.2.0\n5 runs; median; parser + bounded command capture; 120 \u00d7 40; 20,000 history lines\n\nplain    byte dispatch       98.3 MiB/s     110.58 ms   10.9 MiB\nplain    8 KiB batches      234.8 MiB/s      46.31 ms   10.9 MiB\nANSI     byte dispatch      105.1 MiB/s     128.90 ms   13.5 MiB\nANSI     8 KiB batches      183.3 MiB/s      73.88 ms   13.5 MiB\nUnicode  byte dispatch       87.3 MiB/s     157.32 ms   13.7 MiB\nUnicode  8 KiB batches      247.1 MiB/s      55.57 ms   13.7 MiB\n"
+  },
+  {
+    "variant": "after",
+    "trial": 1,
+    "output": "Lyn terminal-core benchmark \u00b7 aarch64 \u00b7 0.2.0\n5 runs; median; parser + bounded command capture; 120 \u00d7 40; 20,000 history lines\n\nplain    byte dispatch       96.1 MiB/s     113.15 ms   10.9 MiB\nplain    8 KiB batches      230.3 MiB/s      47.22 ms   10.9 MiB\nANSI     byte dispatch      104.6 MiB/s     129.51 ms   13.5 MiB\nANSI     8 KiB batches      181.9 MiB/s      74.46 ms   13.5 MiB\nUnicode  byte dispatch       87.8 MiB/s     156.37 ms   13.7 MiB\nUnicode  8 KiB batches      251.2 MiB/s      54.67 ms   13.7 MiB\n"
+  },
+  {
+    "variant": "before",
+    "trial": 1,
+    "output": "Lyn terminal-core benchmark \u00b7 aarch64 \u00b7 0.2.0\n5 runs; median; parser + bounded command capture; 120 \u00d7 40; 20,000 history lines\n\nplain    byte dispatch       94.8 MiB/s     114.68 ms   10.9 MiB\nplain    8 KiB batches      182.4 MiB/s      59.62 ms   10.9 MiB\nANSI     byte dispatch       95.7 MiB/s     141.46 ms   13.5 MiB\nANSI     8 KiB batches      167.4 MiB/s      80.89 ms   13.5 MiB\nUnicode  byte dispatch       86.3 MiB/s     159.19 ms   13.7 MiB\nUnicode  8 KiB batches      208.5 MiB/s      65.88 ms   13.7 MiB\n"
+  },
+  {
+    "variant": "after",
+    "trial": 2,
+    "output": "Lyn terminal-core benchmark \u00b7 aarch64 \u00b7 0.2.0\n5 runs; median; parser + bounded command capture; 120 \u00d7 40; 20,000 history lines\n\nplain    byte dispatch       97.5 MiB/s     111.46 ms   10.9 MiB\nplain    8 KiB batches      231.6 MiB/s      46.94 ms   10.9 MiB\nANSI     byte dispatch      104.6 MiB/s     129.41 ms   13.5 MiB\nANSI     8 KiB batches      182.3 MiB/s      74.27 ms   13.5 MiB\nUnicode  byte dispatch       92.9 MiB/s     147.82 ms   13.7 MiB\nUnicode  8 KiB batches      253.5 MiB/s      54.17 ms   13.7 MiB\n"
+  },
+  {
+    "variant": "before",
+    "trial": 2,
+    "output": "Lyn terminal-core benchmark \u00b7 aarch64 \u00b7 0.2.0\n5 runs; median; parser + bounded command capture; 120 \u00d7 40; 20,000 history lines\n\nplain    byte dispatch       98.6 MiB/s     110.23 ms   10.9 MiB\nplain    8 KiB batches      199.4 MiB/s      54.52 ms   10.9 MiB\nANSI     byte dispatch      103.0 MiB/s     131.46 ms   13.5 MiB\nANSI     8 KiB batches      167.3 MiB/s      80.93 ms   13.5 MiB\nUnicode  byte dispatch       86.7 MiB/s     158.42 ms   13.7 MiB\nUnicode  8 KiB batches      209.8 MiB/s      65.46 ms   13.7 MiB\n"
+  }
+]

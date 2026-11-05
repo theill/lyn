@@ -1,0 +1,90 @@
+{
+  "method": "Ten concepts generated with the built-in image_gen tool; installed icon drawn with AppKit in scripts/icon.swift.",
+  "concepts": [
+    {
+      "file": "01-fold",
+      "name": "Fold",
+      "prompt": "Use case: logo-brand. Asset: a polished macOS Dock application icon for Lyn, a fast Rust terminal whose Danish name means lightning. Original standalone icon concept, not a copy of any existing app. Square composition, front-facing orthographic view, one rounded-square tile occupying about 84% of the canvas with generous transparent margins. Bold recognisable silhouette readable at 32 pixels. Beautiful restrained Danish industrial design, precise edges, intentional proportions, subtle depth where appropriate. No words, no letters except an explicitly requested L, no labels, no numbers, no watermark, no surrounding scene, no mockup device. Transparent outside the tile. A single sculptural lightning bolt made from a folded strip of warm electric-yellow anodized metal. The central fold reveals a subtly darker gold side plane. Deep midnight navy matte rounded-square tile, restrained bevel, dramatic but soft studio light from upper left. The bolt is large, spare, asymmetric, confident; no glow effects.",
+      "source": "/Users/theill/.codex/generated_images/01a1abf6-9a1e-7351-bad2-f33bd9b00d0b/exec-6b1b9ea3-a931-4ca3-8d49-20b7a12df358.png",
+      "finalFile": "01-fold.png"
+    },
+    {
+      "file": "02-prompt",
+      "name": "Prompt",
+      "prompt": "Use case: logo-brand. Asset: a polished macOS Dock application icon for Lyn, a fast Rust terminal whose Danish name means lightning. Original standalone icon concept, not a copy of any existing app. Square composition, front-facing orthographic view, one rounded-square tile occupying about 84% of the canvas with generous transparent margins. Bold recognisable silhouette readable at 32 pixels. Beautiful restrained Danish industrial design, precise edges, intentional proportions, subtle depth where appropriate. No words, no letters except an explicitly requested L, no labels, no numbers, no watermark, no surrounding scene, no mockup device. Transparent outside the tile. A vermilion-red ceramic rounded-square tile with an unusually elegant warm-ivory terminal prompt symbol: a large geometric right-facing chevron and a separate short horizontal cursor beneath and to its right. Flat graphic clarity with very subtle ceramic edge depth. Strong Swiss/Danish graphic composition, tactile, friendly, no text.",
+      "source": "/Users/theill/.codex/generated_images/01a1abf6-9a1e-7351-bad2-f33bd9b00d0b/exec-c22d70f7-7bd9-440c-9289-b6e6bbbf497a.png",
+      "finalFile": "02-prompt.png"
+    },
+    {
+      "file": "03-monogram",
+      "name": "Monogram",
+      "prompt": "Use case: logo-brand. Asset: a polished macOS Dock application icon for Lyn, a fast Rust terminal whose Danish name means lightning. Original standalone icon concept, not a copy of any existing app. Square composition, front-facing orthographic view, one rounded-square tile occupying about 84% of the canvas with generous transparent margins. Bold recognisable silhouette readable at 32 pixels. Beautiful restrained Danish industrial design, precise edges, intentional proportions, subtle depth where appropriate. No words, no letters except an explicitly requested L, no labels, no numbers, no watermark, no surrounding scene, no mockup device. Transparent outside the tile. A sculptural capital L carved as a single block of frosted cobalt-blue glass on a warm porcelain-white rounded-square tile. An angular diagonal notch in the L hints at lightning. The letter is unmistakably L, minimal, dimensional, clean, premium, tiny soft contact shadow, no distracting glass rainbow.",
+      "source": "/Users/theill/.codex/generated_images/01a1abf6-9a1e-7351-bad2-f33bd9b00d0b/exec-d977fc59-abe6-49c0-9eb5-e03e7b3adee5.png",
+      "finalFile": "03-monogram-clean.png",
+      "cleanSource": "/Users/theill/.codex/generated_images/01a1abf6-9a1e-7351-bad2-f33bd9b00d0b/exec-bc71ecc6-2a31-4a73-8ff2-70f6b5567898.png",
+      "refinementPrompt": "Preserve the existing icon exactly; remove all stray pixels, white flecks and halos outside the rounded-square perimeter; maintain clean antialiased transparent edges."
+    },
+    {
+      "file": "04-current",
+      "name": "Current",
+      "prompt": "Use case: logo-brand. Asset: a polished macOS Dock application icon for Lyn, a fast Rust terminal whose Danish name means lightning. Original standalone icon concept, not a copy of any existing app. Square composition, front-facing orthographic view, one rounded-square tile occupying about 84% of the canvas with generous transparent margins. Bold recognisable silhouette readable at 32 pixels. Beautiful restrained Danish industrial design, precise edges, intentional proportions, subtle depth where appropriate. No words, no letters except an explicitly requested L, no labels, no numbers, no watermark, no surrounding scene, no mockup device. Transparent outside the tile. A continuous thick turquoise enamel path forming one angular electric pulse: horizontal start, sharp upward diagonal, sharp downward diagonal, horizontal finish. It reads as fast flowing current and an abstract terminal waveform. Dark forest-teal rounded-square tile, planar graphic symbol with a fine subtle bevel. Calm, balanced, compact, minimal.",
+      "source": "/Users/theill/.codex/generated_images/01a1abf6-9a1e-7351-bad2-f33bd9b00d0b/exec-93c6312b-db71-4d37-b2eb-d131ed769455.png",
+      "finalFile": "04-current.png"
+    },
+    {
+      "file": "05-fjord",
+      "name": "Fjord",
+      "prompt": "Use case: logo-brand. Asset: a polished macOS Dock application icon for Lyn, a fast Rust terminal whose Danish name means lightning. Original standalone icon concept, not a copy of any existing app. Square composition, front-facing orthographic view, one rounded-square tile occupying about 84% of the canvas with generous transparent margins. Bold recognisable silhouette readable at 32 pixels. Beautiful restrained Danish industrial design, precise edges, intentional proportions, subtle depth where appropriate. No words, no letters except an explicitly requested L, no labels, no numbers, no watermark, no surrounding scene, no mockup device. Transparent outside the tile. An abstract fjord cut into a midnight-blue rounded-square tile: two bold angular blue planes divide around a narrow luminous ice-white zigzag channel, which also reads as a lightning bolt in negative space. Only three large planar shapes, no realistic landscape or small details. Deep-blue and glacier-cyan graphic Nordic calm, perfectly legible silhouette.",
+      "source": "/Users/theill/.codex/generated_images/01a1abf6-9a1e-7351-bad2-f33bd9b00d0b/exec-aa91d133-abb9-4709-bbeb-065bb32389e1.png",
+      "finalFile": "05-fjord.png"
+    },
+    {
+      "file": "06-ember",
+      "name": "Ember",
+      "prompt": "Use case: logo-brand. Asset: a polished macOS Dock application icon for Lyn, a fast Rust terminal whose Danish name means lightning. Original standalone icon concept, not a copy of any existing app. Square composition, front-facing orthographic view, one rounded-square tile occupying about 84% of the canvas with generous transparent margins. Bold recognisable silhouette readable at 32 pixels. Beautiful restrained Danish industrial design, precise edges, intentional proportions, subtle depth where appropriate. No words, no letters except an explicitly requested L, no labels, no numbers, no watermark, no surrounding scene, no mockup device. Transparent outside the tile. A thick rounded-square block of brushed warm copper with softly chamfered edges. A single compact off-white lightning bolt is deeply inlaid into the copper face, dark fine inner shadow. Burnt-orange and pale ivory palette, exceptional industrial precision, hardware-tool personality, warm understated metal, no glossy plastic, no surrounding background.",
+      "source": "/Users/theill/.codex/generated_images/01a1abf6-9a1e-7351-bad2-f33bd9b00d0b/exec-80a68ba3-3fb9-4de4-b6e4-96a4682b2bb2.png",
+      "finalFile": "06-ember.png"
+    },
+    {
+      "file": "07-paper",
+      "name": "Paper",
+      "prompt": "Use case: logo-brand. Asset: a polished macOS Dock application icon for Lyn, a fast Rust terminal whose Danish name means lightning. Original standalone icon concept, not a copy of any existing app. Square composition, front-facing orthographic view, one rounded-square tile occupying about 84% of the canvas with generous transparent margins. Bold recognisable silhouette readable at 32 pixels. Beautiful restrained Danish industrial design, precise edges, intentional proportions, subtle depth where appropriate. No words, no letters except an explicitly requested L, no labels, no numbers, no watermark, no surrounding scene, no mockup device. Transparent outside the tile. An elegant folded-paper lightning symbol in warm ivory, resting on a muted slate-blue rounded-square tile. Exactly three large origami planes, subtle paper grain and soft dimensional shadows. The fold forms a clean asymmetric zigzag with a beautiful broad silhouette. Quiet Scandinavian stationery aesthetic, crisp and tactile, no fine detail or text.",
+      "source": "/Users/theill/.codex/generated_images/01a1abf6-9a1e-7351-bad2-f33bd9b00d0b/exec-7abf8c87-216c-4f55-9e46-fb6a39635ac1.png",
+      "finalFile": "07-paper.png"
+    },
+    {
+      "file": "08-split",
+      "name": "Split",
+      "prompt": "Use case: logo-brand. Asset: a polished macOS Dock application icon for Lyn, a fast Rust terminal whose Danish name means lightning. Original standalone icon concept, not a copy of any existing app. Square composition, front-facing orthographic view, one rounded-square tile occupying about 84% of the canvas with generous transparent margins. Bold recognisable silhouette readable at 32 pixels. Beautiful restrained Danish industrial design, precise edges, intentional proportions, subtle depth where appropriate. No words, no letters except an explicitly requested L, no labels, no numbers, no watermark, no surrounding scene, no mockup device. Transparent outside the tile. Two offset rectangular terminal panes on a deep charcoal rounded-square tile, one large pale-lavender pane behind and a smaller cornflower-blue pane in front. A thin diagonal gap between the panels forms a sharp lightning gesture. No tiny window controls or text. Architectural, crisp, shallow extruded forms, ingenious overlapping geometry, restrained light.",
+      "source": "/Users/theill/.codex/generated_images/01a1abf6-9a1e-7351-bad2-f33bd9b00d0b/exec-b5be64e6-c304-4be9-a2d3-e1d2b26d1050.png",
+      "finalFile": "08-split.png"
+    },
+    {
+      "file": "09-cursor",
+      "name": "Cursor",
+      "prompt": "Use case: logo-brand. Asset: a polished macOS Dock application icon for Lyn, a fast Rust terminal whose Danish name means lightning. Original standalone icon concept, not a copy of any existing app. Square composition, front-facing orthographic view, one rounded-square tile occupying about 84% of the canvas with generous transparent margins. Bold recognisable silhouette readable at 32 pixels. Beautiful restrained Danish industrial design, precise edges, intentional proportions, subtle depth where appropriate. No words, no letters except an explicitly requested L, no labels, no numbers, no watermark, no surrounding scene, no mockup device. Transparent outside the tile. Extremely minimal high-contrast icon: a chunky acid-lime block cursor with one sharply sliced diagonal corner, sitting slightly right of center on an almost-black graphite rounded-square tile. A short small matching horizontal bar to its left creates a subtle terminal prompt rhythm. Flat bold geometry with finely controlled embossed depth; austere, fast, distinctive, no glow or neon haze.",
+      "source": "/Users/theill/.codex/generated_images/01a1abf6-9a1e-7351-bad2-f33bd9b00d0b/exec-6938e0f8-5ba1-4040-9fb4-df0ce66f7c86.png",
+      "finalFile": "09-cursor.png"
+    },
+    {
+      "file": "10-swallow",
+      "name": "Swallow",
+      "prompt": "Use case: logo-brand. Asset: a polished macOS Dock application icon for Lyn, a fast Rust terminal whose Danish name means lightning. Original standalone icon concept, not a copy of any existing app. Square composition, front-facing orthographic view, one rounded-square tile occupying about 84% of the canvas with generous transparent margins. Bold recognisable silhouette readable at 32 pixels. Beautiful restrained Danish industrial design, precise edges, intentional proportions, subtle depth where appropriate. No words, no letters except an explicitly requested L, no labels, no numbers, no watermark, no surrounding scene, no mockup device. Transparent outside the tile. A stylized swift swallow bird built from just three bold dark-indigo geometric shapes, sweeping diagonally upward with a forked tail and one long lightning-shaped wing. Warm ivory rounded-square tile and a tiny restrained copper accent on the wing fold. Sophisticated Scandinavian cut-paper mark, memorable, graceful speed, no realistic feather detail, no mascot face or eyes.",
+      "source": "/Users/theill/.codex/generated_images/01a1abf6-9a1e-7351-bad2-f33bd9b00d0b/exec-553c3d74-74ba-4c0c-907a-84236c67b26b.png",
+      "finalFile": "10-swallow-solid.png",
+      "cleanSource": "/Users/theill/.codex/generated_images/01a1abf6-9a1e-7351-bad2-f33bd9b00d0b/exec-98c569a0-3f31-42f2-abf6-9eaf8b0d70c7.png",
+      "refinementPrompt": "Preserve the dark indigo and copper swallow symbol. Render it on a clean, completely opaque warm ivory background filling the square edge to edge, with no marks, smudges, shadows, holes or transparency. Keep the bird centered with generous margins. The gallery applies a rounded-square presentation mask."
+    },
+    {
+      "file": "11-current-app",
+      "name": "Current app icon",
+      "finalFile": "11-current-app.png",
+      "source": "../icon.png",
+      "method": "AppKit vector drawing in ../../scripts/icon.swift",
+      "detail": "Ice-blue bolt · midnight navy",
+      "installed": true,
+      "decision": "Keep the installed icon, per user preference."
+    }
+  ],
+  "selectedIcon": "11-current-app.png"
+}

@@ -1,0 +1,149 @@
+{
+  "terminal": "lyn",
+  "trial": 0,
+  "command": [
+    "/tmp/lyn-stress-20261105/lyn",
+    "--directory",
+    "/tmp"
+  ],
+  "events": [
+    {
+      "event": "ready",
+      "rows": 31,
+      "cols": 106,
+      "pid": 63733,
+      "parent_ms": 715.145458
+    },
+    {
+      "event": "idle",
+      "parent_ms": 5146.053666,
+      "memory": {
+        "main": {
+          "pid": 63730,
+          "rss_bytes": 117276672,
+          "footprint_bytes": 100648016,
+          "cpu_time_raw": 8984719
+        },
+        "tree": [
+          {
+            "pid": 63730,
+            "rss_bytes": 117276672,
+            "footprint_bytes": 100648016,
+            "cpu_time_raw": 8984719
+          },
+          {
+            "pid": 63733,
+            "rss_bytes": 1884160,
+            "footprint_bytes": 1311080,
+            "cpu_time_raw": 391908
+          }
+        ],
+        "tree_footprint_bytes": 101959096
+      }
+    },
+    {
+      "event": "latency",
+      "phase": "idle",
+      "count": 1000,
+      "errors": 0,
+      "p50_us": 15.0,
+      "p95_us": 43.0,
+      "p99_us": 55.0,
+      "parent_ms": 7446.206083
+    },
+    {
+      "event": "throughput",
+      "bytes": 1320000,
+      "elapsed_ms": 27.6,
+      "parent_ms": 7473.841458
+    },
+    {
+      "event": "loaded",
+      "parent_ms": 9478.983458,
+      "memory": {
+        "main": {
+          "pid": 63730,
+          "rss_bytes": 171409408,
+          "footprint_bytes": 401376384,
+          "cpu_time_raw": 11856538
+        },
+        "tree": [
+          {
+            "pid": 63730,
+            "rss_bytes": 171409408,
+            "footprint_bytes": 401376384,
+            "cpu_time_raw": 11856538
+          },
+          {
+            "pid": 63733,
+            "rss_bytes": 1884160,
+            "footprint_bytes": 1311080,
+            "cpu_time_raw": 1306147
+          }
+        ],
+        "tree_footprint_bytes": 402687464
+      }
+    },
+    {
+      "event": "latency",
+      "phase": "after_20k_lines",
+      "count": 1000,
+      "errors": 0,
+      "p50_us": 15.0,
+      "p95_us": 44.0,
+      "p99_us": 57.0,
+      "parent_ms": 10773.486
+    },
+    {
+      "event": "stress_throughput",
+      "lines": 2000000,
+      "bytes": 132000000,
+      "elapsed_ms": 2143.507,
+      "parent_ms": 12917.02275
+    },
+    {
+      "event": "stress_loaded",
+      "parent_ms": 14922.159,
+      "memory": {
+        "main": {
+          "pid": 63730,
+          "rss_bytes": 172556288,
+          "footprint_bytes": 398279808,
+          "cpu_time_raw": 67293573
+        },
+        "tree": [
+          {
+            "pid": 63730,
+            "rss_bytes": 172556288,
+            "footprint_bytes": 398279808,
+            "cpu_time_raw": 67293573
+          },
+          {
+            "pid": 63733,
+            "rss_bytes": 1884160,
+            "footprint_bytes": 1311080,
+            "cpu_time_raw": 52668242
+          }
+        ],
+        "tree_footprint_bytes": 399590888
+      }
+    },
+    {
+      "event": "latency",
+      "phase": "after_stress",
+      "count": 1000,
+      "errors": 0,
+      "p50_us": 15.0,
+      "p95_us": 43.0,
+      "p99_us": 56.0,
+      "parent_ms": 16212.734208
+    },
+    {
+      "event": "done",
+      "parent_ms": 16212.800416
+    }
+  ],
+  "started_at": 1793891474.441771,
+  "pid": 63730,
+  "startup_ready_ms": 715.145458
+}

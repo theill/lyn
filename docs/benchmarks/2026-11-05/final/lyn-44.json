@@ -1,0 +1,105 @@
+{
+  "terminal": "lyn",
+  "trial": 44,
+  "command": [
+    "/tmp/lyn-benchmark-20261105/lyn",
+    "--directory",
+    "/tmp"
+  ],
+  "events": [
+    {
+      "event": "ready",
+      "rows": 31,
+      "cols": 106,
+      "pid": 63049,
+      "parent_ms": 141.607375
+    },
+    {
+      "event": "idle",
+      "parent_ms": 4568.184209,
+      "memory": {
+        "main": {
+          "pid": 63046,
+          "rss_bytes": 117522432,
+          "footprint_bytes": 342852688,
+          "cpu_time_raw": 8883972
+        },
+        "tree": [
+          {
+            "pid": 63046,
+            "rss_bytes": 117522432,
+            "footprint_bytes": 342852688,
+            "cpu_time_raw": 8883972
+          },
+          {
+            "pid": 63049,
+            "rss_bytes": 1900544,
+            "footprint_bytes": 1327464,
+            "cpu_time_raw": 352027
+          }
+        ],
+        "tree_footprint_bytes": 344180152
+      }
+    },
+    {
+      "event": "latency",
+      "phase": "idle",
+      "count": 1000,
+      "errors": 0,
+      "p50_us": 14.0,
+      "p95_us": 17.0,
+      "p99_us": 20.0,
+      "parent_ms": 6868.6155
+    },
+    {
+      "event": "throughput",
+      "bytes": 1320000,
+      "elapsed_ms": 27.243,
+      "parent_ms": 6895.877834
+    },
+    {
+      "event": "loaded",
+      "parent_ms": 8900.9195,
+      "memory": {
+        "main": {
+          "pid": 63046,
+          "rss_bytes": 172376064,
+          "footprint_bytes": 381273216,
+          "cpu_time_raw": 11244495
+        },
+        "tree": [
+          {
+            "pid": 63046,
+            "rss_bytes": 172376064,
+            "footprint_bytes": 381273216,
+            "cpu_time_raw": 11244495
+          },
+          {
+            "pid": 63049,
+            "rss_bytes": 1900544,
+            "footprint_bytes": 1327464,
+            "cpu_time_raw": 1141280
+          }
+        ],
+        "tree_footprint_bytes": 382600680
+      }
+    },
+    {
+      "event": "latency",
+      "phase": "after_20k_lines",
+      "count": 1000,
+      "errors": 0,
+      "p50_us": 14.0,
+      "p95_us": 18.0,
+      "p99_us": 21.0,
+      "parent_ms": 10195.138709
+    },
+    {
+      "event": "done",
+      "parent_ms": 10195.208375
+    }
+  ],
+  "started_at": 1793891366.0600278,
+  "pid": 63046,
+  "startup_ready_ms": 141.607375
+}

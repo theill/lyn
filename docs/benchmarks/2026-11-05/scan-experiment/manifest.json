@@ -1,0 +1,19 @@
+{
+  "method": "Three paired rounds in seeded random order. Each program reports medians of five internal iterations per workload.",
+  "binary_sha256": {
+    "before_core": "91c04664f0b0e3ea43f718b4b7cb3fce963f46eb8aa5728aac0988c94105f5e6",
+    "after_core": "cf7adb3e31e31a69171fec33f7bc0523fca5693b174a408a7cdef58ad89a6ef5"
+  },
+  "batch_mib_s_median_of_round_medians": {
+    "before": {
+      "plain": 190.5,
+      "ansi": 167.3,
+      "unicode": 209.6
+    },
+    "after": {
+      "plain": 231.6,
+      "ansi": 182.3,
+      "unicode": 251.2
+    }
+  }
+}
