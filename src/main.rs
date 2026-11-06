@@ -1,4 +1,5 @@
 mod app;
+mod cell_graphics;
 mod layout;
 mod native_settings;
 mod render;
