@@ -7,8 +7,10 @@ mkdir -p "$APP/Contents/Frameworks" "$APP/Contents/MacOS" "$APP/Contents/Resourc
 # Replace the executable inode so rebuilding does not modify a running Lyn process.
 cp target/release/lyn "$APP/Contents/MacOS/Lyn.new"
 mv -f "$APP/Contents/MacOS/Lyn.new" "$APP/Contents/MacOS/Lyn"
-cp target/release/libLynSettings.dylib "$APP/Contents/Frameworks/libLynSettings.dylib.new"
-mv -f "$APP/Contents/Frameworks/libLynSettings.dylib.new" "$APP/Contents/Frameworks/libLynSettings.dylib"
+for library in libLynSettings.dylib libLynMenu.dylib; do
+  cp "target/release/$library" "$APP/Contents/Frameworks/$library.new"
+  mv -f "$APP/Contents/Frameworks/$library.new" "$APP/Contents/Frameworks/$library"
+done
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -26,6 +28,13 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>NSDocumentsFolderUsageDescription</key><string>Commands you run in Lyn need access to files in your Documents folder.</string>
 <key>NSDesktopFolderUsageDescription</key><string>Commands you run in Lyn need access to files on your Desktop.</string>
 <key>NSDownloadsFolderUsageDescription</key><string>Commands you run in Lyn need access to files in your Downloads folder.</string>
+<key>NSAppleEventsUsageDescription</key><string>Commands you run in Lyn, such as osascript, can control other apps.</string>
+<key>NSCameraUsageDescription</key><string>Commands you run in Lyn need the camera.</string>
+<key>NSMicrophoneUsageDescription</key><string>Commands you run in Lyn need the microphone.</string>
+<key>NSContactsUsageDescription</key><string>Commands you run in Lyn need your contacts.</string>
+<key>NSCalendarsUsageDescription</key><string>Commands you run in Lyn need your calendars.</string>
+<key>NSLocationUsageDescription</key><string>Commands you run in Lyn need your location.</string>
+<key>NSPhotoLibraryUsageDescription</key><string>Commands you run in Lyn need your photo library.</string>
 <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
 <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Lyn contributors. MIT licensed.</string>
 </dict></plist>
@@ -39,6 +48,32 @@ done
 iconutil -c icns dist/Lyn.iconset -o "$APP/Contents/Resources/Lyn.icns"
 python3 scripts/licenses.py
 cp LICENSE "$APP/Contents/Resources/LICENSE"
-codesign --force --deep --sign - "$APP"
+# Developer ID builds run on any Mac: hardened runtime, notarized, ticket stapled.
+# Without a Developer ID identity in the keychain the bundle is ad-hoc signed for this Mac.
+# LYN_SIGN_IDENTITY picks an identity ("-" forces ad-hoc); LYN_NOTARIZE=0 skips notarization.
+IDENTITY="${LYN_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)}"
+if [[ -n "$IDENTITY" && "$IDENTITY" != "-" ]]; then
+  for library in "$APP"/Contents/Frameworks/*.dylib; do
+    codesign --force --timestamp --options runtime --sign "$IDENTITY" "$library"
+  done
+  codesign --force --timestamp --options runtime --entitlements scripts/Lyn.entitlements --sign "$IDENTITY" "$APP"
+  codesign --verify --strict --deep "$APP"
+else
+  IDENTITY=""
+  codesign --force --deep --sign - "$APP"
+fi
+rm -f dist/Lyn-macOS.zip
 ditto -c -k --sequesterRsrc --keepParent "$APP" dist/Lyn-macOS.zip
-printf 'Built %s\n' "$APP"
+if [[ "$IDENTITY" == "Developer ID Application:"* && "${LYN_NOTARIZE:-1}" != 0 ]]; then
+  KEY_ID="${LYN_NOTARY_KEY_ID:-43P75B8S86}"
+  xcrun notarytool submit dist/Lyn-macOS.zip --wait \
+    --key "${LYN_NOTARY_KEY:-$HOME/.appstoreconnect/private_keys/AuthKey_$KEY_ID.p8}" \
+    --key-id "$KEY_ID" --issuer "${LYN_NOTARY_ISSUER:-69a6de6e-6cbd-47e3-e053-5b8c7c11a4d1}"
+  xcrun stapler staple "$APP"
+  spctl --assess --type execute "$APP"
+  # The zip carries the stapled ticket, so it opens offline too.
+  rm -f dist/Lyn-macOS.zip
+  ditto -c -k --sequesterRsrc --keepParent "$APP" dist/Lyn-macOS.zip
+  printf 'Notarized %s\n' "$APP"
+fi
+printf 'Built %s (%s)\n' "$APP" "${IDENTITY:-ad-hoc signed}"

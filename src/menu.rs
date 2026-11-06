@@ -1,0 +1,331 @@
+//! The macOS menu bar. native/Menu.swift builds it from the layout below and sends
+//! chosen items back here; the actions run through the app's dispatcher. The library
+//! links AppKit only, and loads after the first frame so startup isn't delayed.
+use crate::{app::Action, layout::Direction};
+use eframe::egui;
+use lyn::settings::Appearance;
+use parking_lot::Mutex;
+use std::{
+    ffi::{CStr, CString, c_char, c_void},
+    sync::OnceLock,
+};
+
+#[derive(Clone, Copy)]
+enum Item {
+    /// A Lyn action. `role` is "copy" or "paste" for the Edit items.
+    Run {
+        title: &'static str,
+        key: &'static str,
+        mods: &'static [&'static str],
+        action: Action,
+        role: Option<&'static str>,
+    },
+    /// An AppKit action sent along the responder chain.
+    Native {
+        title: &'static str,
+        selector: &'static str,
+        key: &'static str,
+        mods: &'static [&'static str],
+    },
+    Separator,
+    Services,
+}
+const CMD: &[&str] = &["cmd"];
+const CMD_SHIFT: &[&str] = &["cmd", "shift"];
+const CMD_ALT: &[&str] = &["cmd", "alt"];
+const NONE: &[&str] = &[];
+const fn run(
+    title: &'static str,
+    key: &'static str,
+    mods: &'static [&'static str],
+    action: Action,
+) -> Item {
+    Item::Run {
+        title,
+        key,
+        mods,
+        action,
+        role: None,
+    }
+}
+const fn native(
+    title: &'static str,
+    selector: &'static str,
+    key: &'static str,
+    mods: &'static [&'static str],
+) -> Item {
+    Item::Native {
+        title,
+        selector,
+        key,
+        mods,
+    }
+}
+struct Menu {
+    title: &'static str,
+    role: Option<&'static str>,
+    items: &'static [Item],
+}
+const MENUS: &[Menu] = &[
+    Menu {
+        title: "Lyn",
+        role: None,
+        items: &[
+            native("About Lyn", "orderFrontStandardAboutPanel:", "", NONE),
+            Item::Separator,
+            run("Settings…", ",", CMD, Action::Preferences),
+            Item::Separator,
+            Item::Services,
+            Item::Separator,
+            native("Hide Lyn", "hide:", "h", CMD),
+            native("Hide Others", "hideOtherApplications:", "h", CMD_ALT),
+            native("Show All", "unhideAllApplications:", "", NONE),
+            Item::Separator,
+            run("Quit Lyn", "q", CMD, Action::Quit),
+        ],
+    },
+    Menu {
+        title: "Shell",
+        role: None,
+        items: &[
+            run("New Tab", "t", CMD, Action::NewTab),
+            Item::Separator,
+            run("Split Right", "d", CMD, Action::SplitRight),
+            run("Split Below", "d", CMD_SHIFT, Action::SplitBelow),
+            Item::Separator,
+            run("Close Pane", "w", CMD, Action::ClosePane),
+        ],
+    },
+    Menu {
+        title: "Edit",
+        role: None,
+        items: &[
+            Item::Run {
+                title: "Copy",
+                key: "c",
+                mods: CMD,
+                action: Action::Copy,
+                role: Some("copy"),
+            },
+            Item::Run {
+                title: "Paste",
+                key: "v",
+                mods: CMD,
+                action: Action::Paste,
+                role: Some("paste"),
+            },
+            Item::Separator,
+            run("Find…", "f", CMD, Action::Find),
+            Item::Separator,
+            run("Clear Screen", "k", CMD, Action::Clear),
+        ],
+    },
+    Menu {
+        title: "View",
+        role: None,
+        items: &[
+            run("Command Palette…", "p", CMD, Action::Palette),
+            Item::Separator,
+            run("Command Journal", "h", CMD_SHIFT, Action::History),
+            run("Git Pane", "g", CMD, Action::GitPane),
+            Item::Separator,
+            run("Bigger Text", "+", CMD, Action::ZoomIn),
+            run("Smaller Text", "-", CMD, Action::ZoomOut),
+            run("Actual Size", "0", CMD, Action::ResetZoom),
+            Item::Separator,
+            native(
+                "Enter Full Screen",
+                "toggleFullScreen:",
+                "f",
+                &["cmd", "ctrl"],
+            ),
+        ],
+    },
+    Menu {
+        title: "Window",
+        role: Some("window"),
+        items: &[
+            native("Minimize", "performMiniaturize:", "m", CMD),
+            native("Zoom", "performZoom:", "", NONE),
+            Item::Separator,
+            run("Rename Tab…", "r", CMD_SHIFT, Action::EditTab),
+            run("Previous Tab", "[", CMD_SHIFT, Action::PreviousTab),
+            run("Next Tab", "]", CMD_SHIFT, Action::NextTab),
+            Item::Separator,
+            run(
+                "Focus Pane Left",
+                "left",
+                CMD_ALT,
+                Action::FocusPane(Direction::Left),
+            ),
+            run(
+                "Focus Pane Right",
+                "right",
+                CMD_ALT,
+                Action::FocusPane(Direction::Right),
+            ),
+            run(
+                "Focus Pane Above",
+                "up",
+                CMD_ALT,
+                Action::FocusPane(Direction::Up),
+            ),
+            run(
+                "Focus Pane Below",
+                "down",
+                CMD_ALT,
+                Action::FocusPane(Direction::Down),
+            ),
+            run("Grow Pane", "+", CMD_ALT, Action::GrowPane),
+            run("Shrink Pane", "-", CMD_ALT, Action::ShrinkPane),
+            Item::Separator,
+            native("Bring All to Front", "arrangeInFront:", "", NONE),
+        ],
+    },
+];
+
+/// The menu layout as JSON for Swift, and the action behind each item's id.
+fn layout() -> (serde_json::Value, Vec<Action>) {
+    let mut actions = Vec::new();
+    let menus = MENUS
+        .iter()
+        .map(|menu| {
+            let items: Vec<_> = menu
+                .items
+                .iter()
+                .map(|item| match *item {
+                    Item::Run {
+                        title,
+                        key,
+                        mods,
+                        action,
+                        role,
+                    } => {
+                        actions.push(action);
+                        serde_json::json!({"title": title, "action": actions.len() - 1,
+                            "key": key, "modifiers": mods, "role": role})
+                    }
+                    Item::Native {
+                        title,
+                        selector,
+                        key,
+                        mods,
+                    } => serde_json::json!({"title": title, "selector": selector,
+                        "key": key, "modifiers": mods}),
+                    Item::Separator => serde_json::json!({"role": "separator"}),
+                    Item::Services => serde_json::json!({"title": "Services", "role": "services"}),
+                })
+                .collect();
+            serde_json::json!({"title": menu.title, "role": menu.role, "items": items})
+        })
+        .collect();
+    (serde_json::Value::Array(menus), actions)
+}
+
+type Install = unsafe extern "C" fn(*const c_char, extern "C" fn(i32, *const c_char)) -> i32;
+type SetAppearance = unsafe extern "C" fn(i32);
+struct Library {
+    set_appearance: SetAppearance,
+}
+static LIBRARY: OnceLock<Library> = OnceLock::new();
+static ACTIONS: OnceLock<Vec<Action>> = OnceLock::new();
+struct Queue {
+    events: Vec<(i32, Option<String>)>,
+    ctx: Option<egui::Context>,
+}
+static QUEUE: Mutex<Queue> = Mutex::new(Queue {
+    events: Vec::new(),
+    ctx: None,
+});
+
+/// Replaces winit's basic application menu with Lyn's. Call once, on the main thread.
+pub fn install(ctx: &egui::Context) -> Result<(), String> {
+    if LIBRARY.get().is_some() {
+        return Ok(());
+    }
+    let handle =
+        crate::native_settings::open_library("libLynMenu.dylib", env!("LYN_MENU_LIBRARY"))?;
+    // SAFETY: Symbols from our bundled library, whose C ABI is defined in native/Menu.swift.
+    let (install, set_appearance) = unsafe {
+        let install = libc::dlsym(handle, c"lyn_menu_install".as_ptr());
+        let appearance = libc::dlsym(handle, c"lyn_set_appearance".as_ptr());
+        if install.is_null() || appearance.is_null() {
+            return Err("The menu library is missing its interface".into());
+        }
+        (
+            std::mem::transmute::<*mut c_void, Install>(install),
+            std::mem::transmute::<*mut c_void, SetAppearance>(appearance),
+        )
+    };
+    let (json, actions) = layout();
+    let json = CString::new(json.to_string()).map_err(|e| e.to_string())?;
+    QUEUE.lock().ctx = Some(ctx.clone());
+    let _ = ACTIONS.set(actions);
+    // SAFETY: Main thread; Swift decodes the JSON before returning.
+    if unsafe { install(json.as_ptr(), menu_event) } == 0 {
+        return Err("The menu layout was rejected".into());
+    }
+    let _ = LIBRARY.set(Library { set_appearance });
+    Ok(())
+}
+
+extern "C" fn menu_event(id: i32, text: *const c_char) {
+    let text = (!text.is_null())
+        // SAFETY: Swift's withCString keeps the text alive during this callback.
+        .then(|| {
+            unsafe { CStr::from_ptr(text) }
+                .to_string_lossy()
+                .into_owned()
+        });
+    let mut queue = QUEUE.lock();
+    queue.events.push((id, text));
+    if let Some(ctx) = &queue.ctx {
+        ctx.request_repaint();
+    }
+}
+
+/// Menu items chosen since the last frame, with the pasteboard text for Paste.
+pub fn take_events() -> Vec<(Action, Option<String>)> {
+    let events = std::mem::take(&mut QUEUE.lock().events);
+    let Some(actions) = ACTIONS.get() else {
+        return Vec::new();
+    };
+    events
+        .into_iter()
+        .filter_map(|(id, text)| Some((*actions.get(usize::try_from(id).ok()?)?, text)))
+        .collect()
+}
+
+/// Gives native windows and panels the same appearance as the terminal.
+pub fn set_appearance(appearance: Appearance) {
+    if let Some(library) = LIBRARY.get() {
+        // SAFETY: Main thread, plain integer argument.
+        unsafe { (library.set_appearance)(appearance.code()) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn every_menu_action_has_an_id_and_keys_are_unique() {
+        let (json, actions) = layout();
+        let mut ids = Vec::new();
+        let mut shortcuts = std::collections::HashSet::new();
+        for menu in json.as_array().unwrap() {
+            for item in menu["items"].as_array().unwrap() {
+                if let Some(id) = item["action"].as_u64() {
+                    ids.push(id as usize);
+                }
+                if let Some(key) = item["key"].as_str().filter(|k| !k.is_empty()) {
+                    let mods = item["modifiers"].to_string();
+                    assert!(
+                        shortcuts.insert((key.to_owned(), mods)),
+                        "{key} is used twice in the menu bar"
+                    );
+                }
+            }
+        }
+        assert_eq!(ids, (0..actions.len()).collect::<Vec<_>>());
+    }
+}

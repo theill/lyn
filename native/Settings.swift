@@ -2,7 +2,16 @@ import AppKit
 import SwiftUI
 
 // This library is loaded on first use. The terminal and its startup path stay in Rust.
-typealias SaveSettings = @convention(c) (Double, UInt64, UnsafePointer<CChar>?, Int32, Int32) -> Int32
+public typealias SaveSettings = @convention(c) (Double, UInt64, UnsafePointer<CChar>?, Int32, Int32, Int32) -> Int32
+
+/// Matches `Appearance::code` in src/settings.rs.
+enum AppearanceChoice: Int32, CaseIterable, Identifiable {
+    case system = 0, light = 1, dark = 2
+    var id: Int32 { rawValue }
+    var title: String {
+        switch self { case .system: return "System"; case .light: return "Light"; case .dark: return "Dark" }
+    }
+}
 
 final class SettingsModel: ObservableObject {
     @Published var fontSize: Double = 14
@@ -11,17 +20,19 @@ final class SettingsModel: ObservableObject {
     @Published var shellDraft = "/bin/zsh"
     @Published var showHistory = true
     @Published var optionAsAlt = false
+    @Published var appearance = AppearanceChoice.system
     @Published var error: String?
     var save: SaveSettings?
 
-    func sync(_ size: Double, _ lines: UInt64, _ path: String, _ history: Bool, _ alt: Bool) {
+    func sync(_ size: Double, _ lines: UInt64, _ path: String, _ history: Bool, _ alt: Bool, _ look: Int32 = 0) {
         fontSize = size; scrollback = lines; shell = path; shellDraft = path
-        showHistory = history; optionAsAlt = alt; error = nil
+        showHistory = history; optionAsAlt = alt; appearance = AppearanceChoice(rawValue: look) ?? .system
+        error = nil
     }
 
     @discardableResult func commit() -> Bool {
         guard let save else { return false }
-        let result = shell.withCString { save(fontSize, scrollback, $0, showHistory ? 1 : 0, optionAsAlt ? 1 : 0) }
+        let result = shell.withCString { save(fontSize, scrollback, $0, showHistory ? 1 : 0, optionAsAlt ? 1 : 0, appearance.rawValue) }
         if result == 0 {
             error = "Couldn't save your settings. Check that Lyn can write to its Application Support folder, then try again."
             return false
@@ -59,6 +70,12 @@ final class SettingsModel: ObservableObject {
         Binding(get: { self.optionAsAlt }, set: { value in
             let old = self.optionAsAlt; self.optionAsAlt = value
             if !self.commit() { self.optionAsAlt = old }
+        })
+    }
+    func appearanceBinding() -> Binding<AppearanceChoice> {
+        Binding(get: { self.appearance }, set: { value in
+            let old = self.appearance; self.appearance = value
+            if !self.commit() { self.appearance = old }
         })
     }
     func scrollbackBinding() -> Binding<UInt64> {
@@ -106,7 +123,14 @@ struct GlassSidebar: ViewModifier {
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
     @State private var selection = SettingsSection.appearance
-    private let accent = Color(red: 0.58, green: 0.74, blue: 0.91)
+    @Environment(\.colorScheme) private var scheme
+    // The text preview uses the terminal's own palette (src/theme.rs).
+    private var dark: Bool { scheme == .dark }
+    private var accent: Color { dark ? Color(red: 0.58, green: 0.74, blue: 0.91) : Color(red: 0.16, green: 0.41, blue: 0.67) }
+    private var previewGreen: Color { dark ? Color(red: 0.61, green: 0.77, blue: 0.66) : Color(red: 0.16, green: 0.48, blue: 0.30) }
+    private var previewText: Color { dark ? Color(red: 0.86, green: 0.89, blue: 0.93) : Color(red: 0.13, green: 0.16, blue: 0.20) }
+    private var previewMuted: Color { dark ? Color(red: 0.56, green: 0.63, blue: 0.71) : Color(red: 0.38, green: 0.44, blue: 0.51) }
+    private var previewBackground: Color { dark ? Color(red: 0.09, green: 0.114, blue: 0.153) : Color(red: 0.976, green: 0.98, blue: 0.984) }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -178,27 +202,43 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text("Text preview").font(.system(size: 11, weight: .medium)).foregroundColor(Color.white.opacity(0.55))
+                    Text("Text preview").font(.system(size: 11, weight: .medium)).foregroundColor(previewMuted)
                     Spacer()
-                    Text("Menlo").font(.system(size: 11)).foregroundColor(Color.white.opacity(0.4))
+                    Text("Menlo").font(.system(size: 11)).foregroundColor(previewMuted.opacity(0.8))
                 }.padding(.bottom, 18)
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
-                        Text("❯").foregroundColor(Color(red: 0.61, green: 0.77, blue: 0.66))
+                        Text("❯").foregroundColor(previewGreen)
                         Text("~/Projects/lyn").foregroundColor(accent)
                     }
-                    Text("cargo run --release").foregroundColor(Color(red: 0.86, green: 0.89, blue: 0.93))
+                    Text("cargo run --release").foregroundColor(previewText)
                     HStack(spacing: 8) {
-                        Text("Finished").foregroundColor(Color(red: 0.61, green: 0.77, blue: 0.66))
-                        Text("in 0.12s").foregroundColor(.white.opacity(0.55))
+                        Text("Finished").foregroundColor(previewGreen)
+                        Text("in 0.12s").foregroundColor(previewMuted)
                     }
                 }.font(.custom("Menlo", size: model.fontSize))
                     .frame(height: 115, alignment: .topLeading)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Terminal text preview at \(Int(model.fontSize)) points")
             }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(red: 0.09, green: 0.114, blue: 0.153))
+                .background(previewBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.primary.opacity(dark ? 0 : 0.08)))
+
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Appearance").font(.system(size: 13, weight: .medium))
+                    Text("System follows macOS, including automatic light and dark.")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Picker("Appearance", selection: model.appearanceBinding()) {
+                    ForEach(AppearanceChoice.allCases) { Text($0.title).tag($0) }
+                }.labelsHidden().pickerStyle(.segmented).frame(width: 210)
+                    .accessibilityLabel("Appearance")
+            }
+            Divider()
 
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
@@ -313,12 +353,12 @@ private var settingsWindow: SettingsWindow?
 private let settingsModel = SettingsModel()
 
 @_cdecl("lyn_settings_show")
-public func showSettings(_ size: Double, _ lines: UInt64, _ path: UnsafePointer<CChar>?, _ history: Int32, _ alt: Int32,
-                         _ callback: @escaping @convention(c) (Double, UInt64, UnsafePointer<CChar>?, Int32, Int32) -> Int32) {
+public func showSettings(_ size: Double, _ lines: UInt64, _ path: UnsafePointer<CChar>?, _ history: Int32, _ alt: Int32, _ look: Int32,
+                         _ callback: @escaping SaveSettings) {
     precondition(Thread.isMainThread)
     settingsModel.save = callback
     if settingsWindow?.isVisible != true {
-        settingsModel.sync(size, lines, path.map { String(cString: $0) } ?? "/bin/zsh", history != 0, alt != 0)
+        settingsModel.sync(size, lines, path.map { String(cString: $0) } ?? "/bin/zsh", history != 0, alt != 0, look)
     }
     if settingsWindow == nil {
         let window = SettingsWindow(contentRect: NSRect(x: 0, y: 0, width: 780, height: 580),
@@ -335,7 +375,7 @@ public func showSettings(_ size: Double, _ lines: UInt64, _ path: UnsafePointer<
 }
 
 @_cdecl("lyn_settings_sync")
-public func syncSettings(_ size: Double, _ lines: UInt64, _ path: UnsafePointer<CChar>?, _ history: Int32, _ alt: Int32) {
+public func syncSettings(_ size: Double, _ lines: UInt64, _ path: UnsafePointer<CChar>?, _ history: Int32, _ alt: Int32, _ look: Int32) {
     precondition(Thread.isMainThread)
-    settingsModel.sync(size, lines, path.map { String(cString: $0) } ?? "/bin/zsh", history != 0, alt != 0)
+    settingsModel.sync(size, lines, path.map { String(cString: $0) } ?? "/bin/zsh", history != 0, alt != 0, look)
 }

@@ -41,6 +41,12 @@ impl Dimensions for Size {
         self.columns
     }
 }
+/// One terminal cell in device pixels. Zero until the pane is first laid out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CellPixels {
+    pub width: u16,
+    pub height: u16,
+}
 #[derive(Clone, Debug)]
 pub struct CommandRecord {
     pub command: String,
@@ -59,6 +65,8 @@ pub struct Metadata {
     pub commands: VecDeque<CommandRecord>,
     pub integrated: bool,
     pub error: Option<String>,
+    /// A program rang the bell (BEL) since the UI last looked.
+    pub bell: bool,
 }
 /// Bounded OSC observer. Parsing state survives arbitrary PTY read boundaries.
 #[derive(Default)]
@@ -174,6 +182,8 @@ pub struct Listener {
     tx: SyncSender<Vec<u8>>,
     meta: Arc<Mutex<Metadata>>,
     size: Arc<Mutex<Size>>,
+    cell: Arc<Mutex<CellPixels>>,
+    ctx: egui::Context,
 }
 impl EventListener for Listener {
     fn send_event(&self, event: Event) {
@@ -186,23 +196,29 @@ impl EventListener for Listener {
                 self.meta.lock().title.clear();
                 None
             }
+            Event::Bell => {
+                self.meta.lock().bell = true;
+                self.ctx.request_repaint();
+                None
+            }
             Event::PtyWrite(text) => Some(text),
             Event::TextAreaSizeRequest(format) => {
-                let size = self.size.lock();
+                let size = *self.size.lock();
+                let cell = *self.cell.lock();
                 Some(format(WindowSize {
                     num_lines: size.rows as u16,
                     num_cols: size.columns as u16,
-                    cell_width: 8,
-                    cell_height: 20,
+                    cell_width: cell.width,
+                    cell_height: cell.height,
                 }))
             }
             Event::ColorRequest(i, format) => {
                 let c = if i < 256 {
                     theme::indexed(i)
                 } else if i == 257 {
-                    theme::BACKGROUND
+                    theme::p().background
                 } else {
-                    theme::TEXT
+                    theme::p().text
                 };
                 Some(format(ansi::Rgb {
                     r: c.r(),
@@ -229,6 +245,7 @@ pub struct Session {
     child: Option<Box<dyn Child + Send + Sync>>,
     stop_reader: UnixStream,
     size: Arc<Mutex<Size>>,
+    cell: Arc<Mutex<CellPixels>>,
 }
 impl Session {
     pub fn spawn(settings: &Settings, cwd: &Path, ctx: egui::Context) -> Result<Self, String> {
@@ -255,7 +272,7 @@ impl Session {
             rows: 30,
         };
         let pair = native_pty_system()
-            .openpty(pty_size(size))
+            .openpty(pty_size(size, CellPixels::default()))
             .map_err(|e| e.to_string())?;
         let mut command = CommandBuilder::new(&settings.shell);
         command.arg("-l");
@@ -305,10 +322,13 @@ impl Session {
             ..Default::default()
         }));
         let shared_size = Arc::new(Mutex::new(size));
+        let shared_cell = Arc::new(Mutex::new(CellPixels::default()));
         let listener = Listener {
             tx: tx.clone(),
             meta: metadata.clone(),
             size: shared_size.clone(),
+            cell: shared_cell.clone(),
+            ctx: ctx.clone(),
         };
         let config = alacritty_terminal::term::Config {
             scrolling_history: settings.scrollback,
@@ -420,6 +440,7 @@ impl Session {
             child: Some(child),
             stop_reader,
             size: shared_size,
+            cell: shared_cell,
         })
     }
     /// The shell's working folder as the kernel reports it. Unlike `metadata.cwd`, which
@@ -469,19 +490,29 @@ impl Session {
             })
     }
     pub fn resize(&mut self, size: Size) -> Result<(), String> {
+        let cell = *self.cell.lock();
+        self.resize_with_cell(size, cell)
+    }
+    /// Resizes the grid and tells the PTY the cell size, so the kernel's window size
+    /// and CSI 14 t replies carry real pixel dimensions.
+    pub fn resize_with_cell(&mut self, size: Size, cell: CellPixels) -> Result<(), String> {
         let size = Size {
             columns: size.columns.clamp(2, 1000),
             rows: size.rows.clamp(1, 500),
         };
-        if *self.size.lock() == size {
+        let grid_changed = *self.size.lock() != size;
+        if !grid_changed && *self.cell.lock() == cell {
             return Ok(());
         }
         self.master
-            .resize(pty_size(size))
+            .resize(pty_size(size, cell))
             .map_err(|e| e.to_string())?;
-        *self.size.lock() = size;
-        self.terminal.lock().resize(size);
-        self.generation.fetch_add(1, Ordering::Release);
+        *self.cell.lock() = cell;
+        if grid_changed {
+            *self.size.lock() = size;
+            self.terminal.lock().resize(size);
+            self.generation.fetch_add(1, Ordering::Release);
+        }
         Ok(())
     }
     pub fn scroll(&self, scroll: Scroll) {
@@ -522,12 +553,12 @@ impl Drop for Session {
         }
     }
 }
-fn pty_size(s: Size) -> PtySize {
+fn pty_size(s: Size, cell: CellPixels) -> PtySize {
     PtySize {
         rows: s.rows as u16,
         cols: s.columns as u16,
-        pixel_width: 0,
-        pixel_height: 0,
+        pixel_width: (s.columns as u16).saturating_mul(cell.width),
+        pixel_height: (s.rows as u16).saturating_mul(cell.height),
     }
 }
 fn install_shell() -> Result<std::path::PathBuf, String> {

@@ -180,3 +180,54 @@ fn tab_and_arrows_do_not_enter_gui_focus_navigation() {
     assert!(matches!(captured[0], Event::Key { key: Key::Tab, .. }));
     assert!(matches!(events[0], Event::Key { key: Key::T, .. }));
 }
+
+#[test]
+fn pixel_size_queries_report_the_real_cell_size() {
+    use lyn::session::CellPixels;
+    let settings = Settings {
+        shell: "/bin/bash".into(),
+        ..Default::default()
+    };
+    let mut s = Session::spawn(&settings, Path::new("/tmp"), Default::default()).unwrap();
+    s.resize_with_cell(
+        Size {
+            columns: 93,
+            rows: 31,
+        },
+        CellPixels {
+            width: 17,
+            height: 42,
+        },
+    )
+    .unwrap();
+    // CSI 14 t asks for the text area in pixels; the reply arrives as input.
+    s.write(
+        b"stty -echo; printf '\\033[14t'; IFS= read -r -s -d t r; printf 'PX%sEND\\n' \"${r#*[}\"\r"
+            .to_vec(),
+    )
+    .unwrap();
+    wait_for(&s, &format!("PX4;{};{}END", 31 * 42, 93 * 17));
+}
+
+#[test]
+fn the_bell_reaches_the_ui() {
+    let settings = Settings {
+        shell: "/bin/sh".into(),
+        ..Default::default()
+    };
+    let s = Session::spawn_script(
+        &settings,
+        Path::new("/tmp"),
+        Default::default(),
+        "printf '\\a'; sleep 3",
+    )
+    .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(8);
+    while !s.metadata.lock().bell {
+        assert!(
+            Instant::now() < deadline,
+            "BEL never reached the session metadata"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+}

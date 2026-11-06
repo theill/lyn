@@ -1,41 +1,115 @@
 use alacritty_terminal::vte::ansi::{Color, NamedColor};
 use eframe::egui::{self, Color32};
-pub const BACKGROUND: Color32 = Color32::from_rgb(23, 29, 39);
-// Header colors are separate from terminal and utility panels.
-pub const HEADER: Color32 = Color32::from_rgb(32, 39, 50);
-pub const TAB_SELECTED: Color32 = Color32::from_rgb(44, 55, 70);
-pub const TAB_HOVER: Color32 = Color32::from_rgb(41, 51, 65);
-pub const TAB_SELECTED_HOVER: Color32 = Color32::from_rgb(54, 66, 83);
-pub const PANEL: Color32 = Color32::from_rgb(28, 35, 46);
-pub const RAISED: Color32 = Color32::from_rgb(38, 48, 62);
-pub const LINE: Color32 = Color32::from_rgb(49, 61, 77);
-pub const TEXT: Color32 = Color32::from_rgb(220, 228, 238);
-pub const MUTED: Color32 = Color32::from_rgb(144, 160, 181);
-pub const ACCENT: Color32 = Color32::from_rgb(148, 188, 232);
-pub const GREEN: Color32 = Color32::from_rgb(155, 197, 169);
-pub const RED: Color32 = Color32::from_rgb(231, 151, 154);
-pub const SELECTION: Color32 = Color32::from_rgb(57, 77, 104);
-pub const ANSI: [[u8; 3]; 16] = [
-    [32, 40, 52],
-    [224, 134, 142],
-    [151, 192, 159],
-    [221, 195, 144],
-    [142, 179, 221],
-    [185, 158, 212],
-    [136, 196, 201],
-    [210, 220, 233],
-    [104, 120, 143],
-    [241, 163, 166],
-    [180, 218, 184],
-    [242, 217, 165],
-    [172, 205, 244],
-    [212, 186, 237],
-    [168, 222, 224],
-    [242, 246, 251],
-];
+use std::sync::atomic::{AtomicBool, Ordering};
+/// Lyn's interface and terminal colors. Two palettes, picked at runtime from the
+/// system appearance or the Appearance setting.
+pub struct Palette {
+    pub background: Color32,
+    /// Header colors are separate from terminal and utility panels.
+    pub header: Color32,
+    pub tab_selected: Color32,
+    pub tab_hover: Color32,
+    pub tab_selected_hover: Color32,
+    pub panel: Color32,
+    pub raised: Color32,
+    pub line: Color32,
+    pub text: Color32,
+    pub muted: Color32,
+    pub accent: Color32,
+    pub green: Color32,
+    pub red: Color32,
+    pub selection: Color32,
+    pub ansi: [[u8; 3]; 16],
+}
+pub const DARK: Palette = Palette {
+    background: Color32::from_rgb(23, 29, 39),
+    header: Color32::from_rgb(32, 39, 50),
+    tab_selected: Color32::from_rgb(44, 55, 70),
+    tab_hover: Color32::from_rgb(41, 51, 65),
+    tab_selected_hover: Color32::from_rgb(54, 66, 83),
+    panel: Color32::from_rgb(28, 35, 46),
+    raised: Color32::from_rgb(38, 48, 62),
+    line: Color32::from_rgb(49, 61, 77),
+    text: Color32::from_rgb(220, 228, 238),
+    muted: Color32::from_rgb(144, 160, 181),
+    accent: Color32::from_rgb(148, 188, 232),
+    green: Color32::from_rgb(155, 197, 169),
+    red: Color32::from_rgb(231, 151, 154),
+    selection: Color32::from_rgb(57, 77, 104),
+    ansi: [
+        [32, 40, 52],
+        [224, 134, 142],
+        [151, 192, 159],
+        [221, 195, 144],
+        [142, 179, 221],
+        [185, 158, 212],
+        [136, 196, 201],
+        [210, 220, 233],
+        [104, 120, 143],
+        [241, 163, 166],
+        [180, 218, 184],
+        [242, 217, 165],
+        [172, 205, 244],
+        [212, 186, 237],
+        [168, 222, 224],
+        [242, 246, 251],
+    ],
+};
+/// The same muted hues, darkened to read on paper. White and bright white are mid
+/// grays, so programs that print "white" text still show it on a light background.
+pub const LIGHT: Palette = Palette {
+    background: Color32::from_rgb(249, 250, 251),
+    header: Color32::from_rgb(234, 237, 241),
+    tab_selected: Color32::from_rgb(250, 251, 252),
+    tab_hover: Color32::from_rgb(224, 228, 234),
+    tab_selected_hover: Color32::from_rgb(244, 246, 248),
+    panel: Color32::from_rgb(241, 243, 246),
+    raised: Color32::from_rgb(228, 232, 238),
+    line: Color32::from_rgb(213, 218, 226),
+    text: Color32::from_rgb(33, 40, 51),
+    muted: Color32::from_rgb(98, 111, 129),
+    accent: Color32::from_rgb(42, 104, 172),
+    green: Color32::from_rgb(40, 122, 76),
+    red: Color32::from_rgb(180, 52, 62),
+    selection: Color32::from_rgb(199, 216, 239),
+    ansi: [
+        [36, 43, 54],
+        [181, 56, 66],
+        [44, 124, 70],
+        [146, 104, 16],
+        [40, 98, 166],
+        [130, 70, 164],
+        [22, 118, 128],
+        [104, 113, 126],
+        [92, 102, 117],
+        [204, 70, 80],
+        [56, 146, 86],
+        [172, 124, 26],
+        [58, 120, 196],
+        [152, 92, 188],
+        [32, 140, 152],
+        [138, 146, 158],
+    ],
+};
+static DARK_MODE: AtomicBool = AtomicBool::new(true);
+/// The palette in use. Readable from any thread (the parser answers color queries).
+pub fn p() -> &'static Palette {
+    if DARK_MODE.load(Ordering::Relaxed) {
+        &DARK
+    } else {
+        &LIGHT
+    }
+}
+pub fn is_dark() -> bool {
+    DARK_MODE.load(Ordering::Relaxed)
+}
+/// Switches the palette. Returns true when it changed.
+pub fn set_dark(dark: bool) -> bool {
+    DARK_MODE.swap(dark, Ordering::Relaxed) != dark
+}
 pub fn indexed(index: usize) -> Color32 {
     if index < 16 {
-        let [r, g, b] = ANSI[index];
+        let [r, g, b] = p().ansi[index];
         return Color32::from_rgb(r, g, b);
     }
     if index < 232 {
@@ -50,9 +124,9 @@ pub fn color(color: Color, bold: bool) -> Color32 {
     match color {
         Color::Spec(c) => Color32::from_rgb(c.r, c.g, c.b),
         Color::Indexed(i) => indexed(i as usize),
-        Color::Named(NamedColor::Background) => BACKGROUND,
-        Color::Named(NamedColor::Foreground) => TEXT,
-        Color::Named(NamedColor::Cursor) => ACCENT,
+        Color::Named(NamedColor::Background) => p().background,
+        Color::Named(NamedColor::Foreground) => p().text,
+        Color::Named(NamedColor::Cursor) => p().accent,
         Color::Named(n) => {
             let index = n as usize;
             if index < 8 && bold {
@@ -60,27 +134,30 @@ pub fn color(color: Color, bold: bool) -> Color32 {
             } else if index < 16 {
                 indexed(index)
             } else {
-                MUTED
+                p().muted
             }
         }
     }
+}
+fn visuals(palette: &Palette, mut visuals: egui::Visuals) -> egui::Visuals {
+    visuals.panel_fill = palette.panel;
+    visuals.window_fill = palette.panel;
+    visuals.override_text_color = Some(palette.text);
+    visuals.selection.bg_fill = palette.selection;
+    visuals.selection.stroke = egui::Stroke::new(1.0_f32, palette.accent);
+    visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0_f32, palette.line);
+    visuals.widgets.inactive.weak_bg_fill = palette.raised;
+    visuals.widgets.hovered.weak_bg_fill = palette.selection;
+    visuals.widgets.active.weak_bg_fill = palette.selection;
+    visuals
 }
 pub fn install(ctx: &egui::Context) {
     // Lyn owns font and split shortcuts; egui's generic Cmd+/- handler also
     // matches extra modifiers and would zoom the entire UI during pane resizing.
     ctx.options_mut(|options| options.zoom_with_keyboard = false);
-    ctx.set_theme(egui::Theme::Dark);
-    let mut visuals = egui::Visuals::dark();
-    visuals.panel_fill = PANEL;
-    visuals.window_fill = PANEL;
-    visuals.override_text_color = Some(TEXT);
-    visuals.selection.bg_fill = SELECTION;
-    visuals.selection.stroke = egui::Stroke::new(1.0_f32, ACCENT);
-    visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0_f32, LINE);
-    visuals.widgets.inactive.weak_bg_fill = RAISED;
-    visuals.widgets.hovered.weak_bg_fill = SELECTION;
-    visuals.widgets.active.weak_bg_fill = SELECTION;
-    ctx.set_visuals(visuals);
+    ctx.set_visuals_of(egui::Theme::Dark, visuals(&DARK, egui::Visuals::dark()));
+    ctx.set_visuals_of(egui::Theme::Light, visuals(&LIGHT, egui::Visuals::light()));
+    ctx.set_theme(egui::ThemePreference::System);
     ctx.style_mut(|s| {
         s.spacing.item_spacing = egui::vec2(10.0, 8.0);
         s.spacing.button_padding = egui::vec2(10.0, 6.0);
@@ -156,6 +233,35 @@ static SYSTEM_FONTS: [SystemFont; 4] = [
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// WCAG contrast ratio between two colors.
+    fn contrast(a: Color32, b: Color32) -> f32 {
+        let luminance = |c: Color32| {
+            let channel = |v: u8| {
+                let v = v as f32 / 255.0;
+                if v <= 0.03928 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * channel(c.r()) + 0.7152 * channel(c.g()) + 0.0722 * channel(c.b())
+        };
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+    #[test]
+    fn both_palettes_keep_text_and_ansi_colors_readable() {
+        for (name, p) in [("dark", &DARK), ("light", &LIGHT)] {
+            assert!(contrast(p.text, p.background) >= 7.0, "{name} text");
+            assert!(contrast(p.muted, p.background) >= 4.5, "{name} muted");
+            assert!(contrast(p.text, p.selection) >= 4.5, "{name} selected text");
+            for (index, [r, g, b]) in p.ansi.iter().enumerate().skip(1) {
+                let minimum = if index < 8 { 4.5 } else { 3.0 };
+                let ratio = contrast(Color32::from_rgb(*r, *g, *b), p.background);
+                assert!(ratio >= minimum, "{name} ANSI {index}: {ratio:.1}");
+            }
+        }
+    }
     #[test]
     fn system_fonts_are_shared_borrows_not_heap_copies() {
         for font in &SYSTEM_FONTS {

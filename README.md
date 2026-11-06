@@ -8,7 +8,7 @@ Written in Rust, with a Metal renderer, native macOS windows, and a real PTY. In
 
 ## Run the Mac app
 
-Open `dist/Lyn.app`, or drag it into Applications. The bundled build targets Apple Silicon. It is locally ad-hoc signed, not Developer ID signed or notarized for distribution to other Macs.
+Open `dist/Lyn.app`, or drag it into Applications. The bundled build targets Apple Silicon. When a Developer ID Application certificate is in your keychain, the bundle script signs Lyn with it under the hardened runtime, notarizes it and staples the ticket, so it opens on any Mac. Without one, it ad-hoc signs Lyn for your own Mac.
 
 ```sh
 open dist/Lyn.app
@@ -24,6 +24,8 @@ cargo run --release -- --directory "$HOME"
 ```
 
 The bundle script produces `dist/Lyn.app` and `dist/Lyn-macOS.zip`. It requires Xcode with the macOS 26 SDK or newer (for native SwiftUI Settings), Python 3, `sips`, `iconutil`, and `codesign`. Fonts are read from macOS at runtime and are not redistributed. `Cargo.lock` pins dependencies.
+
+Signing is automatic. `LYN_SIGN_IDENTITY` picks a signing identity (`-` forces ad-hoc), and `LYN_NOTARIZE=0` skips notarization. Notarization uses an App Store Connect API key; `LYN_NOTARY_KEY`, `LYN_NOTARY_KEY_ID` and `LYN_NOTARY_ISSUER` point at a different one. Developer ID builds carry the entitlements in `scripts/Lyn.entitlements`, so programs you run in Lyn can still ask for the camera, microphone, Apple events and personal data.
 
 ## What works
 
@@ -41,6 +43,10 @@ The bundle script produces `dist/Lyn.app` and `dist/Lyn-macOS.zip`. It requires 
 - Drag and drop: files dropped on the window are typed into the active pane as shell-escaped paths, so tools like Claude Code can attach them.
 - A git pane on ⌘G: [gitglance](https://github.com/theill/gitglance) for the focused pane's repository opens on the right, with its pending changes, unpushed and incoming commits, and commit, push and pull. When that shell `cd`s into another repository, the pane switches to it. Esc in gitglance or ⌘G again closes it, and it isn't saved with the workspace. It needs gitglance 0.3 or newer, found through your login shell's PATH; without it, the pane says how to install it.
 - System Menlo terminal text, San Francisco interface text, system Unicode fallback, steady cursor, command palette, and native SwiftUI Settings.
+- A native macOS menu bar with Shell, Edit, View and Window menus. Every Lyn command is there with its shortcut, alongside the standard Hide, Minimize, Zoom, Full Screen and window list.
+- Light and dark appearance. By default Lyn follows macOS, including automatic switching during the day; Settings can pin Light or Dark. Programs that ask for the terminal's colors (OSC 10/11) get the current palette.
+- The bell. When a program rings it (BEL) in a pane you aren't looking at, the tab and pane show a small dot until you look. While Lyn is in the background, the Dock icon bounces once.
+- Window size in pixels: the PTY and CSI 14 t report the real cell size in device pixels, for programs that size images or layouts by pixels.
 
 The command journal is local to each pane and kept only in memory. Your shell may independently persist its own history. Shell integration uses files in `~/Library/Application Support/Lyn/shell`; it sources your existing zsh startup files and does not edit them. Other shells work as terminals without the journal. SSH sessions do not automatically install remote integration.
 
@@ -68,6 +74,7 @@ Workspace changes are saved in the background to `~/Library/Application Support/
 | ⌘K | Send Ctrl-L to the shell |
 | ⌘+ / ⌘− / ⌘0 | Increase / decrease / reset text size |
 | ⌘, | Settings |
+| ⌘Q | Quit (asks first while a command is running) |
 | Shift-PageUp / Shift-PageDown | Scrollback by page |
 | Esc | Return from scrollback or dismiss search |
 
@@ -75,9 +82,9 @@ Double-click a tab (or right-click it) to edit its name and color in a native sh
 
 Drag any split divider to resize it. ⌘⌥+ / ⌘⌥− adjust the focused pane at its nearest split by 40 logical pixels (macOS points), with minimum pane sizes of 120 points wide and 80 points tall when space permits. Split proportions survive window resizing.
 
-Pane navigation follows the visible layout and stops at the edge without wrapping. Each split divides only the focused pane in half; closing a pane expands its sibling into the freed space. Closing a pane with a running journal command asks for confirmation. macOS Quit ends all sessions. Your shell's Option key behavior is preserved by default; enable Option-as-Alt in Settings if you use Meta shortcuts.
+Pane navigation follows the visible layout and stops at the edge without wrapping. Each split divides only the focused pane in half; closing a pane expands its sibling into the freed space. Closing a pane with a running journal command asks for confirmation, and so does quitting while one runs. Quitting ends all sessions. Your shell's Option key behavior is preserved by default; enable Option-as-Alt in Settings if you use Meta shortcuts.
 
-Settings open in a separate native macOS window with Appearance, Terminal, and Keyboard sections. The sidebar uses Liquid Glass on macOS 26 and newer, with native vibrancy on older systems. The SwiftUI library loads only when Settings or the command palette first opens; the terminal remains Rust / Metal. Text size, the journal, and Option-as-Alt update immediately. Shell and scrollback changes apply to new sessions. Settings are saved atomically to `~/Library/Application Support/Lyn/config.toml`. The bundle includes `Contents/Frameworks/libLynSettings.dylib`; direct Cargo builds find the library in their build output.
+Settings open in a separate native macOS window with Appearance, Terminal, and Keyboard sections. The sidebar uses Liquid Glass on macOS 26 and newer, with native vibrancy on older systems. Lyn's SwiftUI library loads only when Settings or the command palette first opens; the menu bar is a small AppKit library that loads just after the first frame. The terminal remains Rust / Metal. Text size, appearance, the journal, and Option-as-Alt update immediately. Shell and scrollback changes apply to new sessions. Settings are saved atomically to `~/Library/Application Support/Lyn/config.toml`. The bundle includes `Contents/Frameworks/libLynSettings.dylib` and `libLynMenu.dylib`; direct Cargo builds find them in their build output.
 
 ## Speed and validation
 
@@ -104,10 +111,10 @@ Tests cover parser behavior, input routing, scrollback bounds, real PTY executio
 
 This is a working 0.2 release. A reproducible comparison against Lyn 0.1 and Ghostty 1.4 is recorded in [PERFORMANCE.md](docs/PERFORMANCE.md), including startup readiness, PTY response times, RSS, and physical footprint. Superiority over both Ghostty and Warp has **not** been established. Warp access was blocked by the Computer Use tool; a separate user-run probe supplied one exploratory memory/PTY result at a different grid size. Warp startup and real key-to-visible-pixel latency remain unmeasured.
 
-Still missing: Kitty graphics/keyboard protocol, Sixel, rich emoji, comprehensive complex-script shaping, full terminal-content accessibility, automatic session restoration, arbitrary nested/resizable split layouts, and exhaustive keyboard/mouse compatibility coverage. IME commit/preedit plumbing exists, but needs native input-method validation. The macOS menu currently uses the toolkit's basic application menu.
+Still missing: Kitty graphics/keyboard protocol, Sixel, rich emoji, comprehensive complex-script shaping, full terminal-content accessibility, more than four panes per tab, restoring running programs and scrollback, and exhaustive keyboard/mouse compatibility coverage. IME commit/preedit plumbing exists, but needs native input-method validation.
 
 The terminal core is [Alacritty Terminal](https://docs.rs/alacritty_terminal/0.26.0/alacritty_terminal/), PTYs use [portable-pty](https://docs.rs/portable-pty/0.9.0/portable_pty/), and the UI uses [egui/eframe](https://docs.rs/eframe/0.33.3/eframe/). Upstream notices are included in the app's Resources/Licenses directory. Lyn's source is MIT licensed.
 
-Native Settings and command-palette regression checks (mock persistence; no user settings changed): `./scripts/test-native-settings.sh`.
+Native Settings, command-palette and menu-bar regression checks (mock persistence; no user settings changed): `./scripts/test-native-settings.sh`.
 
 The ⌘P command palette is a native SwiftUI glass panel with immediate search focus, command aliases, arrow-key selection, Return to run, and Escape or a second ⌘P to dismiss. It closes when focus leaves the panel. Its command catalog comes from the Rust action dispatcher.

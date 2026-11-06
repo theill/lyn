@@ -4,8 +4,10 @@ import Foundation
 var shouldSave = true
 var calls = 0
 var capturedShell = ""
-func captureSave(_ size: Double, _ lines: UInt64, _ shell: UnsafePointer<CChar>?, _ history: Int32, _ alt: Int32) -> Int32 {
+var capturedAppearance: Int32 = -1
+func captureSave(_ size: Double, _ lines: UInt64, _ shell: UnsafePointer<CChar>?, _ history: Int32, _ alt: Int32, _ look: Int32) -> Int32 {
     calls += 1
+    capturedAppearance = look
     capturedShell = shell.map { String(cString: $0) } ?? ""
     return shouldSave ? 1 : 0
 }
@@ -37,6 +39,14 @@ assert(model.shell == "/bin/sh" && model.error != nil, "Shell save failures must
 shouldSave = true
 model.altBinding().wrappedValue = true
 assert(model.optionAsAlt && model.error == nil, "A successful retry clears the error")
+model.appearanceBinding().wrappedValue = .dark
+assert(model.appearance == .dark && capturedAppearance == 2, "Appearance saves with Rust's code for Dark")
+shouldSave = false
+model.appearanceBinding().wrappedValue = .light
+assert(model.appearance == .dark, "A failed save keeps the previous appearance")
+shouldSave = true
+model.sync(14, 20000, "/bin/zsh", true, false, 9)
+assert(model.appearance == .system, "Unknown appearance codes fall back to System")
 print("Native Settings: validation, persistence, rollback, retry, and custom-value checks passed")
 
 let palette = PaletteModel()
@@ -89,3 +99,49 @@ assert(editor.activateFocus() && tabAccepted == false)
 editor.focus = .done
 assert(editor.activateFocus() && tabAccepted == true)
 print("Native Tab Editor: focus order, wrapping, color activation, and text-input preservation passed")
+
+// Menu bar: Lyn's items show their shortcuts, but a key press in the terminal stays with
+// Rust's key handling; a click (or a key press in another window) runs the item.
+import AppKit
+_ = NSApplication.shared
+var menuCalls: [Int32] = []
+var menuText: String?
+let recordMenu: MenuCallback = { id, text in
+    menuCalls.append(id)
+    menuText = text.map { String(cString: $0) }
+}
+let menuJSON = #"""
+[{"title":"Shell","items":[{"title":"New Tab","action":0,"key":"t","modifiers":["cmd"]},{"role":"separator"},
+  {"title":"Hide Lyn","selector":"hide:","key":"h","modifiers":["cmd"]}]},
+ {"title":"Edit","items":[{"title":"Paste","action":1,"key":"v","modifiers":["cmd"],"role":"paste"}]},
+ {"title":"Window","role":"window","items":[{"title":"Focus Pane Right","action":2,"key":"right","modifiers":["cmd","alt"]}]}]
+"""#
+let specs = try! JSONDecoder().decode([MenuSpec].self, from: menuJSON.data(using: .utf8)!)
+menuTarget.callback = recordMenu
+let bar = buildMainMenu(specs)
+NSApp.mainMenu = bar
+func keyPress(_ chars: String, _ flags: NSEvent.ModifierFlags) -> NSEvent {
+    NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                     context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: 17)!
+}
+menuTarget.terminalIsKey = { true }
+assert(!bar.performKeyEquivalent(with: keyPress("t", .command)) && menuCalls.isEmpty,
+       "In the terminal, ⌘T must reach Rust's key handling instead of the menu")
+menuTarget.terminalIsKey = { false }
+assert(bar.performKeyEquivalent(with: keyPress("t", .command)) && menuCalls == [0],
+       "With another window key, the menu runs the action")
+menuTarget.terminalIsKey = { true }
+let shell = bar.item(withTitle: "Shell")!.submenu!
+shell.performActionForItem(at: 0)
+assert(menuCalls == [0, 0], "Clicking an item runs it while the terminal is key")
+let hide = shell.item(withTitle: "Hide Lyn")!
+assert(hide.target == nil && hide.action == #selector(NSApplication.hide(_:)), "Native items use the responder chain")
+let right = bar.item(withTitle: "Window")!.submenu!.item(at: 0)!
+assert(right.keyEquivalent == String(Character(UnicodeScalar(NSRightArrowFunctionKey)!))
+       && right.keyEquivalentModifierMask == [.command, .option])
+assert(NSApp.windowsMenu === bar.item(withTitle: "Window")!.submenu, "The Window menu lists windows")
+NSPasteboard.general.clearContents()
+NSPasteboard.general.setString("pasted text", forType: .string)
+bar.item(withTitle: "Edit")!.submenu!.performActionForItem(at: 0)
+assert(menuCalls == [0, 0, 1] && menuText == "pasted text", "Paste hands the pasteboard text to Rust")
+print("Native Menu: key routing, clicks, native items, arrows, Window menu, and paste checks passed")

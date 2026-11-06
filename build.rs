@@ -5,6 +5,7 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=native/CommandPalette.swift");
     println!("cargo:rerun-if-changed=native/TabEditor.swift");
+    println!("cargo:rerun-if-changed=native/Menu.swift");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
         return;
     }
@@ -15,32 +16,45 @@ fn main() {
         "x86_64" => "x86_64",
         other => panic!("Unsupported macOS architecture: {other}"),
     };
-    let status = Command::new("xcrun")
-        .args([
-            "swiftc",
-            "-swift-version",
-            "5",
-            "-O",
-            "-emit-library",
-            "-module-name",
-            "LynSettings",
-            "-target",
-            &format!("{arch}-apple-macosx12.0"),
-            "-Xlinker",
-            "-install_name",
-            "-Xlinker",
-            "@rpath/libLynSettings.dylib",
+    let compile = |library: &PathBuf, sources: &[&str], what: &str| {
+        let status = Command::new("xcrun")
+            .args([
+                "swiftc",
+                "-swift-version",
+                "5",
+                "-O",
+                "-emit-library",
+                "-module-name",
+                what,
+                "-target",
+                &format!("{arch}-apple-macosx12.0"),
+                "-Xlinker",
+                "-install_name",
+                "-Xlinker",
+                &format!("@rpath/{}", library.file_name().unwrap().to_string_lossy()),
+            ])
+            .args(sources)
+            .arg("-o")
+            .arg(library)
+            .status()
+            .expect("Native Settings requires Xcode with the macOS 26 SDK or newer");
+        assert!(status.success(), "{what} compilation failed");
+        // A predictable build artifact for the bundler; Cargo still owns the source output.
+        let profile_dir = out.ancestors().nth(3).unwrap();
+        std::fs::copy(library, profile_dir.join(library.file_name().unwrap())).unwrap();
+    };
+    compile(
+        &library,
+        &[
             "native/Settings.swift",
             "native/CommandPalette.swift",
             "native/TabEditor.swift",
-            "-o",
-        ])
-        .arg(&library)
-        .status()
-        .expect("Native Settings requires Xcode with the macOS 26 SDK or newer");
-    assert!(status.success(), "SwiftUI Settings compilation failed");
-    // A predictable build artifact for the bundler; Cargo still owns the source output.
-    let profile_dir = out.ancestors().nth(3).unwrap();
-    std::fs::copy(&library, profile_dir.join("libLynSettings.dylib")).unwrap();
+        ],
+        "LynSettings",
+    );
     println!("cargo:rustc-env=LYN_SETTINGS_LIBRARY={}", library.display());
+    // The menu bar loads at startup, so it is AppKit only and kept out of the SwiftUI library.
+    let menu = out.join("libLynMenu.dylib");
+    compile(&menu, &["native/Menu.swift"], "LynMenu");
+    println!("cargo:rustc-env=LYN_MENU_LIBRARY={}", menu.display());
 }

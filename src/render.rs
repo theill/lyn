@@ -9,7 +9,7 @@ use alacritty_terminal::{
 use eframe::egui::{self, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, Vec2};
 use lyn::{
     input,
-    session::{Session, Size},
+    session::{CellPixels, Session, Size},
     theme,
 };
 use std::sync::atomic::Ordering;
@@ -28,6 +28,8 @@ pub struct TerminalView {
     atlas_size: [usize; 2],
     atlas_fill: f32,
     pixels_per_point: f32,
+    /// The palette the cached shapes were painted with.
+    dark: bool,
     hyperlinks: Vec<(Rect, String)>,
 }
 impl Default for TerminalView {
@@ -46,6 +48,7 @@ impl Default for TerminalView {
             atlas_size: [0; 2],
             atlas_fill: 0.0,
             pixels_per_point: 0.0,
+            dark: theme::is_dark(),
             hyperlinks: Vec::new(),
         }
     }
@@ -68,7 +71,14 @@ impl TerminalView {
             columns: (content.width() / cell.x).floor().max(2.0) as usize,
             rows: (content.height() / cell.y).floor().max(1.0) as usize,
         };
-        if let Err(e) = session.resize(size) {
+        // Programs that ask for the window size in pixels (CSI 14 t, TIOCGWINSZ) get
+        // device pixels, like the other GPU terminals report them.
+        let ppp = ui.pixels_per_point();
+        let pixels = CellPixels {
+            width: (cell.x * ppp).round() as u16,
+            height: (cell.y * ppp).round() as u16,
+        };
+        if let Err(e) = session.resize_with_cell(size, pixels) {
             session.metadata.lock().error = Some(e);
         }
         let generation = session.generation.load(Ordering::Acquire);
@@ -80,6 +90,7 @@ impl TerminalView {
             || atlas_size != self.atlas_size
             || atlas_fill < self.atlas_fill
             || ui.pixels_per_point() != self.pixels_per_point
+            || theme::is_dark() != self.dark
         {
             self.rebuild(ui, session, content, cell, font.clone());
             self.generation = generation;
@@ -88,9 +99,10 @@ impl TerminalView {
             self.atlas_size = ui.fonts(|f| f.font_image_size());
             self.atlas_fill = ui.fonts(|f| f.font_atlas_fill_ratio());
             self.pixels_per_point = ui.pixels_per_point();
+            self.dark = theme::is_dark();
         }
         let painter = ui.painter().with_clip_rect(rect);
-        painter.rect_filled(rect, 0.0, theme::BACKGROUND);
+        painter.rect_filled(rect, 0.0, theme::p().background);
         painter.extend(self.shapes.iter().cloned());
         if active
             && !ui.ctx().wants_keyboard_input()
@@ -113,7 +125,7 @@ impl TerminalView {
                         painter.rect_filled(
                             Rect::from_min_size(r.min, Vec2::new(2.0, r.height())),
                             0.0,
-                            theme::ACCENT,
+                            theme::p().accent,
                         );
                     }
                     CursorShape::Underline => {
@@ -123,32 +135,32 @@ impl TerminalView {
                                 Vec2::new(r.width(), 2.0),
                             ),
                             0.0,
-                            theme::ACCENT,
+                            theme::p().accent,
                         );
                     }
                     CursorShape::Hidden => {}
                     _ => {
-                        painter.rect_filled(r, 1.0, theme::ACCENT.gamma_multiply(0.42));
+                        painter.rect_filled(r, 1.0, theme::p().accent.gamma_multiply(0.42));
                     }
                 }
             } else {
                 painter.rect_stroke(
                     r,
                     0.0,
-                    Stroke::new(1.0_f32, theme::MUTED),
+                    Stroke::new(1.0_f32, theme::p().muted),
                     egui::StrokeKind::Inside,
                 );
             }
         }
         if self.scroll_offset > 0 {
             let text = format!("↑ {} lines  ·  Esc to return", self.scroll_offset);
-            let galley = painter.layout_no_wrap(text, FontId::proportional(11.0), theme::TEXT);
+            let galley = painter.layout_no_wrap(text, FontId::proportional(11.0), theme::p().text);
             let r = Rect::from_min_size(
                 rect.right_bottom() - galley.size() - Vec2::new(24.0, 18.0),
                 galley.size() + Vec2::new(12.0, 8.0),
             );
-            painter.rect_filled(r, 4.0, theme::RAISED);
-            painter.galley(r.min + Vec2::new(6.0, 4.0), galley, theme::TEXT);
+            painter.rect_filled(r, 4.0, theme::p().raised);
+            painter.galley(r.min + Vec2::new(6.0, 4.0), galley, theme::p().text);
         }
         if session.has_exited() {
             painter.text(
@@ -156,7 +168,7 @@ impl TerminalView {
                 egui::Align2::CENTER_BOTTOM,
                 "Shell exited · ⌘T opens a new session",
                 FontId::proportional(12.0),
-                theme::MUTED,
+                theme::p().muted,
             );
         }
         if response.hovered() {
@@ -347,7 +359,7 @@ impl TerminalView {
         let light_px = (cell.x * ppp / 8.0).round().max(1.0);
         let mut run = String::new();
         let mut run_pos = rect.min;
-        let mut run_fg = theme::TEXT;
+        let mut run_fg = theme::p().text;
         let mut run_flags = Flags::empty();
         let mut run_row = -1;
         let mut next_column = 0;
@@ -411,13 +423,13 @@ impl TerminalView {
                 fg = fg.gamma_multiply(0.65);
             }
             if selection.is_some_and(|s| s.contains(point)) {
-                bg = theme::SELECTION;
+                bg = theme::p().selection;
             }
             let cell_px = Rect::from_min_max(
                 (pos.to_vec2() * ppp).round().to_pos2(),
                 ((pos + cell).to_vec2() * ppp).round().to_pos2(),
             );
-            if bg != theme::BACKGROUND {
+            if bg != theme::p().background {
                 // Pixel-aligned so it lines up with the cell graphics drawn on top.
                 let mut mesh = egui::Mesh::default();
                 mesh.add_colored_rect(Rect::from_min_max(cell_px.min / ppp, cell_px.max / ppp), bg);
@@ -428,8 +440,8 @@ impl TerminalView {
             {
                 continue;
             }
-            if let Some(g) = Some(c.c)
-                .filter(|_| !c.flags.contains(Flags::HIDDEN) && c.zerowidth().is_none())
+            if let Some(g) = (!c.flags.contains(Flags::HIDDEN) && c.zerowidth().is_none())
+                .then_some(c.c)
                 .and_then(|ch| cell_graphics::cell_graphic(ch, cell_px, light_px))
             {
                 flush(&mut run, run_pos, run_fg, run_flags, &mut self.shapes);
@@ -504,7 +516,7 @@ mod tests {
                     let font = FontId::monospace(14.0);
                     let width = fonts.glyph_width(&font, 'M');
                     let text = "Real shells. Native windows. Metal rendering.";
-                    let galley = fonts.layout_no_wrap(text.into(), font, theme::TEXT);
+                    let galley = fonts.layout_no_wrap(text.into(), font, theme::p().text);
                     for (index, glyph) in galley.rows[0].glyphs.iter().enumerate() {
                         assert!((glyph.pos.x - index as f32 * width).abs() < 0.5);
                     }

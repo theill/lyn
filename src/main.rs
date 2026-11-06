@@ -1,6 +1,7 @@
 mod app;
 mod cell_graphics;
 mod layout;
+mod menu;
 mod native_settings;
 mod render;
 mod tab_style;

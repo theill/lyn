@@ -19,16 +19,16 @@ use std::{
 fn header_button_style(ui: &mut egui::Ui, selected: bool) {
     let widgets = &mut ui.visuals_mut().widgets;
     widgets.inactive.weak_bg_fill = if selected {
-        theme::TAB_SELECTED
+        theme::p().tab_selected
     } else {
-        theme::HEADER
+        theme::p().header
     };
     widgets.hovered.weak_bg_fill = if selected {
-        theme::TAB_SELECTED_HOVER
+        theme::p().tab_selected_hover
     } else {
-        theme::TAB_HOVER
+        theme::p().tab_hover
     };
-    widgets.active.weak_bg_fill = theme::TAB_SELECTED_HOVER;
+    widgets.active.weak_bg_fill = theme::p().tab_selected_hover;
     for state in [
         &mut widgets.inactive,
         &mut widgets.hovered,
@@ -45,6 +45,8 @@ struct Pane {
     view: TerminalView,
     /// Set for the ⌘G git pane: the repository gitglance shows.
     git_repo: Option<PathBuf>,
+    /// The bell rang while this pane was out of sight. Cleared once it is seen.
+    bell: bool,
 }
 struct Tab {
     id: u64,
@@ -89,8 +91,8 @@ impl Direction {
         }
     }
 }
-#[derive(Clone, Copy)]
-enum Action {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Action {
     NewTab,
     EditTab,
     SplitRight,
@@ -109,6 +111,12 @@ enum Action {
     PreviousTab,
     FocusPane(Direction),
     GitPane,
+    /// Menu-only: copy the selection.
+    Copy,
+    /// Menu-only: the pasteboard text arrives with the menu event.
+    Paste,
+    Quit,
+    Palette,
 }
 impl Action {
     fn resize_shortcut(
@@ -245,8 +253,12 @@ fn command_catalog() -> Result<String, serde_json::Error> {
                 Action::Preferences => (
                     "Lyn",
                     "gearshape",
-                    "preferences configuration appearance shell keyboard",
+                    "preferences configuration appearance shell keyboard light dark",
                 ),
+                // Menu bar only; not listed in the palette.
+                Action::Copy | Action::Paste | Action::Quit | Action::Palette => {
+                    ("Lyn", "command", "")
+                }
             };
             serde_json::json!({"id":id, "title":title, "shortcut":shortcut,
             "category":category, "symbol":symbol, "keywords":keywords})
@@ -292,6 +304,11 @@ pub struct LynApp {
     journal_cache: std::sync::Arc<Vec<lyn::session::CommandRecord>>,
     journal_generation: (u64, u64),
     output_preview: Option<(String, String, bool)>,
+    menu_installed: bool,
+    /// The Dock icon already bounced for a bell since Lyn lost focus.
+    bell_bounced: bool,
+    /// The appearance last handed to egui and AppKit.
+    applied_appearance: Option<lyn::settings::Appearance>,
 }
 impl LynApp {
     pub fn new(cc: &eframe::CreationContext<'_>, cwd: Option<PathBuf>) -> Self {
@@ -323,6 +340,9 @@ impl LynApp {
             journal_cache: Default::default(),
             journal_generation: (0, 0),
             output_preview: None,
+            menu_installed: false,
+            bell_bounced: false,
+            applied_appearance: None,
         };
         // An explicit directory is an isolated invocation (also used by benchmarks).
         if cwd.is_none() {
@@ -372,6 +392,7 @@ impl LynApp {
                         session,
                         view: Default::default(),
                         git_repo: None,
+                        bell: false,
                     }),
                     Err(error) => {
                         complete = false;
@@ -480,6 +501,7 @@ impl LynApp {
                     session,
                     view: Default::default(),
                     git_repo: None,
+                    bell: false,
                 })
             }
             Err(e) => {
@@ -594,6 +616,7 @@ impl LynApp {
             session,
             view: Default::default(),
             git_repo: Some(repo),
+            bell: false,
         });
         tab.active = tab.panes.len() - 1;
     }
@@ -746,6 +769,28 @@ impl LynApp {
                     t.active = next;
                 }
             }
+            Action::Copy => {
+                if let Some(p) = self.active_pane()
+                    && let Some(text) = p.session.terminal.lock().selection_to_string()
+                {
+                    ctx.copy_text(text);
+                }
+            }
+            // The text comes with the menu event; see `menu_events`.
+            Action::Paste => {}
+            // Goes through the window's close request, which asks first when a command runs.
+            Action::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Action::Palette => {
+                self.palette = true;
+                let result = command_catalog()
+                    .map_err(|error| error.to_string())
+                    .and_then(|catalog| crate::native_settings::show_palette(&catalog, ctx));
+                if let Err(error) = result {
+                    self.palette = false;
+                    self.error = Some(format!("Could not open Commands: {error}"));
+                }
+                return;
+            }
         }
         ctx.memory_mut(|m| m.surrender_focus(m.focused().unwrap_or(egui::Id::NULL)));
     }
@@ -805,11 +850,11 @@ impl LynApp {
                 egui::Order::Foreground,
                 egui::Id::new("file_drop"),
             ));
-            painter.rect_filled(rect, 0.0, theme::BACKGROUND.gamma_multiply(0.6));
+            painter.rect_filled(rect, 0.0, theme::p().background.gamma_multiply(0.6));
             painter.rect_stroke(
                 rect.shrink(6.0),
                 6.0,
-                egui::Stroke::new(1.5_f32, theme::ACCENT),
+                egui::Stroke::new(1.5_f32, theme::p().accent),
                 egui::StrokeKind::Inside,
             );
             painter.text(
@@ -817,7 +862,7 @@ impl LynApp {
                 egui::Align2::CENTER_CENTER,
                 "Drop to insert path",
                 FontId::proportional(15.0),
-                theme::ACCENT,
+                theme::p().accent,
             );
         }
         if let Some(text) = input::dropped_paths_text(&dropped) {
@@ -885,23 +930,8 @@ impl LynApp {
                     Key::Minus => Some(Action::ZoomOut),
                     Key::Num0 => Some(Action::ResetZoom),
                     Key::K => Some(Action::Clear),
-                    Key::P => {
-                        self.palette = true;
-                        let result = command_catalog()
-                            .map_err(|error| error.to_string())
-                            .and_then(|catalog| {
-                                crate::native_settings::show_palette(&catalog, ctx)
-                            });
-                        if let Err(error) = result {
-                            self.palette = false;
-                            self.error = Some(format!("Could not open Commands: {error}"));
-                        }
-                        None
-                    }
-                    Key::Q => {
-                        self.confirm_quit = true;
-                        None
-                    }
+                    Key::P => Some(Action::Palette),
+                    Key::Q if !m.shift && !m.alt && !m.ctrl => Some(Action::Quit),
                     Key::Num1
                     | Key::Num2
                     | Key::Num3
@@ -1019,7 +1049,7 @@ impl LynApp {
             .exact_height(36.0)
             .frame(
                 egui::Frame::new()
-                    .fill(theme::HEADER)
+                    .fill(theme::p().header)
                     .inner_margin(egui::Margin::symmetric(12, 4)),
             )
             .show(ctx, |ui| {
@@ -1045,7 +1075,7 @@ impl LynApp {
                                         ui.painter().vline(
                                             rect.center().x,
                                             rect.y_range(),
-                                            egui::Stroke::new(1.0_f32, theme::LINE),
+                                            egui::Stroke::new(1.0_f32, theme::p().line),
                                         );
                                     }
                                     let cwd =
@@ -1072,13 +1102,26 @@ impl LynApp {
                                         egui::TextFormat {
                                             font_id: FontId::proportional(12.0),
                                             color: if selected {
-                                                theme::TEXT
+                                                theme::p().text
                                             } else {
-                                                theme::MUTED
+                                                theme::p().muted
                                             },
                                             ..Default::default()
                                         },
                                     );
+                                    let bell = tab.panes.iter().any(|p| p.bell);
+                                    if bell {
+                                        label.append(
+                                            "  ●",
+                                            0.0,
+                                            egui::TextFormat {
+                                                font_id: FontId::proportional(8.0),
+                                                color: theme::p().accent,
+                                                valign: egui::Align::Center,
+                                                ..Default::default()
+                                            },
+                                        );
+                                    }
                                     let response = ui
                                         .push_id(tab.id, |ui| {
                                             header_button_style(ui, selected);
@@ -1091,7 +1134,12 @@ impl LynApp {
                                         .inner
                                         .on_hover_cursor(egui::CursorIcon::PointingHand)
                                         .on_hover_text(format!(
-                                            "{name}\n{cwd}\nDouble-click to rename · ⌘⇧R"
+                                            "{name}\n{cwd}\n{}Double-click to rename · ⌘⇧R",
+                                            if bell {
+                                                "A program rang the bell\n"
+                                            } else {
+                                                ""
+                                            }
                                         ));
                                     if selected && reveal_active {
                                         response.scroll_to_me(Some(egui::Align::Center));
@@ -1123,7 +1171,7 @@ impl LynApp {
                     ui.painter().vline(
                         divider.center().x,
                         divider.y_range(),
-                        egui::Stroke::new(1.0_f32, theme::LINE),
+                        egui::Stroke::new(1.0_f32, theme::p().line),
                     );
                     let response = ui
                         .scope(|ui| {
@@ -1139,9 +1187,9 @@ impl LynApp {
                     let stroke = egui::Stroke::new(
                         1.5_f32,
                         if response.hovered() || response.has_focus() {
-                            theme::TEXT
+                            theme::p().text
                         } else {
-                            theme::MUTED
+                            theme::p().muted
                         },
                     );
                     ui.painter().line_segment(
@@ -1197,14 +1245,14 @@ impl LynApp {
         let mut insert = None;
         let mut preview = None;
         egui::SidePanel::left("journal").resizable(true).default_width(248.0).width_range(210.0..=380.0)
-            .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(16)).show(ctx, |ui| {
+            .frame(egui::Frame::new().fill(theme::p().panel).inner_margin(16)).show(ctx, |ui| {
             ui.add_space(10.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Command journal").size(14.0).strong());
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(RichText::new(records.len().to_string()).small().color(theme::MUTED)); });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(RichText::new(records.len().to_string()).small().color(theme::p().muted)); });
             });
             ui.add_space(3.0);
-            ui.label(RichText::new("This session, at a glance.").size(11.0).color(theme::MUTED));
+            ui.label(RichText::new("This session, at a glance.").size(11.0).color(theme::p().muted));
             ui.add_space(12.0);
             ui.add(egui::TextEdit::singleline(&mut self.history_filter).hint_text("Filter commands…").desired_width(f32::INFINITY));
             ui.add_space(14.0);
@@ -1214,9 +1262,9 @@ impl LynApp {
                 ui.add_space(20.0);
                 ui.label(RichText::new(if integrated { "Your next command starts here." } else { "Waiting for shell integration…" }).size(13.0));
                 ui.add_space(8.0);
-                ui.label(RichText::new(if integrated { "Run a command below. Its result and duration will appear here." } else { "The journal is available with zsh. Your terminal works with other shells too." }).color(theme::MUTED).size(12.0));
+                ui.label(RichText::new(if integrated { "Run a command below. Its result and duration will appear here." } else { "The journal is available with zsh. Your terminal works with other shells too." }).color(theme::p().muted).size(12.0));
             } else if visible.is_empty() {
-                ui.label(RichText::new("No matching commands.").color(theme::MUTED));
+                ui.label(RichText::new("No matching commands.").color(theme::p().muted));
             } else {
                 // Fixed-height virtual rows: only visible journal entries are laid out.
                 egui::ScrollArea::vertical().id_salt("journal_records").auto_shrink([false, false])
@@ -1228,22 +1276,22 @@ impl LynApp {
                                 ui.allocate_ui_with_layout(Vec2::new(ui.available_width(),112.0),egui::Layout::top_down(egui::Align::LEFT), |ui| {
                                     ui.spacing_mut().item_spacing.y=5.0;
                                     ui.horizontal(|ui| {
-                                        let (mark,color)=match record.exit_code { Some(0)=>("✓",theme::GREEN), Some(_)=>("×",theme::RED), None=>("•",theme::ACCENT) };
+                                        let (mark,color)=match record.exit_code { Some(0)=>("✓",theme::p().green), Some(_)=>("×",theme::p().red), None=>("•",theme::p().accent) };
                                         ui.label(RichText::new(mark).color(color));
-                                        ui.label(RichText::new(record.duration.map(duration).unwrap_or_else(||"Running".into())).small().color(theme::MUTED));
-                                        if let Some(code)=record.exit_code.filter(|c|*c!=0) { ui.label(RichText::new(format!("exit {code}")).small().color(theme::RED)); }
+                                        ui.label(RichText::new(record.duration.map(duration).unwrap_or_else(||"Running".into())).small().color(theme::p().muted));
+                                        if let Some(code)=record.exit_code.filter(|c|*c!=0) { ui.label(RichText::new(format!("exit {code}")).small().color(theme::p().red)); }
                                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui| {
                                             if ui.small_button("↗").on_hover_text("Insert into prompt for editing").clicked() { insert=Some(record.command.clone()); }
                                             if ui.small_button("⧉").on_hover_text("Copy command").clicked() { ctx.copy_text(record.command.clone()); }
                                         });
                                     });
-                                    let mut job=egui::text::LayoutJob::simple(record.command.clone(),FontId::monospace(11.0),theme::TEXT,ui.available_width());
+                                    let mut job=egui::text::LayoutJob::simple(record.command.clone(),FontId::monospace(11.0),theme::p().text,ui.available_width());
                                     job.wrap.max_rows=2;
                                     let galley=ui.fonts_mut(|f|f.layout_job(job));
                                     ui.add(egui::Label::new(galley)).on_hover_text(&record.command);
                                     ui.horizontal(|ui| {
-                                        ui.add(egui::Label::new(RichText::new(truncate(&folder(&record.cwd),15)).size(10.0).color(theme::MUTED)).truncate());
-                                        if record.duration.is_some() && ui.add(egui::Button::new(RichText::new("View output").size(10.0).color(theme::ACCENT)).frame(false)).clicked() {
+                                        ui.add(egui::Label::new(RichText::new(truncate(&folder(&record.cwd),15)).size(10.0).color(theme::p().muted)).truncate());
+                                        if record.duration.is_some() && ui.add(egui::Button::new(RichText::new("View output").size(10.0).color(theme::p().accent)).frame(false)).clicked() {
                                             preview=Some((record.command.clone(),record.plain_output(),record.output_truncated));
                                         }
                                     });
@@ -1254,8 +1302,8 @@ impl LynApp {
                     });
             }
             ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT),|ui| {
-                ui.label(RichText::new("Kept in memory. Never uploaded.").size(10.0).color(theme::MUTED));
-                ui.add(egui::Label::new(RichText::new(short_path(&cwd)).size(11.0).color(theme::MUTED)).truncate());
+                ui.label(RichText::new("Kept in memory. Never uploaded.").size(10.0).color(theme::p().muted));
+                ui.add(egui::Label::new(RichText::new(short_path(&cwd)).size(11.0).color(theme::p().muted)).truncate());
             });
         });
         if preview.is_some() {
@@ -1282,7 +1330,7 @@ impl LynApp {
             .exact_height(29.0)
             .frame(
                 egui::Frame::new()
-                    .fill(theme::PANEL)
+                    .fill(theme::p().panel)
                     .inner_margin(egui::Margin::symmetric(18, 5)),
             )
             .show(ctx, |ui| {
@@ -1290,9 +1338,13 @@ impl LynApp {
                     ui.label(
                         RichText::new(if exited { "○" } else { "●" })
                             .size(9.0)
-                            .color(if exited { theme::MUTED } else { theme::GREEN }),
+                            .color(if exited {
+                                theme::p().muted
+                            } else {
+                                theme::p().green
+                            }),
                     );
-                    ui.label(RichText::new(cwd).size(11.0).color(theme::MUTED));
+                    ui.label(RichText::new(cwd).size(11.0).color(theme::p().muted));
                 });
             });
     }
@@ -1302,7 +1354,7 @@ impl LynApp {
         }
         let mut navigate = 0;
         egui::TopBottomPanel::top("find")
-            .frame(egui::Frame::new().fill(theme::RAISED).inner_margin(10))
+            .frame(egui::Frame::new().fill(theme::p().raised).inner_margin(10))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     ui.label("Find");
@@ -1341,7 +1393,7 @@ impl LynApp {
                             )
                         })
                         .small()
-                        .color(theme::MUTED),
+                        .color(theme::p().muted),
                     );
                     if ui.button("Done").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                         self.search.open = false;
@@ -1458,6 +1510,80 @@ impl LynApp {
             p.session.touch();
         }
     }
+    /// Follows the Appearance setting and, for System, macOS. Runs before anything is
+    /// painted, so a change repaints every pane in the new palette.
+    fn appearance(&mut self, ctx: &egui::Context) {
+        use lyn::settings::Appearance;
+        let appearance = self.settings.appearance;
+        if self.applied_appearance != Some(appearance) {
+            self.applied_appearance = Some(appearance);
+            ctx.set_theme(match appearance {
+                Appearance::System => egui::ThemePreference::System,
+                Appearance::Light => egui::ThemePreference::Light,
+                Appearance::Dark => egui::ThemePreference::Dark,
+            });
+            crate::menu::set_appearance(appearance);
+        }
+        if theme::set_dark(ctx.theme() == egui::Theme::Dark) {
+            ctx.request_repaint();
+        }
+    }
+    /// Installs the menu bar after the first frame, then runs the items chosen in it.
+    fn menu_events(&mut self, ctx: &egui::Context) {
+        if !self.menu_installed && ctx.cumulative_frame_nr() > 0 {
+            self.menu_installed = true;
+            match crate::menu::install(ctx) {
+                Ok(()) => crate::menu::set_appearance(self.settings.appearance),
+                Err(error) => eprintln!("Lyn: the menu bar is unavailable: {error}"),
+            }
+        }
+        for (action, text) in crate::menu::take_events() {
+            match action {
+                // A focused egui field (Find, the journal filter) takes the edit itself.
+                Action::Copy if ctx.wants_keyboard_input() => {
+                    ctx.input_mut(|i| i.events.push(egui::Event::Copy));
+                }
+                Action::Paste => {
+                    if let Some(text) = text {
+                        if ctx.wants_keyboard_input() {
+                            ctx.input_mut(|i| i.events.push(egui::Event::Paste(text)));
+                        } else {
+                            self.paste(text);
+                        }
+                    }
+                }
+                action => self.act(action, ctx),
+            }
+        }
+    }
+    /// BEL from a program marks its pane and tab until you look at it, and bounces the
+    /// Dock icon once per spell in the background, however often the bell rings.
+    fn bells(&mut self, ctx: &egui::Context) {
+        let focused = ctx.input(|i| i.viewport().focused.unwrap_or(true));
+        let active = self.active;
+        let mut attention = false;
+        for (t, tab) in self.tabs.iter_mut().enumerate() {
+            let focused_pane = tab.active;
+            for (i, pane) in tab.panes.iter_mut().enumerate() {
+                let rang = std::mem::take(&mut pane.session.metadata.lock().bell);
+                let seen = focused && t == active && i == focused_pane;
+                if seen {
+                    pane.bell = false;
+                } else if rang {
+                    pane.bell = true;
+                }
+                attention |= rang && !focused;
+            }
+        }
+        if focused {
+            self.bell_bounced = false;
+        } else if attention && !self.bell_bounced {
+            self.bell_bounced = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
+                egui::UserAttentionType::Informational,
+            ));
+        }
+    }
     fn overlays(&mut self, ctx: &egui::Context) {
         if self.confirm_close || self.confirm_quit {
             let mut close = false;
@@ -1523,7 +1649,8 @@ if ui.button("Paste").clicked(){paste=true;}});
                 egui::ScrollArea::both().max_height(380.0).show(ui, |ui| {
                     if output.is_empty() {
                         ui.label(
-                            RichText::new("This command produced no output.").color(theme::MUTED),
+                            RichText::new("This command produced no output.")
+                                .color(theme::p().muted),
                         );
                     } else {
                         let mut text = output.as_str();
@@ -1539,7 +1666,7 @@ if ui.button("Paste").clicked(){paste=true;}});
                     ui.label(
                         RichText::new("Showing the first 32 KiB of output.")
                             .small()
-                            .color(theme::MUTED),
+                            .color(theme::p().muted),
                     );
                 }
                 ui.horizontal(|ui| {
@@ -1644,7 +1771,10 @@ impl eframe::App for LynApp {
                 self.confirm_quit = true;
             }
         }
+        self.appearance(ctx);
+        self.menu_events(ctx);
         self.tend_git_panes(ctx);
+        self.bells(ctx);
         self.shortcuts(ctx);
         self.header(ctx);
         self.status(ctx);
@@ -1652,13 +1782,13 @@ impl eframe::App for LynApp {
         self.find(ctx);
         let mut focus_terminal = false;
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(theme::BACKGROUND))
+            .frame(egui::Frame::new().fill(theme::p().background))
             .show(ctx, |ui| {
                 if let Some(tab) = self.tabs.get_mut(self.active) {
                     let rect = ui.available_rect_before_wrap();
                     let count = tab.panes.len();
                     tab.pane_bounds = Some(rect);
-                    ui.painter().rect_filled(rect, 0.0, theme::LINE);
+                    ui.painter().rect_filled(rect, 0.0, theme::p().line);
                     for (id, mut r) in tab.layout.panes(rect, 1.0) {
                         let Some(i) = tab.panes.iter().position(|p| p.id == id) else {
                             continue;
@@ -1670,9 +1800,9 @@ impl eframe::App for LynApp {
                                 title,
                                 0.0,
                                 if tab.active == i {
-                                    theme::RAISED
+                                    theme::p().raised
                                 } else {
-                                    theme::PANEL
+                                    theme::p().panel
                                 },
                             );
                             ui.painter().text(
@@ -1685,11 +1815,18 @@ impl eframe::App for LynApp {
                                 ),
                                 FontId::proportional(11.0),
                                 if tab.active == i {
-                                    theme::ACCENT
+                                    theme::p().accent
                                 } else {
-                                    theme::MUTED
+                                    theme::p().muted
                                 },
                             );
+                            if pane.bell {
+                                ui.painter().circle_filled(
+                                    title.right_center() - Vec2::new(14.0, 0.0),
+                                    3.0,
+                                    theme::p().accent,
+                                );
+                            }
                             if ui
                                 .interact(
                                     title,
@@ -1733,8 +1870,11 @@ impl eframe::App for LynApp {
                                 egui::CursorIcon::ResizeVertical
                             });
                         if response.hovered() || response.dragged() {
-                            ui.painter()
-                                .rect_filled(divider.rect.expand(0.5), 0.0, theme::ACCENT);
+                            ui.painter().rect_filled(
+                                divider.rect.expand(0.5),
+                                0.0,
+                                theme::p().accent,
+                            );
                         }
                         if response.dragged()
                             && let Some(pointer) = response.interact_pointer_pos()

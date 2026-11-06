@@ -1,6 +1,33 @@
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf};
 
+/// Light or dark colors. System follows macOS, including automatic switching.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Appearance {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+impl Appearance {
+    /// The value used across the C boundary to native Settings and the menu.
+    pub fn code(self) -> i32 {
+        match self {
+            Self::System => 0,
+            Self::Light => 1,
+            Self::Dark => 2,
+        }
+    }
+    pub fn from_code(code: i32) -> Option<Self> {
+        match code {
+            0 => Some(Self::System),
+            1 => Some(Self::Light),
+            2 => Some(Self::Dark),
+            _ => None,
+        }
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -9,6 +36,7 @@ pub struct Settings {
     pub shell: String,
     pub show_history: bool,
     pub option_as_alt: bool,
+    pub appearance: Appearance,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -18,6 +46,7 @@ impl Default for Settings {
             shell: std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into()),
             show_history: true,
             option_as_alt: false,
+            appearance: Appearance::System,
         }
     }
 }
