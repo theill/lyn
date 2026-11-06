@@ -561,7 +561,11 @@ impl LynApp {
             self.remove_pane(self.active, i, ctx);
             return;
         }
-        let cwd = self.cwd();
+        // The kernel's folder for the shell decides where git runs, not the one its output
+        // claims: any printed escape sequence can set the reported folder (see `shell_cwd`).
+        let shell = &tab.panes[tab.active].session;
+        let followed = shell.metadata.lock().cwd.clone();
+        let cwd = shell.shell_cwd().unwrap_or_else(|| self.cwd());
         let Some(repo) = repo_root(&cwd) else {
             self.error = Some(format!(
                 "{} isn't in a git repository.",
@@ -580,7 +584,7 @@ impl LynApp {
         self.next_id += 1;
         let tab = &mut self.tabs[self.active];
         tab.layout.split(tab.panes[tab.active].id, id, Axis::Right);
-        tab.git_followed = cwd.to_string_lossy().into_owned();
+        tab.git_followed = followed;
         tab.panes.push(Pane {
             id,
             session,
@@ -611,12 +615,14 @@ impl LynApp {
         if shell.git_repo.is_some() {
             return;
         }
-        let cwd = shell.session.metadata.lock().cwd.clone();
-        if cwd == tab.git_followed {
+        // The reported folder (an escape sequence) only says when to look again; where git
+        // runs comes from the kernel, so printed output can't aim gitglance at a folder.
+        let reported = shell.session.metadata.lock().cwd.clone();
+        if reported == tab.git_followed {
             return;
         }
-        let repo = repo_root(Path::new(&cwd));
-        self.tabs[self.active].git_followed = cwd;
+        let repo = shell.session.shell_cwd().and_then(|cwd| repo_root(&cwd));
+        self.tabs[self.active].git_followed = reported;
         // Outside any repository the pane keeps showing the last one.
         if let Some(repo) = repo
             && tab_git_repo(&self.tabs[self.active], git) != Some(&repo)

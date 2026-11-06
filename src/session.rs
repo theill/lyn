@@ -10,12 +10,12 @@ use parking_lot::Mutex;
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use std::os::{
     fd::{AsRawFd, FromRawFd, OwnedFd},
-    unix::net::UnixStream,
+    unix::{ffi::OsStrExt, net::UnixStream},
 };
 use std::{
     collections::VecDeque,
     io::{Read, Write},
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -422,6 +422,34 @@ impl Session {
             size: shared_size,
         })
     }
+    /// The shell's working folder as the kernel reports it. Unlike `metadata.cwd`, which
+    /// comes from an escape sequence any program's output can forge, this can't be spoofed,
+    /// so use it wherever the folder decides what runs.
+    pub fn shell_cwd(&self) -> Option<PathBuf> {
+        let pid = self.child.as_ref()?.process_id()? as libc::c_int;
+        let mut info: libc::proc_vnodepathinfo = unsafe { std::mem::zeroed() };
+        let size = std::mem::size_of::<libc::proc_vnodepathinfo>() as libc::c_int;
+        let read = unsafe {
+            libc::proc_pidinfo(
+                pid,
+                libc::PROC_PIDVNODEPATHINFO,
+                0,
+                (&mut info as *mut libc::proc_vnodepathinfo).cast(),
+                size,
+            )
+        };
+        if read != size {
+            return None;
+        }
+        let raw = info.pvi_cdir.vip_path.as_flattened();
+        let bytes: Vec<u8> = raw
+            .iter()
+            .take_while(|&&c| c != 0)
+            .map(|&c| c as u8)
+            .collect();
+        let path = PathBuf::from(std::ffi::OsStr::from_bytes(&bytes));
+        path.is_absolute().then_some(path)
+    }
     pub fn write(&self, bytes: Vec<u8>) -> Result<(), String> {
         if bytes.is_empty() {
             return Ok(());
@@ -550,6 +578,29 @@ impl CommandRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shell_cwd_comes_from_the_kernel_not_from_printed_escape_sequences() {
+        let dir = std::env::temp_dir().canonicalize().unwrap();
+        let settings = Settings {
+            shell: "/bin/sh".into(),
+            ..Default::default()
+        };
+        // The shell prints a forged cwd report, then waits.
+        let session = Session::spawn_script(
+            &settings,
+            &dir,
+            egui::Context::default(),
+            "printf '\\033]777;cwd;/etc\\007'; sleep 5",
+        )
+        .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while session.metadata.lock().cwd != "/etc" {
+            assert!(Instant::now() < deadline, "the forged report never arrived");
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(session.shell_cwd(), Some(dir));
+    }
+
     #[test]
     fn fragmented_shell_events_and_exit_status() {
         let mut observer = ShellObserver::default();
