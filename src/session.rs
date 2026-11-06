@@ -578,6 +578,33 @@ fn install_shell() -> Result<std::path::PathBuf, String> {
     Ok(dir)
 }
 
+/// ⌘K: wipe the scrollback and the screen, like Terminal.app. With
+/// `keep_cursor_line`, the cursor's line moves to the top and survives, so a
+/// running program keeps the line it is writing; otherwise the screen empties
+/// and the cursor goes home, for the shell to redraw its prompt there.
+pub fn clear_screen_and_scrollback<T: EventListener>(term: &mut Term<T>, keep_cursor_line: bool) {
+    use alacritty_terminal::index::Line;
+    use ansi::{ClearMode, Handler};
+    if keep_cursor_line {
+        let lines = term.screen_lines() as i32;
+        let grid = term.grid_mut();
+        let cursor = grid.cursor.point.line.0.clamp(0, lines - 1);
+        if cursor > 0 {
+            grid.scroll_up(&(Line(0)..Line(lines)), cursor as usize);
+        }
+        grid.cursor.point.line = Line(0);
+        if lines > 1 {
+            grid.reset_region(Line(1)..);
+        }
+        term.selection = None;
+    } else {
+        term.clear_screen(ClearMode::All);
+        term.goto(0, 0);
+    }
+    // Last, so it also drops what clearing the screen pushed into history.
+    term.clear_screen(ClearMode::Saved);
+}
+
 impl CommandRecord {
     /// Render the bounded command transcript through the same VT engine before copying.
     pub fn plain_output(&self) -> String {
@@ -630,6 +657,55 @@ mod tests {
             thread::sleep(Duration::from_millis(20));
         }
         assert_eq!(session.shell_cwd(), Some(dir));
+    }
+
+    fn term_with(text: &[u8]) -> Term<alacritty_terminal::event::VoidListener> {
+        let mut term = Term::new(
+            alacritty_terminal::term::Config::default(),
+            &Size {
+                columns: 20,
+                rows: 4,
+            },
+            alacritty_terminal::event::VoidListener,
+        );
+        let mut parser: ansi::Processor = ansi::Processor::new();
+        parser.advance(&mut term, text);
+        term
+    }
+
+    fn screen(term: &Term<alacritty_terminal::event::VoidListener>) -> Vec<String> {
+        use alacritty_terminal::index::{Column, Line, Point};
+        (0..term.screen_lines() as i32)
+            .map(|l| {
+                term.bounds_to_string(
+                    Point::new(Line(l), Column(0)),
+                    Point::new(Line(l), Column(19)),
+                )
+                .trim_end()
+                .to_owned()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn clearing_at_the_prompt_empties_screen_and_scrollback() {
+        let mut term = term_with(b"one\r\ntwo\r\nthree\r\nfour\r\nfive\r\n$ ls");
+        assert!(term.history_size() > 0);
+        clear_screen_and_scrollback(&mut term, false);
+        assert_eq!(term.history_size(), 0);
+        assert_eq!(screen(&term), vec![""; 4]);
+        assert_eq!(term.grid().cursor.point.line.0, 0);
+        assert_eq!(term.grid().cursor.point.column.0, 0);
+    }
+
+    #[test]
+    fn clearing_while_a_command_runs_keeps_the_cursor_line() {
+        let mut term = term_with(b"one\r\ntwo\r\nthree\r\nfour\r\nfive\r\nworking");
+        clear_screen_and_scrollback(&mut term, true);
+        assert_eq!(term.history_size(), 0);
+        assert_eq!(screen(&term), vec!["working", "", "", ""]);
+        assert_eq!(term.grid().cursor.point.line.0, 0);
+        assert_eq!(term.grid().cursor.point.column.0, 7);
     }
 
     #[test]

@@ -71,7 +71,7 @@ Workspace changes are saved in the background to `~/Library/Application Support/
 | ⌘G | Open or close the git pane (gitglance) |
 | ⌘⇧H | Toggle command journal |
 | ⌘C / ⌘V | Copy selection / paste |
-| ⌘K | Send Ctrl-L to the shell |
+| ⌘K | Clear the screen and scrollback (full-screen programs such as vim are left alone) |
 | ⌘+ / ⌘− / ⌘0 | Increase / decrease / reset text size |
 | ⌘, | Settings |
 | ⌘Q | Quit (asks first while a command is running) |

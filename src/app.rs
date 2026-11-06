@@ -171,7 +171,7 @@ const ACTIONS: &[(&str, &str, Action)] = &[
     ),
     ("Next tab", "⌘⇧]", Action::NextTab),
     ("Previous tab", "⌘⇧[", Action::PreviousTab),
-    ("Clear screen", "⌘K", Action::Clear),
+    ("Clear screen and scrollback", "⌘K", Action::Clear),
     ("Increase text size", "⌘+", Action::ZoomIn),
     ("Decrease text size", "⌘−", Action::ZoomOut),
     ("Reset text size", "⌘0", Action::ResetZoom),
@@ -750,7 +750,7 @@ impl LynApp {
                 self.settings.font_size = 14.0;
                 self.save();
             }
-            Action::Clear => self.send(vec![12]),
+            Action::Clear => self.clear_screen(),
             Action::NextTab => {
                 if !self.tabs.is_empty() {
                     self.active = (self.active + 1) % self.tabs.len();
@@ -807,6 +807,27 @@ impl LynApp {
             } else {
                 p.session.scroll(Scroll::Bottom);
             }
+        }
+    }
+    /// ⌘K clears the screen and scrollback. At the prompt the shell gets
+    /// Ctrl-L to redraw its prompt and whatever you typed at the top. While a
+    /// command runs, its current line stays. Full-screen programs such as vim
+    /// own their screen, so they are left alone.
+    fn clear_screen(&mut self) {
+        let busy = self.busy();
+        let Some(p) = self.active_pane() else {
+            return;
+        };
+        {
+            let mut term = p.session.terminal.lock();
+            if term.mode().contains(TermMode::ALT_SCREEN) {
+                return;
+            }
+            lyn::session::clear_screen_and_scrollback(&mut term, busy);
+        }
+        p.session.touch();
+        if !busy {
+            self.send(vec![12]);
         }
     }
     fn paste(&mut self, text: String) {
