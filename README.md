@@ -31,6 +31,7 @@ The bundle script produces `dist/Lyn.app` and `dist/Lyn-macOS.zip`. It requires 
 - Automatic workspace restoration: tabs, each pane’s folder, split proportions, active tab/pane, custom names, and color dots survive quitting. Fresh shells start in the saved folders; running programs and scrollback are not restored.
 - Tabs and up to four nested split panes per tab. Split the focused pane right or below without rearranging other panes.
 - A zsh command journal with exit status, duration, directory, copy command, insert for editing, and captured output with copy support.
+- Command coloring while you type in zsh. A word in command position turns green once zsh can run it: PATH programs, builtins, aliases, functions and keywords. Set `LYN_COMMAND_STYLE` in your `.zshrc` to restyle it (for example `fg=cyan,bold`) or to `none` to turn it off. If you already load zsh-syntax-highlighting or fast-syntax-highlighting, Lyn leaves highlighting to it. Requires zsh 5.9, which macOS ships.
 - Up to 500 journal entries and 32 KiB of captured output per command. Truncation is visible. Captured output is reconstructed at 120 columns and is intended for ordinary command output, not a replay of interactive applications.
 - 20,000 scrollback lines by default, configurable up to 100,000.
 - Cancellable background scrollback search, including matches across soft-wrapped lines and history outside the viewport. Results refresh as output changes and are capped at the 2,000 most recent matches. Queries are limited to 4,096 characters.
