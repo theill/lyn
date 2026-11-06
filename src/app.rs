@@ -565,7 +565,11 @@ impl LynApp {
         // claims: any printed escape sequence can set the reported folder (see `shell_cwd`).
         let shell = &tab.panes[tab.active].session;
         let followed = shell.metadata.lock().cwd.clone();
-        let cwd = shell.shell_cwd().unwrap_or_else(|| self.cwd());
+        // Fail closed: without the kernel's answer (the shell has exited, say) git doesn't run.
+        let Some(cwd) = shell.shell_cwd() else {
+            self.error = Some("Can't tell which folder this pane's shell is in.".into());
+            return;
+        };
         let Some(repo) = repo_root(&cwd) else {
             self.error = Some(format!(
                 "{} isn't in a git repository.",
