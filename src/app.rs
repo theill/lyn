@@ -11,7 +11,10 @@ use alacritty_terminal::{
 };
 use eframe::egui::{self, FontId, Key, RichText, Vec2};
 use lyn::{input, session::Session, settings::Settings, theme};
-use std::{path::PathBuf, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 fn header_button_style(ui: &mut egui::Ui, selected: bool) {
     let widgets = &mut ui.visuals_mut().widgets;
@@ -40,6 +43,8 @@ struct Pane {
     id: u64,
     session: Session,
     view: TerminalView,
+    /// Set for the ⌘G git pane: the repository gitglance shows.
+    git_repo: Option<PathBuf>,
 }
 struct Tab {
     id: u64,
@@ -48,6 +53,21 @@ struct Tab {
     panes: Vec<Pane>,
     active: usize,
     layout: Layout,
+    /// The shell folder the git pane last followed, so a `cd` is only resolved once.
+    git_followed: String,
+}
+/// Runs in the user's login shell, which can be zsh, bash or fish: only `exec` and one
+/// single-quoted POSIX script, so every one of them parses it the same way.
+const GIT_PANE_SCRIPT: &str = r#"exec /bin/sh -c 'if command -v gitglance >/dev/null 2>&1; then if gitglance --help 2>/dev/null | grep -q -- --repo; then exec gitglance --repo .; fi; printf "\n  This gitglance is too old for Lyn. Update it with:\n\n    gitglance update\n\n"; else printf "\n  The git pane uses gitglance, which isn'"'"'t installed. Install it with:\n\n    cargo install --git https://github.com/theill/gitglance\n\n"; fi; printf "  Press Return to close. "; read _'"#;
+/// The top of the git repository `dir` is in: the nearest folder with a `.git` (a folder,
+/// or the file a linked worktree has).
+fn tab_git_repo(tab: &Tab, index: usize) -> Option<&PathBuf> {
+    tab.panes[index].git_repo.as_ref()
+}
+fn repo_root(dir: &Path) -> Option<PathBuf> {
+    dir.ancestors()
+        .find(|d| d.join(".git").exists())
+        .map(Path::to_path_buf)
 }
 impl Direction {
     fn shortcut(key: Key, modifiers: egui::Modifiers) -> Option<Self> {
@@ -88,6 +108,7 @@ enum Action {
     NextTab,
     PreviousTab,
     FocusPane(Direction),
+    GitPane,
 }
 impl Action {
     fn resize_shortcut(
@@ -127,6 +148,7 @@ const ACTIONS: &[(&str, &str, Action)] = &[
     ("Close pane", "⌘W", Action::ClosePane),
     ("Toggle command journal", "⌘⇧H", Action::History),
     ("Find in scrollback", "⌘F", Action::Find),
+    ("Git details", "⌘G", Action::GitPane),
     ("Focus pane left", "⌘⌥←", Action::FocusPane(Direction::Left)),
     (
         "Focus pane right",
@@ -185,6 +207,11 @@ fn command_catalog() -> Result<String, serde_json::Error> {
                     "history recent output show hide journal",
                 ),
                 Action::Find => ("Tools", "magnifyingglass", "search text output history"),
+                Action::GitPane => (
+                    "Tools",
+                    "arrow.triangle.branch",
+                    "git gitglance repository branch status changes commit push pull fetch",
+                ),
                 Action::FocusPane(Direction::Left) => {
                     ("Navigation", "arrow.left", "move switch left pane")
                 }
@@ -344,6 +371,7 @@ impl LynApp {
                         id: pane.id,
                         session,
                         view: Default::default(),
+                        git_repo: None,
                     }),
                     Err(error) => {
                         complete = false;
@@ -363,6 +391,7 @@ impl LynApp {
                     panes,
                     active,
                     layout,
+                    git_followed: String::new(),
                 });
             }
         }
@@ -388,19 +417,33 @@ impl LynApp {
             tabs: self
                 .tabs
                 .iter()
-                .map(|t| SavedTab {
-                    id: t.id,
-                    style: t.style.clone(),
-                    active: t.active,
-                    layout: t.layout.clone(),
-                    panes: t
+                .map(|t| {
+                    // The git pane is a view, not a place: it isn't restored. A tab with
+                    // nothing else keeps it as a shell in that repository.
+                    let keep = |p: &&Pane| {
+                        p.git_repo.is_none() || t.panes.iter().all(|p| p.git_repo.is_some())
+                    };
+                    let mut layout = t.layout.clone();
+                    for p in t.panes.iter().filter(|p| !keep(p)) {
+                        layout.remove(p.id);
+                    }
+                    let panes: Vec<SavedPane> = t
                         .panes
                         .iter()
+                        .filter(keep)
                         .map(|p| SavedPane {
                             id: p.id,
                             cwd: p.session.metadata.lock().cwd.clone(),
                         })
-                        .collect(),
+                        .collect();
+                    let focused = t.panes[t.active].id;
+                    SavedTab {
+                        id: t.id,
+                        style: t.style.clone(),
+                        active: panes.iter().position(|p| p.id == focused).unwrap_or(0),
+                        layout,
+                        panes,
+                    }
                 })
                 .collect(),
         }
@@ -436,6 +479,7 @@ impl LynApp {
                     id,
                     session,
                     view: Default::default(),
+                    git_repo: None,
                 })
             }
             Err(e) => {
@@ -454,6 +498,7 @@ impl LynApp {
                 panes: vec![pane],
                 active: 0,
                 layout: Layout::Pane(id),
+                git_followed: String::new(),
             });
             self.active = self.tabs.len() - 1;
         }
@@ -470,20 +515,117 @@ impl LynApp {
         })
     }
     fn close_pane(&mut self, ctx: &egui::Context) {
-        if let Some(tab) = self.tabs.get_mut(self.active) {
-            let removed = tab.panes.remove(tab.active);
-            let neighbor = tab.layout.remove(removed.id);
-            if tab.panes.is_empty() {
-                self.tabs.remove(self.active);
+        if let Some(tab) = self.tabs.get(self.active) {
+            self.remove_pane(self.active, tab.active, ctx);
+        }
+    }
+    /// Removes a pane of any tab. Focus stays where it was, or moves to the removed
+    /// pane's neighbor if it had focus.
+    fn remove_pane(&mut self, t: usize, index: usize, ctx: &egui::Context) {
+        let Some(tab) = self.tabs.get_mut(t) else {
+            return;
+        };
+        let focused = tab.panes[tab.active].id;
+        let removed = tab.panes.remove(index);
+        let neighbor = tab.layout.remove(removed.id);
+        if tab.panes.is_empty() {
+            self.tabs.remove(t);
+            if self.active >= t {
                 self.active = self.active.saturating_sub(1);
-            } else {
-                tab.active = neighbor
-                    .and_then(|id| tab.panes.iter().position(|p| p.id == id))
-                    .unwrap_or_else(|| tab.active.min(tab.panes.len() - 1));
             }
+        } else {
+            let next = if focused == removed.id {
+                neighbor
+            } else {
+                Some(focused)
+            };
+            tab.active = next
+                .and_then(|id| tab.panes.iter().position(|p| p.id == id))
+                .unwrap_or_else(|| tab.active.min(tab.panes.len() - 1));
         }
         if self.tabs.is_empty() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+    fn spawn_git_session(&mut self, ctx: &egui::Context, repo: &Path) -> Option<Session> {
+        Session::spawn_script(&self.settings, repo, ctx.clone(), GIT_PANE_SCRIPT)
+            .map_err(|e| self.error = Some(format!("Could not open the git pane: {e}")))
+            .ok()
+    }
+    /// ⌘G: gitglance for the focused pane's repository in a pane on the right, or closes it.
+    fn toggle_git_pane(&mut self, ctx: &egui::Context) {
+        let Some(tab) = self.tabs.get(self.active) else {
+            return;
+        };
+        if let Some(i) = tab.panes.iter().position(|p| p.git_repo.is_some()) {
+            self.remove_pane(self.active, i, ctx);
+            return;
+        }
+        let cwd = self.cwd();
+        let Some(repo) = repo_root(&cwd) else {
+            self.error = Some(format!(
+                "{} isn't in a git repository.",
+                short_path(&cwd.to_string_lossy())
+            ));
+            return;
+        };
+        if tab.panes.len() >= 4 {
+            self.error = Some("Up to four panes per tab. Close one to open the git pane.".into());
+            return;
+        }
+        let Some(session) = self.spawn_git_session(ctx, &repo) else {
+            return;
+        };
+        let id = self.next_id;
+        self.next_id += 1;
+        let tab = &mut self.tabs[self.active];
+        tab.layout.split(tab.panes[tab.active].id, id, Axis::Right);
+        tab.git_followed = cwd.to_string_lossy().into_owned();
+        tab.panes.push(Pane {
+            id,
+            session,
+            view: Default::default(),
+            git_repo: Some(repo),
+        });
+        tab.active = tab.panes.len() - 1;
+    }
+    /// Closes git panes whose gitglance quit, and points the active tab's git pane at the
+    /// repository its focused shell has moved to.
+    fn tend_git_panes(&mut self, ctx: &egui::Context) {
+        for t in (0..self.tabs.len()).rev() {
+            while let Some(i) = self.tabs.get(t).and_then(|tab| {
+                tab.panes
+                    .iter()
+                    .position(|p| p.git_repo.is_some() && p.session.has_exited())
+            }) {
+                self.remove_pane(t, i, ctx);
+            }
+        }
+        let Some(tab) = self.tabs.get(self.active) else {
+            return;
+        };
+        let Some(git) = tab.panes.iter().position(|p| p.git_repo.is_some()) else {
+            return;
+        };
+        let shell = &tab.panes[tab.active];
+        if shell.git_repo.is_some() {
+            return;
+        }
+        let cwd = shell.session.metadata.lock().cwd.clone();
+        if cwd == tab.git_followed {
+            return;
+        }
+        let repo = repo_root(Path::new(&cwd));
+        self.tabs[self.active].git_followed = cwd;
+        // Outside any repository the pane keeps showing the last one.
+        if let Some(repo) = repo
+            && tab_git_repo(&self.tabs[self.active], git) != Some(&repo)
+            && let Some(session) = self.spawn_git_session(ctx, &repo)
+        {
+            let pane = &mut self.tabs[self.active].panes[git];
+            pane.session = session;
+            pane.view = Default::default();
+            pane.git_repo = Some(repo);
         }
     }
     fn act(&mut self, action: Action, ctx: &egui::Context) {
@@ -544,6 +686,7 @@ impl LynApp {
                 self.search.open = true;
                 self.search.focus = true;
             }
+            Action::GitPane => self.toggle_git_pane(ctx),
             Action::Preferences => {
                 if let Err(error) = crate::native_settings::show(&self.settings, ctx) {
                     self.error = Some(format!("Could not open Settings: {error}"));
@@ -726,6 +869,7 @@ impl LynApp {
                     Key::W => Some(Action::ClosePane),
                     Key::H if m.shift => Some(Action::History),
                     Key::F => Some(Action::Find),
+                    Key::G if !m.shift && !m.alt && !m.ctrl => Some(Action::GitPane),
                     Key::Comma => Some(Action::Preferences),
                     Key::Plus | Key::Equals => Some(Action::ZoomIn),
                     Key::Minus => Some(Action::ZoomOut),
@@ -1490,6 +1634,7 @@ impl eframe::App for LynApp {
                 self.confirm_quit = true;
             }
         }
+        self.tend_git_panes(ctx);
         self.shortcuts(ctx);
         self.header(ctx);
         self.status(ctx);
@@ -1683,6 +1828,48 @@ fn truncate(text: &str, max: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn git_pane_script_explains_a_missing_gitglance_in_every_shell() {
+        for shell in ["/bin/zsh", "/bin/bash", "/bin/sh"] {
+            let out = std::process::Command::new(shell)
+                .args(["-c", GIT_PANE_SCRIPT])
+                .env("PATH", "/usr/bin:/bin")
+                // Keep the user's startup files (which may add ~/.cargo/bin) out of it.
+                .env("HOME", std::env::temp_dir())
+                .env("ZDOTDIR", std::env::temp_dir())
+                .stdin(std::process::Stdio::null())
+                .output()
+                .unwrap();
+            let text = String::from_utf8_lossy(&out.stdout);
+            assert!(
+                text.contains("gitglance, which isn't installed")
+                    && text.contains(
+                        "\n    cargo install --git https://github.com/theill/gitglance\n"
+                    )
+                    && text.contains("Press Return to close."),
+                "{shell}: {text:?} {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        }
+    }
+
+    #[test]
+    fn repo_root_is_the_nearest_folder_with_git() {
+        let dir = std::env::temp_dir().join(format!("lyn-repo-root-{}", std::process::id()));
+        let nested = dir.join("app/src/deep");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::create_dir_all(dir.join("app/.git")).unwrap();
+        assert_eq!(repo_root(&nested), Some(dir.join("app")));
+        // A linked worktree has a .git file instead of a folder.
+        std::fs::create_dir_all(dir.join("app/src/wt")).unwrap();
+        std::fs::write(dir.join("app/src/wt/.git"), "gitdir: x").unwrap();
+        assert_eq!(
+            repo_root(&dir.join("app/src/wt")),
+            Some(dir.join("app/src/wt"))
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn resizing_shortcuts_handle_option_symbols_and_do_not_capture_text_zoom() {

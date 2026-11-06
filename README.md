@@ -39,6 +39,7 @@ The bundle script produces `dist/Lyn.app` and `dist/Lyn-macOS.zip`. It requires 
 - ⌘-click HTTP(S) OSC 8 links, modified function keys and navigation keys.
 - Bracketed paste, with a preview before multi-line paste into programs that haven't enabled it. Pasting is capped at 1 MiB.
 - Drag and drop: files dropped on the window are typed into the active pane as shell-escaped paths, so tools like Claude Code can attach them.
+- A git pane on ⌘G: [gitglance](https://github.com/theill/gitglance) for the focused pane's repository opens on the right, with its pending changes, unpushed and incoming commits, and commit, push and pull. When that shell `cd`s into another repository, the pane switches to it. Esc in gitglance or ⌘G again closes it, and it isn't saved with the workspace. It needs gitglance 0.2 with `--repo`, found through your login shell's PATH; without it, the pane says how to install it.
 - System Menlo terminal text, San Francisco interface text, system Unicode fallback, steady cursor, command palette, and native SwiftUI Settings.
 
 The command journal is local to each pane and kept only in memory. Your shell may independently persist its own history. Shell integration uses files in `~/Library/Application Support/Lyn/shell`; it sources your existing zsh startup files and does not edit them. Other shells work as terminals without the journal. SSH sessions do not automatically install remote integration.
@@ -61,6 +62,7 @@ Workspace changes are saved in the background to `~/Library/Application Support/
 | ⌘⇧[ / ⌘⇧] | Previous / next tab (also accepts { / }) |
 | ⌘P | Command palette |
 | ⌘F | Search scrollback |
+| ⌘G | Open or close the git pane (gitglance) |
 | ⌘⇧H | Toggle command journal |
 | ⌘C / ⌘V | Copy selection / paste |
 | ⌘K | Send Ctrl-L to the shell |

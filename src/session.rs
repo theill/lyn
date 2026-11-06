@@ -232,6 +232,24 @@ pub struct Session {
 }
 impl Session {
     pub fn spawn(settings: &Settings, cwd: &Path, ctx: egui::Context) -> Result<Self, String> {
+        Self::spawn_with(settings, cwd, ctx, None)
+    }
+    /// Runs `script` through the user's login shell (so its PATH applies) instead of an
+    /// interactive shell. No shell integration: the pane hosts one program.
+    pub fn spawn_script(
+        settings: &Settings,
+        cwd: &Path,
+        ctx: egui::Context,
+        script: &str,
+    ) -> Result<Self, String> {
+        Self::spawn_with(settings, cwd, ctx, Some(script))
+    }
+    fn spawn_with(
+        settings: &Settings,
+        cwd: &Path,
+        ctx: egui::Context,
+        script: Option<&str>,
+    ) -> Result<Self, String> {
         let size = Size {
             columns: 100,
             rows: 30,
@@ -241,14 +259,18 @@ impl Session {
             .map_err(|e| e.to_string())?;
         let mut command = CommandBuilder::new(&settings.shell);
         command.arg("-l");
+        if let Some(script) = script {
+            command.args(["-c", script]);
+        }
         command.cwd(cwd);
         command.env("TERM", "xterm-256color");
         command.env("COLORTERM", "truecolor");
         command.env("TERM_PROGRAM", "Lyn");
         command.env("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION"));
-        if Path::new(&settings.shell)
-            .file_name()
-            .is_some_and(|s| s == "zsh")
+        if script.is_none()
+            && Path::new(&settings.shell)
+                .file_name()
+                .is_some_and(|s| s == "zsh")
         {
             let dir = install_shell()?;
             command.env("LYN_SHELL_DIR", &dir);
