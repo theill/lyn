@@ -132,6 +132,33 @@ pub fn paste_bytes(text: &str, mode: TermMode) -> Vec<u8> {
         text.replace('\n', "\r").into_bytes()
     }
 }
+/// Turn files dropped on the window into shell-ready text, the way other macOS
+/// terminals do: each path backslash-escaped, separated by spaces, with a
+/// trailing space so the next word can be typed straight after.
+pub fn dropped_paths_text(paths: &[std::path::PathBuf]) -> Option<String> {
+    let words: Vec<String> = paths
+        .iter()
+        .map(|path| shell_escape(&path.to_string_lossy()))
+        .filter(|word| !word.is_empty())
+        .collect();
+    (!words.is_empty()).then(|| format!("{} ", words.join(" ")))
+}
+fn shell_escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            // Control characters can't be escaped meaningfully; drop them.
+            c if c.is_control() => continue,
+            ' ' | '\\' | '\'' | '"' | '`' | '$' | '&' | ';' | '|' | '<' | '>' | '(' | ')' | '['
+            | ']' | '{' | '}' | '*' | '?' | '!' | '#' | '~' | '=' | '%' | '^' => {
+                out.push('\\');
+                out.push(c);
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
 pub fn mouse_report(
     button: u8,
     column: usize,
@@ -247,6 +274,27 @@ mod tests {
         assert_eq!(
             paste_bytes("echo ok\x1b[201~\r\n", TermMode::BRACKETED_PASTE),
             b"\x1b[200~echo ok[201~\n\x1b[201~"
+        );
+    }
+    #[test]
+    fn dropped_paths_are_escaped_and_space_separated() {
+        use std::path::PathBuf;
+        assert_eq!(dropped_paths_text(&[]), None);
+        assert_eq!(
+            dropped_paths_text(&[PathBuf::from("/tmp/plain.txt")]).unwrap(),
+            "/tmp/plain.txt "
+        );
+        assert_eq!(
+            dropped_paths_text(&[
+                PathBuf::from("/Users/me/Screen Shot 2026-11-06 at 10.00.png"),
+                PathBuf::from("/tmp/it's $HOME & (1)!"),
+            ])
+            .unwrap(),
+            "/Users/me/Screen\\ Shot\\ 2026-11-06\\ at\\ 10.00.png /tmp/it\\'s\\ \\$HOME\\ \\&\\ \\(1\\)\\! "
+        );
+        assert_eq!(
+            dropped_paths_text(&[PathBuf::from("/tmp/æøå/ünïcode\n.txt")]).unwrap(),
+            "/tmp/æøå/ünïcode.txt "
         );
     }
     #[test]

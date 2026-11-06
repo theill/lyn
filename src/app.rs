@@ -624,6 +624,68 @@ impl LynApp {
             self.send(input::paste_bytes(&text, mode));
         }
     }
+    /// Files dragged from Finder (or anywhere) are typed into the active pane as
+    /// escaped paths, like other terminals. TUIs such as Claude Code then pick
+    /// the path up as an attachment.
+    fn file_drop(&mut self, ctx: &egui::Context) {
+        let (hovering, dropped) = ctx.input(|i| {
+            (
+                !i.raw.hovered_files.is_empty(),
+                i.raw
+                    .dropped_files
+                    .iter()
+                    .filter_map(|f| f.path.clone())
+                    .collect::<Vec<_>>(),
+            )
+        });
+        let blocked = self.palette
+            || self.tab_editor
+            || self.confirm_close
+            || self.confirm_quit
+            || self.pending_paste.is_some()
+            || self.output_preview.is_some();
+        if blocked {
+            return;
+        }
+        if hovering && let Some(rect) = self.active_pane_rect() {
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Foreground,
+                egui::Id::new("file_drop"),
+            ));
+            painter.rect_filled(rect, 0.0, theme::BACKGROUND.gamma_multiply(0.6));
+            painter.rect_stroke(
+                rect.shrink(6.0),
+                6.0,
+                egui::Stroke::new(1.5_f32, theme::ACCENT),
+                egui::StrokeKind::Inside,
+            );
+            painter.text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                "Drop to insert path",
+                FontId::proportional(15.0),
+                theme::ACCENT,
+            );
+        }
+        if let Some(text) = input::dropped_paths_text(&dropped) {
+            ctx.memory_mut(|m| m.surrender_focus(m.focused().unwrap_or(egui::Id::NULL)));
+            if let Some(p) = self.active_pane() {
+                p.session.scroll(Scroll::Bottom);
+            }
+            self.paste(text);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        }
+    }
+    fn active_pane_rect(&self) -> Option<egui::Rect> {
+        let tab = self.tabs.get(self.active)?;
+        let bounds = tab.pane_bounds?;
+        let id = tab.panes.get(tab.active)?.id;
+        tab.layout
+            .panes(bounds, 1.0)
+            .into_iter()
+            .find(|(pane, _)| *pane == id)
+            .map(|(_, rect)| rect)
+    }
     fn shortcuts(&mut self, ctx: &egui::Context) {
         if self.tab_editor {
             return;
@@ -1546,6 +1608,7 @@ impl eframe::App for LynApp {
             }
         }
         self.terminal_input(ctx);
+        self.file_drop(ctx);
         self.overlays(ctx);
         if !self.ime.is_empty() {
             egui::Area::new(egui::Id::new("ime"))

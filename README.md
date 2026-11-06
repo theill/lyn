@@ -38,6 +38,7 @@ The bundle script produces `dist/Lyn.app` and `dist/Lyn-macOS.zip`. It requires 
 - Mouse selection, double-click word selection, triple-click line selection, clipboard copy/paste, wheel scrolling, SGR/legacy/UTF-8 mouse reporting with left, middle, right buttons and modifiers, and Shift to select instead of sending mouse input to applications.
 - ⌘-click HTTP(S) OSC 8 links, modified function keys and navigation keys.
 - Bracketed paste, with a preview before multi-line paste into programs that haven't enabled it. Pasting is capped at 1 MiB.
+- Drag and drop: files dropped on the window are typed into the active pane as shell-escaped paths, so tools like Claude Code can attach them.
 - System Menlo terminal text, San Francisco interface text, system Unicode fallback, steady cursor, command palette, and native SwiftUI Settings.
 
 The command journal is local to each pane and kept only in memory. Your shell may independently persist its own history. Shell integration uses files in `~/Library/Application Support/Lyn/shell`; it sources your existing zsh startup files and does not edit them. Other shells work as terminals without the journal. SSH sessions do not automatically install remote integration.
