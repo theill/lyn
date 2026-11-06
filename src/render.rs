@@ -410,12 +410,38 @@ impl TerminalView {
                 bg = theme::SELECTION;
             }
             if bg != theme::BACKGROUND {
-                self.shapes
-                    .push(Shape::rect_filled(Rect::from_min_size(pos, cell), 0.0, bg));
+                let ppp = ui.pixels_per_point();
+                let snap =
+                    |p: Pos2| Pos2::new((p.x * ppp).round() / ppp, (p.y * ppp).round() / ppp);
+                let mut mesh = egui::Mesh::default();
+                mesh.add_colored_rect(Rect::from_min_max(snap(pos), snap(pos + cell)), bg);
+                self.shapes.push(Shape::mesh(mesh));
             }
             if c.flags
                 .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
             {
+                continue;
+            }
+            if let Some((parts, alpha)) = block_element(c.c)
+                .filter(|_| !c.flags.contains(Flags::HIDDEN) && c.zerowidth().is_none())
+            {
+                flush(&mut run, run_pos, run_fg, run_flags, &mut self.shapes);
+                next_column = usize::MAX;
+                // Snap to physical pixels so neighbouring cells meet without seams or overlap.
+                let ppp = ui.pixels_per_point();
+                let snap = |v: f32| (v * ppp).round() / ppp;
+                let color = fg.gamma_multiply(alpha);
+                let mut mesh = egui::Mesh::default();
+                for [x0, y0, x1, y1] in parts {
+                    mesh.add_colored_rect(
+                        Rect::from_min_max(
+                            Pos2::new(snap(pos.x + x0 * cell.x), snap(pos.y + y0 * cell.y)),
+                            Pos2::new(snap(pos.x + x1 * cell.x), snap(pos.y + y1 * cell.y)),
+                        ),
+                        color,
+                    );
+                }
+                self.shapes.push(Shape::mesh(mesh));
                 continue;
             }
             let flags = c.flags & (Flags::ITALIC | Flags::ALL_UNDERLINES | Flags::STRIKEOUT);
@@ -450,6 +476,44 @@ impl TerminalView {
         flush(&mut run, run_pos, run_fg, run_flags, &mut self.shapes);
     }
 }
+/// Block elements (U+2580–U+259F) as (rects in cell fractions, coverage alpha). Painted as
+/// geometry so they fill the whole cell regardless of line height, like other terminals do;
+/// font glyphs only cover the font's ascent+descent and leave seams (e.g. Claude Code's logo).
+fn block_element(ch: char) -> Option<(Vec<[f32; 4]>, f32)> {
+    let quadrants = |mask: u8| {
+        [
+            (1, [0.0, 0.0, 0.5, 0.5]),
+            (2, [0.5, 0.0, 1.0, 0.5]),
+            (4, [0.0, 0.5, 0.5, 1.0]),
+            (8, [0.5, 0.5, 1.0, 1.0]),
+        ]
+        .into_iter()
+        .filter(|(bit, _)| mask & bit != 0)
+        .map(|(_, r)| r)
+        .collect()
+    };
+    let eighths = |n: u32| n as f32 / 8.0;
+    Some(match ch as u32 {
+        0x2580 => (vec![[0.0, 0.0, 1.0, 0.5]], 1.0),
+        c @ 0x2581..=0x2588 => (vec![[0.0, 1.0 - eighths(c - 0x2580), 1.0, 1.0]], 1.0),
+        c @ 0x2589..=0x258F => (vec![[0.0, 0.0, eighths(0x2590 - c), 1.0]], 1.0),
+        0x2590 => (vec![[0.5, 0.0, 1.0, 1.0]], 1.0),
+        c @ 0x2591..=0x2593 => (vec![[0.0, 0.0, 1.0, 1.0]], (c - 0x2590) as f32 * 0.25),
+        0x2594 => (vec![[0.0, 0.0, 1.0, 0.125]], 1.0),
+        0x2595 => (vec![[0.875, 0.0, 1.0, 1.0]], 1.0),
+        0x2596 => (quadrants(4), 1.0),
+        0x2597 => (quadrants(8), 1.0),
+        0x2598 => (quadrants(1), 1.0),
+        0x2599 => (quadrants(1 | 4 | 8), 1.0),
+        0x259A => (quadrants(1 | 8), 1.0),
+        0x259B => (quadrants(1 | 2 | 4), 1.0),
+        0x259C => (quadrants(1 | 2 | 8), 1.0),
+        0x259D => (quadrants(2), 1.0),
+        0x259E => (quadrants(2 | 4), 1.0),
+        0x259F => (quadrants(2 | 4 | 8), 1.0),
+        _ => return None,
+    })
+}
 fn coords(pos: Pos2, rect: Rect, cell: Vec2, size: Size) -> (usize, usize) {
     let col = ((pos.x - rect.left()) / cell.x).floor().max(0.0) as usize;
     let row = ((pos.y - rect.top()) / cell.y).floor().max(0.0) as usize;
@@ -464,6 +528,15 @@ fn send(session: &Session, bytes: Vec<u8>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn block_elements_fill_their_cell_fractions() {
+        assert_eq!(block_element('█'), Some((vec![[0.0, 0.0, 1.0, 1.0]], 1.0)));
+        assert_eq!(block_element('▌'), Some((vec![[0.0, 0.0, 0.5, 1.0]], 1.0)));
+        assert_eq!(block_element('▁'), Some((vec![[0.0, 0.875, 1.0, 1.0]], 1.0)));
+        assert_eq!(block_element('▛').unwrap().0.len(), 3);
+        assert_eq!(block_element('▒').unwrap().1, 0.5);
+        assert_eq!(block_element('a'), None);
+    }
     #[test]
     fn ascii_run_width_matches_terminal_grid() {
         let ctx = egui::Context::default();
