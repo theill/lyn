@@ -1225,11 +1225,15 @@ impl LynApp {
                         .on_hover_cursor(egui::CursorIcon::PointingHand)
                         .on_hover_text("New tab · ⌘T")
                         .clicked();
+                    // The empty rest of the bar acts as the title bar: drag it to move
+                    // the window, double-click it to zoom like any Mac window.
                     let drag = ui.allocate_response(
                         Vec2::new(ui.available_width().max(0.0), 26.0),
-                        egui::Sense::drag(),
+                        egui::Sense::click_and_drag(),
                     );
-                    if drag.drag_started() {
+                    if drag.double_clicked() {
+                        crate::menu::title_bar_double_click();
+                    } else if drag.drag_started() {
                         ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
                     }
                 });

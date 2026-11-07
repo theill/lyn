@@ -159,3 +159,25 @@ public func setAppearance(_ code: Int32) {
     default: NSApp.appearance = nil
     }
 }
+
+/// Double-clicking the empty part of Lyn's tab bar does what macOS does for a title
+/// bar: Desktop & Dock › "Double-click a window's title bar to" Zoom (the default),
+/// Fill, Minimize, or Do Nothing.
+@_cdecl("lyn_title_bar_double_click")
+public func titleBarDoubleClick() {
+    precondition(Thread.isMainThread)
+    guard let window = NSApp.keyWindow ?? NSApp.mainWindow else { return }
+    let defaults = UserDefaults.standard
+    switch defaults.string(forKey: "AppleActionOnDoubleClick") {
+    case "None": return
+    case "Minimize": window.performMiniaturize(nil)
+    case "Maximize", "Fill": window.performZoom(nil)
+    default:
+        // Older systems kept only this flag.
+        if defaults.bool(forKey: "AppleMiniaturizeOnDoubleClick") {
+            window.performMiniaturize(nil)
+        } else {
+            window.performZoom(nil)
+        }
+    }
+}

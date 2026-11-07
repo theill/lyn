@@ -224,8 +224,10 @@ fn layout() -> (serde_json::Value, Vec<Action>) {
 
 type Install = unsafe extern "C" fn(*const c_char, extern "C" fn(i32, *const c_char)) -> i32;
 type SetAppearance = unsafe extern "C" fn(i32);
+type TitleBarDoubleClick = unsafe extern "C" fn();
 struct Library {
     set_appearance: SetAppearance,
+    title_bar_double_click: TitleBarDoubleClick,
 }
 static LIBRARY: OnceLock<Library> = OnceLock::new();
 static ACTIONS: OnceLock<Vec<Action>> = OnceLock::new();
@@ -246,15 +248,17 @@ pub fn install(ctx: &egui::Context) -> Result<(), String> {
     let handle =
         crate::native_settings::open_library("libLynMenu.dylib", env!("LYN_MENU_LIBRARY"))?;
     // SAFETY: Symbols from our bundled library, whose C ABI is defined in native/Menu.swift.
-    let (install, set_appearance) = unsafe {
+    let (install, set_appearance, title_bar_double_click) = unsafe {
         let install = libc::dlsym(handle, c"lyn_menu_install".as_ptr());
         let appearance = libc::dlsym(handle, c"lyn_set_appearance".as_ptr());
-        if install.is_null() || appearance.is_null() {
+        let double_click = libc::dlsym(handle, c"lyn_title_bar_double_click".as_ptr());
+        if install.is_null() || appearance.is_null() || double_click.is_null() {
             return Err("The menu library is missing its interface".into());
         }
         (
             std::mem::transmute::<*mut c_void, Install>(install),
             std::mem::transmute::<*mut c_void, SetAppearance>(appearance),
+            std::mem::transmute::<*mut c_void, TitleBarDoubleClick>(double_click),
         )
     };
     let (json, actions) = layout();
@@ -265,7 +269,10 @@ pub fn install(ctx: &egui::Context) -> Result<(), String> {
     if unsafe { install(json.as_ptr(), menu_event) } == 0 {
         return Err("The menu layout was rejected".into());
     }
-    let _ = LIBRARY.set(Library { set_appearance });
+    let _ = LIBRARY.set(Library {
+        set_appearance,
+        title_bar_double_click,
+    });
     Ok(())
 }
 
@@ -301,6 +308,15 @@ pub fn set_appearance(appearance: Appearance) {
     if let Some(library) = LIBRARY.get() {
         // SAFETY: Main thread, plain integer argument.
         unsafe { (library.set_appearance)(appearance.code()) }
+    }
+}
+
+/// Zooms, fills or minimizes the window, as macOS is set to do when you double-click
+/// a title bar.
+pub fn title_bar_double_click() {
+    if let Some(library) = LIBRARY.get() {
+        // SAFETY: Main thread, no arguments.
+        unsafe { (library.title_bar_double_click)() }
     }
 }
 

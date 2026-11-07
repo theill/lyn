@@ -80,6 +80,8 @@ Workspace changes are saved in the background to `~/Library/Application Support/
 
 Double-click a tab (or right-click it) to edit its name and color in a native sheet. Choose from six muted colors or None; only a small dot beside the tab title changes. Leave the name empty to restore the current folder title. Custom names and colors last for the lifetime of the tab, including across pane splits and directory changes.
 
+Drag the empty part of the tab bar to move the window, and double-click it to zoom, like a title bar. Lyn does what macOS is set to do there (System Settings › Desktop & Dock › “Double-click a window’s title bar to”). Full screen is ⌃⌘F or View › Enter Full Screen.
+
 Drag any split divider to resize it. ⌘⌥+ / ⌘⌥− adjust the focused pane at its nearest split by 40 logical pixels (macOS points), with minimum pane sizes of 120 points wide and 80 points tall when space permits. Split proportions survive window resizing.
 
 Pane navigation follows the visible layout and stops at the edge without wrapping. Each split divides only the focused pane in half; closing a pane expands its sibling into the freed space. Closing a pane with a running journal command asks for confirmation, and so does quitting while one runs. Quitting ends all sessions. Your shell's Option key behavior is preserved by default; enable Option-as-Alt in Settings if you use Meta shortcuts.
