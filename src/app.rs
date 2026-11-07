@@ -57,6 +57,9 @@ struct Tab {
     layout: Layout,
     /// The shell folder the git pane last followed, so a `cd` is only resolved once.
     git_followed: String,
+    /// The project workspace file this tab was opened from, so opening it again shows
+    /// these tabs instead of adding them twice.
+    origin: Option<PathBuf>,
 }
 /// Runs in the user's login shell, which can be zsh, bash or fish: only `exec` and one
 /// single-quoted POSIX script, so every one of them parses it the same way.
@@ -111,6 +114,8 @@ pub(crate) enum Action {
     PreviousTab,
     FocusPane(Direction),
     GitPane,
+    OpenWorkspace,
+    SaveWorkspace,
     /// Menu-only: copy the selection.
     Copy,
     /// Menu-only: the pasteboard text arrives with the menu event.
@@ -150,6 +155,8 @@ impl Action {
 }
 const ACTIONS: &[(&str, &str, Action)] = &[
     ("New tab", "⌘T", Action::NewTab),
+    ("Open workspace…", "⌘O", Action::OpenWorkspace),
+    ("Save workspace as…", "⌘⇧S", Action::SaveWorkspace),
     ("Rename tab", "⌘⇧R", Action::EditTab),
     ("Split right", "⌘D", Action::SplitRight),
     ("Split below", "⌘⇧D", Action::SplitBelow),
@@ -202,6 +209,16 @@ fn command_catalog() -> Result<String, serde_json::Error> {
                     "resize reduce split pane smaller",
                 ),
                 Action::NewTab => ("Workspace", "plus.square", "create terminal session"),
+                Action::OpenWorkspace => (
+                    "Workspace",
+                    "folder",
+                    "open project load file tabs lyn-workspace",
+                ),
+                Action::SaveWorkspace => (
+                    "Workspace",
+                    "square.and.arrow.down",
+                    "save project export file tabs lyn-workspace",
+                ),
                 Action::SplitRight => ("Workspace", "rectangle.split.2x1", "vertical pane beside"),
                 Action::SplitBelow => (
                     "Workspace",
@@ -344,6 +361,11 @@ impl LynApp {
             bell_bounced: false,
             applied_appearance: None,
         };
+        crate::documents::set_context(&cc.egui_ctx);
+        // Launched to open workspace files: they are the window, not the last session.
+        for path in crate::documents::take_opened() {
+            app.open_workspace_file(&cc.egui_ctx, &path);
+        }
         // An explicit directory is an isolated invocation (also used by benchmarks).
         if cwd.is_none() {
             let path = std::env::var_os("LYN_WORKSPACE_PATH")
@@ -351,9 +373,10 @@ impl LynApp {
                 .unwrap_or_else(|| Settings::directory().join("workspace.json"));
             match crate::workspace::Workspace::load(&path) {
                 Ok(saved) => {
-                    let restored = saved
-                        .as_ref()
-                        .is_none_or(|saved| app.restore_workspace(&cc.egui_ctx, saved));
+                    let restored = !app.tabs.is_empty()
+                        || saved
+                            .as_ref()
+                            .is_none_or(|saved| app.restore_workspace(&cc.egui_ctx, saved));
                     if restored {
                         app.workspace = Some(crate::workspace::Store::new(path, saved));
                     }
@@ -365,6 +388,97 @@ impl LynApp {
             app.new_tab(&cc.egui_ctx, cwd);
         }
         app
+    }
+    /// Opens a project workspace file's tabs after the ones already here and shows the
+    /// first. If its tabs are open already, shows them instead of adding them again.
+    fn open_workspace_file(&mut self, ctx: &egui::Context, path: &Path) {
+        use crate::workspace_file::{self, EXTENSION};
+        let name = workspace_file::file_name(path);
+        if path.extension().is_none_or(|e| e != EXTENSION) {
+            self.error = Some(format!("Lyn opens .{EXTENSION} files; {name} isn't one."));
+            return;
+        }
+        let origin = workspace_file::identity(path);
+        if let Some(index) = self
+            .tabs
+            .iter()
+            .position(|t| t.origin.as_ref() == Some(&origin))
+        {
+            self.active = index;
+            return;
+        }
+        let project = match workspace_file::read(path) {
+            Ok(project) => project,
+            Err(error) => {
+                self.error = Some(error);
+                return;
+            }
+        };
+        let home = workspace_file::home();
+        let first = self.tabs.len();
+        for tab in project {
+            let (mut layout, folders) = tab.tree.assign(&mut self.next_id);
+            let mut panes = Vec::new();
+            for (id, folder) in folders {
+                let cwd = crate::workspace::restored_directory(&folder.to_string_lossy(), &home);
+                if cwd != folder {
+                    self.error = Some(format!(
+                        "The folder {} is unavailable; its pane opened in your home folder.",
+                        short_path(&folder.to_string_lossy())
+                    ));
+                }
+                match Session::spawn(&self.settings, &cwd, ctx.clone()) {
+                    Ok(session) => panes.push(Pane {
+                        id,
+                        session,
+                        view: Default::default(),
+                        git_repo: None,
+                        bell: false,
+                    }),
+                    Err(error) => {
+                        self.error = Some(format!("Could not open a terminal: {error}"));
+                        layout.remove(id);
+                    }
+                }
+            }
+            if panes.is_empty() {
+                continue;
+            }
+            self.tabs.push(Tab {
+                id: self.next_id,
+                style: tab.style,
+                pane_bounds: None,
+                panes,
+                active: 0,
+                layout,
+                git_followed: String::new(),
+                origin: Some(origin.clone()),
+            });
+            self.next_id += 1;
+        }
+        if self.tabs.len() > first {
+            self.active = first;
+        }
+    }
+    /// Writes the window's tabs to a project workspace file, which they then belong to.
+    fn save_workspace_file(&mut self, path: &Path) {
+        let mut path = path.to_owned();
+        if path
+            .extension()
+            .is_none_or(|e| e != crate::workspace_file::EXTENSION)
+        {
+            path.as_mut_os_string()
+                .push(format!(".{}", crate::workspace_file::EXTENSION));
+        }
+        match crate::workspace_file::write(&path, &self.workspace_snapshot()) {
+            Ok(()) => {
+                let origin = crate::workspace_file::identity(&path);
+                for tab in &mut self.tabs {
+                    tab.origin = Some(origin.clone());
+                }
+            }
+            Err(error) => self.error = Some(error),
+        }
     }
     fn restore_workspace(
         &mut self,
@@ -413,6 +527,7 @@ impl LynApp {
                     active,
                     layout,
                     git_followed: String::new(),
+                    origin: saved_tab.origin.as_ref().map(PathBuf::from),
                 });
             }
         }
@@ -464,6 +579,7 @@ impl LynApp {
                         active: panes.iter().position(|p| p.id == focused).unwrap_or(0),
                         layout,
                         panes,
+                        origin: t.origin.as_ref().map(|o| o.to_string_lossy().into_owned()),
                     }
                 })
                 .collect(),
@@ -521,6 +637,7 @@ impl LynApp {
                 active: 0,
                 layout: Layout::Pane(id),
                 git_followed: String::new(),
+                origin: None,
             });
             self.active = self.tabs.len() - 1;
         }
@@ -720,6 +837,25 @@ impl LynApp {
                 self.search.focus = true;
             }
             Action::GitPane => self.toggle_git_pane(ctx),
+            Action::OpenWorkspace => {
+                if let Err(error) = crate::documents::open_panel(&self.cwd()) {
+                    self.error = Some(error);
+                }
+            }
+            Action::SaveWorkspace => {
+                // A project's workspace belongs at the top of its repository.
+                let cwd = self.cwd();
+                let cwd = repo_root(&cwd).unwrap_or(cwd);
+                let name = cwd
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| "Workspace".into());
+                let name = format!("{name}.{}", crate::workspace_file::EXTENSION);
+                if let Err(error) = crate::documents::save_panel(&cwd, &name) {
+                    self.error = Some(error);
+                }
+            }
             Action::Preferences => {
                 if let Err(error) = crate::native_settings::show(&self.settings, ctx) {
                     self.error = Some(format!("Could not open Settings: {error}"));
@@ -936,6 +1072,8 @@ impl LynApp {
                 }
                 let action = match key {
                     Key::T => Some(Action::NewTab),
+                    Key::O if !m.shift && !m.alt && !m.ctrl => Some(Action::OpenWorkspace),
+                    Key::S if m.shift && !m.alt && !m.ctrl => Some(Action::SaveWorkspace),
                     Key::R if m.shift && !m.alt && !m.ctrl => Some(Action::EditTab),
                     Key::D => Some(if m.shift {
                         Action::SplitBelow
@@ -1561,6 +1699,12 @@ impl LynApp {
                 Ok(()) => crate::menu::set_appearance(self.settings.appearance),
                 Err(error) => eprintln!("Lyn: the menu bar is unavailable: {error}"),
             }
+        }
+        for path in crate::documents::take_opened() {
+            self.open_workspace_file(ctx, &path);
+        }
+        for path in crate::documents::take_saved() {
+            self.save_workspace_file(&path);
         }
         for (action, text) in crate::menu::take_events() {
             match action {

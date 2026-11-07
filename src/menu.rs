@@ -90,6 +90,9 @@ const MENUS: &[Menu] = &[
         items: &[
             run("New Tab", "t", CMD, Action::NewTab),
             Item::Separator,
+            run("Open Workspace…", "o", CMD, Action::OpenWorkspace),
+            run("Save Workspace As…", "s", CMD_SHIFT, Action::SaveWorkspace),
+            Item::Separator,
             run("Split Right", "d", CMD, Action::SplitRight),
             run("Split Below", "d", CMD_SHIFT, Action::SplitBelow),
             Item::Separator,

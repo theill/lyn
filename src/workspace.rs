@@ -24,6 +24,9 @@ pub struct SavedTab {
     pub active: usize,
     pub panes: Vec<SavedPane>,
     pub layout: Layout,
+    /// The project workspace file this tab was opened from, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SavedPane {
@@ -79,6 +82,13 @@ impl Workspace {
                 }
             }
             if !visit(&tab.layout, &mut leaves, 0) || leaves.len() != tab.panes.len() {
+                return Err(invalid());
+            }
+            if let Some(origin) = &tab.origin
+                && (!Path::new(origin).is_absolute()
+                    || origin.contains('\0')
+                    || origin.len() > 16384)
+            {
                 return Err(invalid());
             }
             for pane in &tab.panes {
@@ -259,6 +269,7 @@ mod tests {
                         first: Box::new(Layout::Pane(1)),
                         second: Box::new(Layout::Pane(2)),
                     },
+                    origin: Some("/tmp/api/api.lyn-workspace".into()),
                 },
                 SavedTab {
                     id: 3,
@@ -269,6 +280,7 @@ mod tests {
                         cwd: "/tmp/ø space".into(),
                     }],
                     layout: Layout::Pane(3),
+                    origin: None,
                 },
             ],
         }

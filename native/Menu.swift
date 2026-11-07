@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 // The macOS menu bar. AppKit only, so loading it at startup doesn't bring in SwiftUI.
 // Rust describes the menus (src/menu.rs); the actions stay in Rust's dispatcher.
@@ -180,4 +181,91 @@ public func titleBarDoubleClick() {
             window.performZoom(nil)
         }
     }
+}
+
+// MARK: Workspace files
+
+public typealias PathCallback = @convention(c) (UnsafePointer<CChar>) -> Void
+
+/// Files macOS asks Lyn to open: a double-clicked .lyn-workspace, one dropped on the Dock
+/// icon, `open -a Lyn file`, or one picked in the Open panel.
+final class DocumentOpener: NSObject {
+    var callback: PathCallback?
+
+    @objc func handleOpen(_ event: NSAppleEventDescriptor, withReply reply: NSAppleEventDescriptor) {
+        guard let list = event.paramDescriptor(forKeyword: keyDirectObject) else { return }
+        let items = list.descriptorType == typeAEList && list.numberOfItems > 0
+            ? (1...list.numberOfItems).compactMap { list.atIndex($0) }
+            : [list]
+        for item in items {
+            guard let url = item.coerce(toDescriptorType: typeFileURL)?.fileURLValue else { continue }
+            send(url)
+        }
+    }
+
+    func send(_ url: URL) {
+        url.path.withCString { callback?($0) }
+    }
+}
+
+let documentOpener = DocumentOpener()
+
+private func installOpenHandler() {
+    NSAppleEventManager.shared().setEventHandler(
+        documentOpener, andSelector: #selector(DocumentOpener.handleOpen(_:withReply:)),
+        forEventClass: AEEventClass(kCoreEventClass), andEventID: AEEventID(kAEOpenDocuments))
+}
+
+/// Called before the app starts. NSApplication installs its own open handler while it
+/// finishes launching, and the file a launch was for arrives right after, so Lyn's
+/// handler replaces it in willFinishLaunching (and right away, should that have passed).
+@_cdecl("lyn_documents_listen")
+public func listenForDocuments(_ callback: @escaping PathCallback) {
+    precondition(Thread.isMainThread)
+    documentOpener.callback = callback
+    installOpenHandler()
+    NotificationCenter.default.addObserver(
+        forName: NSApplication.willFinishLaunchingNotification, object: nil, queue: nil
+    ) { _ in installOpenHandler() }
+}
+
+private let workspaceType = UTType(filenameExtension: "lyn-workspace", conformingTo: .plainText) ?? .plainText
+
+private func present(_ panel: NSSavePanel, _ done: @escaping (URL) -> Void) {
+    let finish: (NSApplication.ModalResponse) -> Void = { response in
+        if response == .OK, let url = panel.url { done(url) }
+    }
+    if let owner = NSApp.keyWindow ?? NSApp.mainWindow, owner.attachedSheet == nil {
+        panel.beginSheetModal(for: owner, completionHandler: finish)
+    } else {
+        panel.begin(completionHandler: finish)
+    }
+}
+
+/// File › Open Workspace…: the chosen file goes the same way as a double-clicked one.
+@_cdecl("lyn_open_workspace_panel")
+public func openWorkspacePanel(_ folder: UnsafePointer<CChar>?) {
+    precondition(Thread.isMainThread)
+    let panel = NSOpenPanel()
+    panel.message = "Choose a Lyn workspace to open its tabs."
+    panel.allowedContentTypes = [workspaceType]
+    panel.allowsMultipleSelection = true
+    panel.canChooseDirectories = false
+    if let folder { panel.directoryURL = URL(fileURLWithPath: String(cString: folder), isDirectory: true) }
+    present(panel) { _ in panel.urls.forEach(documentOpener.send) }
+}
+
+/// File › Save Workspace As…: Rust writes the file once a place is chosen.
+@_cdecl("lyn_save_workspace_panel")
+public func saveWorkspacePanel(_ folder: UnsafePointer<CChar>?, _ name: UnsafePointer<CChar>?,
+                               _ callback: @escaping PathCallback) {
+    precondition(Thread.isMainThread)
+    let panel = NSSavePanel()
+    panel.message = "Double-click the saved file to open these tabs again."
+    panel.allowedContentTypes = [workspaceType]
+    panel.canCreateDirectories = true
+    panel.isExtensionHidden = false
+    if let folder { panel.directoryURL = URL(fileURLWithPath: String(cString: folder), isDirectory: true) }
+    if let name { panel.nameFieldStringValue = String(cString: name) }
+    present(panel) { url in url.path.withCString { callback($0) } }
 }

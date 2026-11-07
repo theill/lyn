@@ -36,6 +36,21 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>NSLocationUsageDescription</key><string>Commands you run in Lyn need your location.</string>
 <key>NSPhotoLibraryUsageDescription</key><string>Commands you run in Lyn need your photo library.</string>
 <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+<key>CFBundleDocumentTypes</key><array><dict>
+  <key>CFBundleTypeName</key><string>Lyn Workspace</string>
+  <key>CFBundleTypeRole</key><string>Editor</string>
+  <key>LSHandlerRank</key><string>Owner</string>
+  <key>LSItemContentTypes</key><array><string>dk.lyn.workspace</string></array>
+  <key>CFBundleTypeIconSystemGenerated</key><integer>1</integer>
+</dict></array>
+<key>UTExportedTypeDeclarations</key><array><dict>
+  <key>UTTypeIdentifier</key><string>dk.lyn.workspace</string>
+  <key>UTTypeDescription</key><string>Lyn Workspace</string>
+  <key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
+  <key>UTTypeTagSpecification</key><dict>
+    <key>public.filename-extension</key><array><string>lyn-workspace</string></array>
+  </dict>
+</dict></array>
 <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Lyn contributors. MIT licensed.</string>
 </dict></plist>
 PLIST

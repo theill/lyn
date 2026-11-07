@@ -31,6 +31,7 @@ Signing is automatic. `LYN_SIGN_IDENTITY` picks a signing identity (`-` forces a
 
 - Real login shells, normal shell configuration, Ctrl-C/Ctrl-D, Tab completion, vim, alternate-screen applications, ANSI/256/truecolor output, wide characters and combining marks.
 - Automatic workspace restoration: tabs, each pane’s folder, split proportions, active tab/pane, custom names, and color dots survive quitting. Fresh shells start in the saved folders; running programs and scrollback are not restored.
+- Project workspace files. Shell › Save Workspace As… (⌘⇧S) saves the window's tabs, names, colors, splits and folders to a file such as `familio.lyn-workspace`, at the top of the project's repository by default. Double-click it in Finder to open those tabs in Lyn; Shell › Open Workspace… (⌘O) does the same. If Lyn isn't running, the window holds just that workspace. If it is, the tabs open after the ones already there, and a workspace that is already open is shown instead of being opened twice. If a file can't be read, Lyn says why and leaves the window as it was. See [Workspace files](#workspace-files).
 - Tabs and up to four nested split panes per tab. Split the focused pane right or below without rearranging other panes.
 - A zsh command journal with exit status, duration, directory, copy command, insert for editing, and captured output with copy support.
 - Command coloring while you type in zsh. A word in command position turns green once zsh can run it: PATH programs, builtins, aliases, functions and keywords. Set `LYN_COMMAND_STYLE` in your `.zshrc` to restyle it (for example `fg=cyan,bold`) or to `none` to turn it off. If you already load zsh-syntax-highlighting or fast-syntax-highlighting, Lyn leaves highlighting to it. Requires zsh 5.9, which macOS ships.
@@ -52,11 +53,32 @@ The command journal is local to each pane and kept only in memory. Your shell ma
 
 Workspace changes are saved in the background to `~/Library/Application Support/Lyn/workspace.json`, with an immediate flush on quit. Closing a pane removes it from the saved workspace. Unavailable folders fall back to your home directory. Invalid workspace files are preserved without overwriting them. An explicit `--directory PATH` launch starts an isolated workspace without restoring or replacing the normal saved workspace.
 
+## Workspace files
+
+A workspace file is TOML that you can edit by hand. Folders are relative to the file, so it can be committed with the project. They can also be absolute or start with `~/`.
+
+```toml
+[[tab]]
+name = "API"
+color = "Sky"          # Sky, Sage, Sand, Rose, Lavender or Slate
+folder = "api"
+
+[[tab]]
+name = "Web"
+split = "right"        # or "below"
+ratio = 0.6            # optional, the first pane's share
+panes = [{ folder = "web" }, { split = "below", panes = [{ folder = "." }, { folder = "~/notes" }] }]
+```
+
+Every key is optional. A tab without a name is titled after its folder, and a missing folder means the file's own folder. Each split has exactly two panes, and a tab holds up to four. Running programs are not part of a workspace.
+
 ## Keyboard
 
 | Shortcut | Action |
 | --- | --- |
 | ⌘T | New tab, inheriting the current directory |
+| ⌘O | Open a workspace file |
+| ⌘⇧S | Save the window's tabs as a workspace file |
 | ⌘⇧R | Rename tab and choose its color |
 | ⌘W | Close active pane |
 | ⌘D / ⌘⇧D | Split right / below |

@@ -1,11 +1,13 @@
 mod app;
 mod cell_graphics;
+mod documents;
 mod layout;
 mod menu;
 mod native_settings;
 mod render;
 mod tab_style;
 mod workspace;
+mod workspace_file;
 use eframe::egui;
 fn main() -> eframe::Result {
     let mut cwd = None;
@@ -18,9 +20,12 @@ fn main() -> eframe::Result {
             }
             "--help" | "-h" => {
                 println!(
-                    "Lyn — a quiet, quick terminal for macOS\n\nUsage: lyn [--directory PATH]\n\n⌘T New tab    ⌘D Split    ⌘P Commands    ⌘, Preferences"
+                    "Lyn — a quiet, quick terminal for macOS\n\nUsage: lyn [--directory PATH] [FILE.lyn-workspace …]\n\n⌘T New tab    ⌘D Split    ⌘P Commands    ⌘, Preferences"
                 );
                 return Ok(());
+            }
+            path if path.ends_with(".lyn-workspace") => {
+                documents::enqueue(std::path::PathBuf::from(path));
             }
             "--directory" => {
                 let Some(path) = args.next() else {
@@ -55,6 +60,10 @@ fn main() -> eframe::Result {
         },
         ..Default::default()
     };
+    // Before the event loop: the file a Finder launch was for arrives while it starts.
+    if let Err(error) = documents::listen() {
+        eprintln!("Lyn: workspace files can't be opened: {error}");
+    }
     eframe::run_native(
         "Lyn",
         options,
