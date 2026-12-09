@@ -4,35 +4,68 @@
 
 Written in Rust, with a Metal renderer, native macOS windows, and a real PTY. Inspired by Ghostty's restraint and Warp's command workflow. No AI, accounts, telemetry, web views, or network service.
 
-![Lyn](docs/lyn.png)
+![Lyn with three panes: a shell, vim with its own dark background, and git log](docs/lyn.png)
 
-## Run the Mac app
+## Design
 
-Open `dist/Lyn.app`, or drag it into Applications. The bundled build targets Apple Silicon. When a Developer ID Application certificate is in your keychain, the bundle script signs Lyn with it under the hardened runtime, notarizes it and staples the ticket, so it opens on any Mac. Without one, it ad-hoc signs Lyn for your own Mac.
+Lyn keeps the window calm and puts what runs in it first.
+
+- **Tabs in a track.** Tabs share one rounded track in the title bar. Each is named after what runs in its focused pane, carries that program's real icon, and fans out one card per pane so a split tab shows at a glance. Drag tabs to reorder them.
+- **Panes as cards.** Every pane is a rounded card with a header: the program's icon, its name and folder, and buttons to split right, split below, zoom and close. Panes without focus are washed out, so the one you type into stands out.
+- **Programs set the colour.** A full-screen program that paints its own background, like vim with a dark colour scheme or a TUI agent, fills its whole card with it, header included.
+- **Layout that moves.** Splitting keeps untouched rows and columns even, closing a pane evens out the rest, and panes slide to their new places. Zoom any pane to fill the tab and restore it with ⌘⇧↩.
+
+![The same window in dark appearance](docs/screenshots/lyn-dark.png)
+
+## Install
+
+Lyn is built from source. It needs an Apple Silicon Mac, [Rust](https://rustup.rs) 1.88 or newer, Xcode with the macOS 26 SDK or newer (for the native SwiftUI Settings), and Python 3.
 
 ```sh
-open dist/Lyn.app
-```
-
-macOS controls access to protected folders separately. The app includes folder-access descriptions; you decide whether to grant access when macOS asks. During validation, a script inside Documents stalled in the OS file-open call and was interrupted successfully; the same script ran from `/tmp` in 11 ms. Folder-access behavior still needs validation after your permission choice.
-
-Or build it yourself with Rust 1.88+ and Xcode Command Line Tools:
-
-```sh
-cargo run --release -- --directory "$HOME"
+git clone https://github.com/theill/lyn.git
+cd lyn
 ./scripts/bundle.sh
 ```
 
-The bundle script produces `dist/Lyn.app` and `dist/Lyn-macOS.zip`. It requires Xcode with the macOS 26 SDK or newer (for native SwiftUI Settings), Python 3, `sips`, `iconutil`, and `codesign`. Fonts are read from macOS at runtime and are not redistributed. `Cargo.lock` pins dependencies.
+```sh
+ditto dist/Lyn.app /Applications/Lyn.app
+```
 
-Signing is automatic. `LYN_SIGN_IDENTITY` picks a signing identity (`-` forces ad-hoc), and `LYN_NOTARIZE=0` skips notarization. Notarization uses an App Store Connect API key; `LYN_NOTARY_KEY`, `LYN_NOTARY_KEY_ID` and `LYN_NOTARY_ISSUER` point at a different one. Developer ID builds carry the entitlements in `scripts/Lyn.entitlements`, so programs you run in Lyn can still ask for the camera, microphone, Apple events and personal data.
+```sh
+open /Applications/Lyn.app
+```
+
+`bundle.sh` makes a release build and puts `dist/Lyn.app` and `dist/Lyn-macOS.zip` next to it. To try Lyn without making the app, run it straight from Cargo:
+
+```sh
+cargo run --release -- --directory "$HOME"
+```
+
+To update, pull and bundle again, then quit Lyn and copy the new app over the old one:
+
+```sh
+git pull && ./scripts/bundle.sh && ditto dist/Lyn.app /Applications/Lyn.app
+```
+
+### Signing
+
+Signing is automatic. When a Developer ID Application certificate is in your keychain, the bundle script signs Lyn with it under the hardened runtime, notarizes it and staples the ticket, so the zip opens on any Mac. Without one, it ad-hoc signs Lyn for your own Mac. `LYN_SIGN_IDENTITY` picks a signing identity (`-` forces ad-hoc), and `LYN_NOTARIZE=0` skips notarization. Notarization uses an App Store Connect API key; `LYN_NOTARY_KEY`, `LYN_NOTARY_KEY_ID` and `LYN_NOTARY_ISSUER` point at a different one. Developer ID builds carry the entitlements in `scripts/Lyn.entitlements`, so programs you run in Lyn can still ask for the camera, microphone, Apple events and personal data.
+
+The bundle script also uses `sips`, `iconutil` and `codesign`, which macOS ships. Fonts are read from macOS at runtime and are not redistributed. `Cargo.lock` pins dependencies.
+
+macOS controls access to protected folders separately. The app includes folder-access descriptions; you decide whether to grant access when macOS asks.
 
 ## What works
+
+What changed recently is in [CHANGELOG.md](CHANGELOG.md).
+
 
 - Real login shells, normal shell configuration, Ctrl-C/Ctrl-D, Tab completion, vim, alternate-screen applications, ANSI/256/truecolor output, wide characters and combining marks.
 - Automatic workspace restoration: tabs, each pane’s folder, split proportions, active tab/pane, custom names, and color dots survive quitting. Fresh shells start in the saved folders; running programs and scrollback are not restored.
 - Project workspace files. Shell › Save Workspace As… (⌘⇧S) saves the window's tabs, names, colors, splits and folders to a file such as `familio.lyn-workspace`, at the top of the project's repository by default. Double-click it in Finder to open those tabs in Lyn; Shell › Open Workspace… (⌘O) does the same. If Lyn isn't running, the window holds just that workspace. If it is, the tabs open after the ones already there, and a workspace that is already open is shown instead of being opened twice. If a file can't be read, Lyn says why and leaves the window as it was. See [Workspace files](#workspace-files).
-- Tabs and up to 32 nested split panes per tab. Split the focused pane right or below without rearranging other panes.
+- Tabs and up to 32 nested split panes per tab. Split the focused pane right or below from the keyboard or the pane's header. A row or column you haven't resized stays even as panes come and go; once you drag a divider, Lyn keeps your sizes.
+- Pane zoom: ⌘⇧↩, the header's zoom button or Window › Zoom Pane fills the tab with one pane and restores the layout underneath.
+- Real program icons in tabs and pane headers. Lyn takes the icon of the app bundle a program lives in, then `~/Library/Application Support/Lyn/icons/<program>.png`, then an installed app with the program's name (`claude` gets Claude.app's icon). Drop a PNG named after any other program into that folder to give it an icon. Icons are read once per program, so a new one shows after a restart.
 - A zsh command journal with exit status, duration, directory, copy command, insert for editing, and captured output with copy support.
 - Command coloring while you type in zsh. A word in command position turns green once zsh can run it: PATH programs, builtins, aliases, functions and keywords. Set `LYN_COMMAND_STYLE` in your `.zshrc` to restyle it (for example `fg=cyan,bold`) or to `none` to turn it off. If you already load zsh-syntax-highlighting or fast-syntax-highlighting, Lyn leaves highlighting to it. Requires zsh 5.9, which macOS ships.
 - Up to 500 journal entries and 32 KiB of captured output per command. Truncation is visible. Captured output is reconstructed at 120 columns and is intended for ordinary command output, not a replay of interactive applications.
@@ -82,6 +115,7 @@ Every key is optional. A tab without a name is titled after its folder, and a mi
 | ⌘⇧R | Rename tab and choose its color |
 | ⌘W | Close active pane |
 | ⌘D / ⌘⇧D | Split right / below |
+| ⌘⇧↩ | Zoom the focused pane to fill the tab, or restore it |
 | ⌘⌥+ / ⌘⌥− | Grow / shrink the focused pane by 40 points |
 | ⌘⌥← / ⌘⌥→ | Focus pane to the left / right |
 | ⌘⌥↑ / ⌘⌥↓ | Focus pane above / below |
@@ -100,13 +134,13 @@ Every key is optional. A tab without a name is titled after its folder, and a mi
 | Shift-PageUp / Shift-PageDown | Scrollback by page |
 | Esc | Return from scrollback or dismiss search |
 
-Double-click a tab (or right-click it) to edit its name and color in a native sheet. Choose from six muted colors or None; only a small dot beside the tab title changes. Leave the name empty to restore the current folder title. Custom names and colors last for the lifetime of the tab, including across pane splits and directory changes.
+Drag a tab to move it along the track. Right-click a tab to rename it, change its color, move it left or right, or close it (Lyn asks first if a command is running in it). Double-click a tab to edit its name and color in a native sheet. Choose from six muted colors or None; only a small dot beside the tab title changes. Leave the name empty to restore the current folder title. Custom names and colors last for the lifetime of the tab, including across pane splits and directory changes.
 
 Drag the empty part of the tab bar to move the window, and double-click it to zoom, like a title bar. Lyn does what macOS is set to do there (System Settings › Desktop & Dock › “Double-click a window’s title bar to”). Full screen is ⌃⌘F or View › Enter Full Screen.
 
 Drag any split divider to resize it. ⌘⌥+ / ⌘⌥− adjust the focused pane at its nearest split by 40 logical pixels (macOS points), with minimum pane sizes of 120 points wide and 80 points tall when space permits. Split proportions survive window resizing.
 
-Pane navigation follows the visible layout and stops at the edge without wrapping. Each split divides only the focused pane in half; closing a pane expands its sibling into the freed space. Closing a pane with a running journal command asks for confirmation, and so does quitting while one runs. Quitting ends all sessions. Your shell's Option key behavior is preserved by default; enable Option-as-Alt in Settings if you use Meta shortcuts.
+Pane navigation follows the visible layout and stops at the edge without wrapping. Each split divides the focused pane; if the row or column it sits in still has even sizes, all its panes share the space evenly again, and closing a pane does the same for the panes left beside it. Closing a pane with a running journal command asks for confirmation, and so does quitting while one runs. Quitting ends all sessions. Your shell's Option key behavior is preserved by default; enable Option-as-Alt in Settings if you use Meta shortcuts.
 
 Settings open in a separate native macOS window with Appearance, Terminal, and Keyboard sections. The sidebar uses Liquid Glass on macOS 26 and newer, with native vibrancy on older systems. Lyn's SwiftUI library loads only when Settings or the command palette first opens; the menu bar is a small AppKit library that loads just after the first frame. The terminal remains Rust / Metal. Text size, appearance, the journal, and Option-as-Alt update immediately. Shell and scrollback changes apply to new sessions. Settings are saved atomically to `~/Library/Application Support/Lyn/config.toml`. The bundle includes `Contents/Frameworks/libLynSettings.dylib` and `libLynMenu.dylib`; direct Cargo builds find them in their build output.
 
