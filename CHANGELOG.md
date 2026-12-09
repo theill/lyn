@@ -2,7 +2,7 @@
 
 All notable changes to Lyn. Dates are when the change landed on `main`.
 
-## Unreleased
+## 0.3.0 — 2026-12-09
 
 A new look for tabs and panes, and panes that are easier to work with.
 

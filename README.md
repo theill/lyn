@@ -19,7 +19,27 @@ Lyn keeps the window calm and puts what runs in it first.
 
 ## Install
 
-Lyn is built from source. It needs an Apple Silicon Mac, [Rust](https://rustup.rs) 1.88 or newer, Xcode with the macOS 26 SDK or newer (for the native SwiftUI Settings), and Python 3.
+### Download
+
+Get **Lyn-macOS.zip** from the [latest release](https://github.com/theill/lyn/releases/latest), unzip it and drag **Lyn.app** into Applications. Releases are signed with Developer ID and notarized by Apple, so they open without a warning. Lyn runs on Apple Silicon Macs with macOS 12 or newer.
+
+With the [GitHub CLI](https://cli.github.com) it is three commands:
+
+```sh
+gh release download --repo theill/lyn --pattern Lyn-macOS.zip --dir /tmp
+```
+
+```sh
+ditto -x -k /tmp/Lyn-macOS.zip /Applications
+```
+
+```sh
+open /Applications/Lyn.app
+```
+
+### Build from source
+
+Building it yourself needs an Apple Silicon Mac, [Rust](https://rustup.rs) 1.88 or newer, Xcode with the macOS 26 SDK or newer (for the native SwiftUI Settings), and Python 3.
 
 ```sh
 git clone https://github.com/theill/lyn.git
@@ -167,7 +187,7 @@ Tests cover parser behavior, input routing, scrollback bounds, real PTY executio
 
 ## Honest limits
 
-This is a working 0.2 release. A reproducible comparison against Lyn 0.1 and Ghostty 1.4 is recorded in [PERFORMANCE.md](docs/PERFORMANCE.md), including startup readiness, PTY response times, RSS, and physical footprint. Superiority over both Ghostty and Warp has **not** been established. Warp access was blocked by the Computer Use tool; a separate user-run probe supplied one exploratory memory/PTY result at a different grid size. Warp startup and real key-to-visible-pixel latency remain unmeasured.
+This is a working 0.3 release. A reproducible comparison against Lyn 0.1 and Ghostty 1.4 is recorded in [PERFORMANCE.md](docs/PERFORMANCE.md), including startup readiness, PTY response times, RSS, and physical footprint. Superiority over both Ghostty and Warp has **not** been established. Warp access was blocked by the Computer Use tool; a separate user-run probe supplied one exploratory memory/PTY result at a different grid size. Warp startup and real key-to-visible-pixel latency remain unmeasured.
 
 Still missing: Kitty graphics/keyboard protocol, Sixel, rich emoji, comprehensive complex-script shaping, full terminal-content accessibility, restoring running programs and scrollback, and exhaustive keyboard/mouse compatibility coverage. IME commit/preedit plumbing exists, but needs native input-method validation.
 
