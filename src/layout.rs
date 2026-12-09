@@ -1,5 +1,9 @@
 use eframe::egui::{Rect, pos2, vec2};
 
+/// The most panes one tab holds. Only a safety net against runaway files and loops;
+/// nobody splits a window this far by hand.
+pub const MAX_PANES: usize = 32;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Direction {
     Left,
@@ -33,7 +37,26 @@ pub struct Divider {
 }
 
 impl Layout {
+    /// Splits `focused` and puts `new` after it. A row (or column) of panes that still
+    /// has its even sizes stays even with the new pane in it: two columns become three
+    /// thirds. Once a divider in that row has been moved, the sizes are the user's, and
+    /// only the split pane is halved.
     pub fn split(&mut self, focused: u64, new: u64, axis: Axis) -> bool {
+        match self.split_in(focused, new, axis) {
+            Some(even) => {
+                if even == Some(true) {
+                    self.even_out(axis);
+                }
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// `None` if `focused` is not in here. Otherwise whether this node is part of the run
+    /// of `axis` splits holding the new pane and, if so, whether that run was even before.
+    fn split_in(&mut self, focused: u64, new: u64, axis: Axis) -> Option<Option<bool>> {
+        let was_even = self.is_even(axis);
         match self {
             Self::Pane(id) if *id == focused => {
                 *self = Self::Split {
@@ -42,12 +65,75 @@ impl Layout {
                     first: Box::new(Self::Pane(focused)),
                     second: Box::new(Self::Pane(new)),
                 };
-                true
+                Some(Some(true))
             }
-            Self::Pane(_) => false,
-            Self::Split { first, second, .. } => {
-                first.split(focused, new, axis) || second.split(focused, new, axis)
+            Self::Pane(_) => None,
+            Self::Split {
+                axis: own,
+                first,
+                second,
+                ..
+            } => {
+                let (child, inner) = match first.split_in(focused, new, axis) {
+                    Some(inner) => (first, inner),
+                    None => {
+                        let inner = second.split_in(focused, new, axis)?;
+                        (second, inner)
+                    }
+                };
+                if *own == axis {
+                    // Still inside the run: whoever is above decides.
+                    Some(inner.map(|_| was_even))
+                } else {
+                    if inner == Some(true) {
+                        child.even_out(axis);
+                    }
+                    Some(None)
+                }
             }
+        }
+    }
+
+    /// How many panes sit side by side along `axis` in this node.
+    fn span(&self, axis: Axis) -> f32 {
+        match self {
+            Self::Split {
+                axis: own,
+                first,
+                second,
+                ..
+            } if *own == axis => first.span(axis) + second.span(axis),
+            _ => 1.0,
+        }
+    }
+
+    fn is_even(&self, axis: Axis) -> bool {
+        match self {
+            Self::Split {
+                axis: own,
+                ratio,
+                first,
+                second,
+            } if *own == axis => {
+                let share = first.span(axis) / (first.span(axis) + second.span(axis));
+                (ratio - share).abs() < 0.005 && first.is_even(axis) && second.is_even(axis)
+            }
+            _ => true,
+        }
+    }
+
+    fn even_out(&mut self, axis: Axis) {
+        if let Self::Split {
+            axis: own,
+            ratio,
+            first,
+            second,
+        } = self
+            && *own == axis
+        {
+            *ratio = first.span(axis) / (first.span(axis) + second.span(axis));
+            first.even_out(axis);
+            second.even_out(axis);
         }
     }
 
@@ -58,9 +144,26 @@ impl Layout {
         }
     }
 
-    /// Collapse only the removed pane's parent. Its sibling fills that space.
+    /// Collapse only the removed pane's parent. Its sibling fills that space, and if the
+    /// row (or column) the pane sat in still had its even sizes, the panes left in it
+    /// share it evenly again: three thirds become two halves. Sizes the user set stay.
     /// The caller removes the whole tab when its last pane closes.
     pub fn remove(&mut self, id: u64) -> Option<u64> {
+        let (focus, run) = self.remove_in(id)?;
+        if let Some((axis, true)) = run {
+            self.even_out(axis);
+        }
+        Some(focus)
+    }
+
+    /// The pane to focus next and, while this node is still part of the run of splits
+    /// the pane was removed from, that run's axis and whether it was even before.
+    fn remove_in(&mut self, id: u64) -> Option<(u64, Option<(Axis, bool)>)> {
+        let Self::Split { axis, .. } = self else {
+            return None;
+        };
+        let own = *axis;
+        let was_even = self.is_even(own);
         let Self::Split { first, second, .. } = self else {
             return None;
         };
@@ -74,9 +177,22 @@ impl Layout {
         if let Some(sibling) = sibling {
             let focus = sibling.first_pane();
             *self = sibling.clone();
-            Some(focus)
-        } else {
-            first.remove(id).or_else(|| second.remove(id))
+            return Some((focus, Some((own, was_even))));
+        }
+        let (child, (focus, run)) = match first.remove_in(id) {
+            Some(found) => (first, found),
+            None => {
+                let found = second.remove_in(id)?;
+                (second, found)
+            }
+        };
+        match run {
+            Some((axis, _)) if axis == own => Some((focus, Some((axis, was_even)))),
+            Some((axis, true)) => {
+                child.even_out(axis);
+                Some((focus, None))
+            }
+            _ => Some((focus, None)),
         }
     }
 
@@ -405,6 +521,73 @@ mod tests {
         );
         assert_eq!(layout.remove(1), Some(2));
         assert_eq!(layout.panes(bounds, 0.0)[0].1.height(), 300.0);
+    }
+
+    #[test]
+    fn a_third_column_makes_three_thirds_unless_a_divider_was_moved() {
+        let bounds = rect(0.0, 0.0, 900.0, 600.0);
+        let widths = |layout: &Layout| -> Vec<f32> {
+            layout
+                .panes(bounds, 0.0)
+                .iter()
+                .map(|(_, r)| r.width().round())
+                .collect()
+        };
+        for target in [1, 2] {
+            let mut layout = Layout::Pane(1);
+            layout.split(1, 2, Axis::Right);
+            layout.split(target, 3, Axis::Right);
+            assert_eq!(widths(&layout), [300.0, 300.0, 300.0]);
+            layout.split(3, 4, Axis::Right);
+            assert_eq!(widths(&layout), [225.0, 225.0, 225.0, 225.0]);
+        }
+        // A column split into rows still counts as one column.
+        let mut layout = right_then_below();
+        layout.split(3, 4, Axis::Right);
+        assert_eq!(widths(&layout), [450.0, 450.0, 225.0, 225.0]);
+        layout.split(1, 5, Axis::Right);
+        assert_eq!(widths(&layout), [300.0, 300.0, 300.0, 150.0, 150.0]);
+        // A moved divider keeps its place: only the split pane is halved.
+        let mut layout = Layout::Pane(1);
+        layout.split(1, 2, Axis::Right);
+        let divider = layout.dividers(bounds, 0.0)[0].id;
+        layout.move_divider(divider, 600.0, bounds, 0.0);
+        layout.split(2, 3, Axis::Right);
+        assert_eq!(widths(&layout), [600.0, 150.0, 150.0]);
+    }
+
+    #[test]
+    fn closing_a_column_evens_out_the_rest_unless_a_divider_was_moved() {
+        let bounds = rect(0.0, 0.0, 900.0, 600.0);
+        let widths = |layout: &Layout| -> Vec<f32> {
+            layout
+                .panes(bounds, 0.0)
+                .iter()
+                .map(|(_, r)| r.width().round())
+                .collect()
+        };
+        let thirds = || {
+            let mut layout = Layout::Pane(1);
+            layout.split(1, 2, Axis::Right);
+            layout.split(2, 3, Axis::Right);
+            layout
+        };
+        for closed in [1, 2, 3] {
+            let mut layout = thirds();
+            assert!(layout.remove(closed).is_some());
+            assert_eq!(widths(&layout), [450.0, 450.0]);
+        }
+        // Rows inside a column are left alone, and the columns still even out.
+        let mut layout = thirds();
+        layout.split(3, 4, Axis::Below);
+        layout.remove(1);
+        assert_eq!(widths(&layout), [450.0, 450.0, 450.0]);
+        // A moved divider keeps its place.
+        let mut layout = thirds();
+        let divider = layout.dividers(bounds, 0.0)[0].id;
+        layout.move_divider(divider, 500.0, bounds, 0.0);
+        layout.remove(3);
+        assert_eq!(widths(&layout), [500.0, 400.0]);
     }
 
     #[test]

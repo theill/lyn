@@ -1,4 +1,7 @@
-use crate::{layout::Layout, tab_style::TabStyle};
+use crate::{
+    layout::{Layout, MAX_PANES},
+    tab_style::TabStyle,
+};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashSet,
@@ -47,7 +50,7 @@ impl Workspace {
                 || tab.id > u64::MAX / 2
                 || !tab_ids.insert(tab.id)
                 || tab.panes.is_empty()
-                || tab.panes.len() > 4
+                || tab.panes.len() > MAX_PANES
                 || tab.active >= tab.panes.len()
                 || tab.style
                     != TabStyle::new(
@@ -62,7 +65,7 @@ impl Workspace {
             }
             let mut leaves = HashSet::new();
             fn visit(layout: &Layout, ids: &mut HashSet<u64>, depth: usize) -> bool {
-                if depth > 3 {
+                if depth >= MAX_PANES {
                     return false;
                 }
                 match layout {

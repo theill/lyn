@@ -1,7 +1,7 @@
 //! Block elements (U+2580–U+259F) and box drawing (U+2500–U+257F) painted as geometry.
 //!
-//! Font glyphs only cover the font's ascent and descent, so with Lyn's taller rows they leave
-//! gaps between lines (Claude Code's logo, `│` borders). Like Ghostty, Kitty, WezTerm and
+//! Font glyphs only cover the font's ascent and descent, so even at the font's line height
+//! they leave gaps between lines (Claude Code's logo, `│` borders). Like Ghostty, Kitty, WezTerm and
 //! Alacritty, Lyn draws these characters itself so they fill and join across cells.
 //!
 //! All coordinates here are physical pixels; the caller converts back to points.

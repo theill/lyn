@@ -181,6 +181,7 @@ const MENUS: &[Menu] = &[
             ),
             run("Grow Pane", "+", CMD_ALT, Action::GrowPane),
             run("Shrink Pane", "-", CMD_ALT, Action::ShrinkPane),
+            run("Zoom Pane", "\r", CMD_SHIFT, Action::ZoomPane),
             Item::Separator,
             native("Bring All to Front", "arrangeInFront:", "", NONE),
         ],
@@ -228,9 +229,11 @@ fn layout() -> (serde_json::Value, Vec<Action>) {
 type Install = unsafe extern "C" fn(*const c_char, extern "C" fn(i32, *const c_char)) -> i32;
 type SetAppearance = unsafe extern "C" fn(i32);
 type TitleBarDoubleClick = unsafe extern "C" fn();
+type ProgramIcon = unsafe extern "C" fn(*const c_char, *const c_char, i32, *mut u8) -> i32;
 struct Library {
     set_appearance: SetAppearance,
     title_bar_double_click: TitleBarDoubleClick,
+    program_icon: ProgramIcon,
 }
 static LIBRARY: OnceLock<Library> = OnceLock::new();
 static ACTIONS: OnceLock<Vec<Action>> = OnceLock::new();
@@ -251,17 +254,19 @@ pub fn install(ctx: &egui::Context) -> Result<(), String> {
     let handle =
         crate::native_settings::open_library("libLynMenu.dylib", env!("LYN_MENU_LIBRARY"))?;
     // SAFETY: Symbols from our bundled library, whose C ABI is defined in native/Menu.swift.
-    let (install, set_appearance, title_bar_double_click) = unsafe {
+    let (install, set_appearance, title_bar_double_click, program_icon) = unsafe {
         let install = libc::dlsym(handle, c"lyn_menu_install".as_ptr());
         let appearance = libc::dlsym(handle, c"lyn_set_appearance".as_ptr());
         let double_click = libc::dlsym(handle, c"lyn_title_bar_double_click".as_ptr());
-        if install.is_null() || appearance.is_null() || double_click.is_null() {
+        let icon = libc::dlsym(handle, c"lyn_program_icon".as_ptr());
+        if install.is_null() || appearance.is_null() || double_click.is_null() || icon.is_null() {
             return Err("The menu library is missing its interface".into());
         }
         (
             std::mem::transmute::<*mut c_void, Install>(install),
             std::mem::transmute::<*mut c_void, SetAppearance>(appearance),
             std::mem::transmute::<*mut c_void, TitleBarDoubleClick>(double_click),
+            std::mem::transmute::<*mut c_void, ProgramIcon>(icon),
         )
     };
     let (json, actions) = layout();
@@ -275,6 +280,7 @@ pub fn install(ctx: &egui::Context) -> Result<(), String> {
     let _ = LIBRARY.set(Library {
         set_appearance,
         title_bar_double_click,
+        program_icon,
     });
     Ok(())
 }
@@ -316,6 +322,24 @@ pub fn set_appearance(appearance: Appearance) {
 
 /// Zooms, fills or minimizes the window, as macOS is set to do when you double-click
 /// a title bar.
+/// The real icon of the program `name` (its executable at `path`, if known) as
+/// `size`×`size` premultiplied RGBA pixels, or `None` when it has none.
+pub fn program_icon(name: &str, path: &str, size: usize) -> Option<Vec<u8>> {
+    let library = LIBRARY.get()?;
+    let (name, path) = (CString::new(name).ok()?, CString::new(path).ok()?);
+    let mut pixels = vec![0u8; size * size * 4];
+    // SAFETY: Main thread; Swift writes exactly size × size × 4 bytes into `pixels`.
+    let found = unsafe {
+        (library.program_icon)(
+            name.as_ptr(),
+            path.as_ptr(),
+            size as i32,
+            pixels.as_mut_ptr(),
+        )
+    };
+    (found != 0).then_some(pixels)
+}
+
 pub fn title_bar_double_click() {
     if let Some(library) = LIBRARY.get() {
         // SAFETY: Main thread, no arguments.

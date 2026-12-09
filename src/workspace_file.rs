@@ -16,7 +16,7 @@ use std::{
 
 pub const EXTENSION: &str = "lyn-workspace";
 const MAX_TABS: usize = 64;
-const MAX_PANES: usize = 4;
+use crate::layout::MAX_PANES;
 
 /// A tab as the file describes it, before it has sessions and pane ids.
 #[derive(Clone, Debug, PartialEq)]
@@ -145,7 +145,7 @@ pub fn parse(text: &str, base: &Path, home: &Path) -> Result<Vec<ProjectTab>, St
                 convert(node, base, home, &mut count).map_err(|e| format!("tab {number}: {e}"))?;
             if count > MAX_PANES {
                 return Err(format!(
-                    "tab {number} has {count} panes; a tab holds up to four."
+                    "tab {number} has {count} panes; a tab holds up to {MAX_PANES}."
                 ));
             }
             Ok(ProjectTab {
@@ -163,7 +163,7 @@ fn convert(node: PaneSpec, base: &Path, home: &Path, count: &mut usize) -> Resul
         }
         *count += 1;
         if *count > MAX_PANES {
-            return Err("a tab holds up to four panes.".into());
+            return Err(format!("a tab holds up to {MAX_PANES} panes."));
         }
         return Ok(Tree::Pane(resolve(
             node.folder.as_deref().unwrap_or("."),
@@ -445,8 +445,16 @@ mod tests {
                 .contains("no folder")
         );
         assert!(error("[[tab]]\nfoldr = \"a\"").contains("foldr"));
-        let five = "[[tab]]\nsplit = \"right\"\npanes = [{ split = \"right\", panes = [{}, {}] }, { split = \"right\", panes = [{}, { split = \"below\", panes = [{}, {}] }] }]";
-        assert!(error(five).contains("four"));
+        // One pane more than a tab holds, as a chain of splits.
+        let mut chain = String::from("{}");
+        for _ in 0..MAX_PANES {
+            chain = format!("{{ split = \"right\", panes = [{{}}, {chain}] }}");
+        }
+        let too_many = format!(
+            "[[tab]]\nsplit = \"right\"\npanes = {}",
+            &chain[chain.find('[').unwrap()..chain.len() - 2]
+        );
+        assert!(error(&too_many).contains("up to 32"));
     }
 
     #[test]

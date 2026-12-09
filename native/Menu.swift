@@ -269,3 +269,61 @@ public func saveWorkspacePanel(_ folder: UnsafePointer<CChar>?, _ name: UnsafePo
     if let name { panel.nameFieldStringValue = String(cString: name) }
     present(panel) { url in url.path.withCString { callback($0) } }
 }
+
+/// The real icon of a program running in a pane, drawn into `out` as `size`×`size`
+/// premultiplied RGBA pixels. Looked up in order: the app bundle the executable lives
+/// in, an icon the user put in ~/Library/Application Support/Lyn/icons/<name>.png, and
+/// an installed app named after the program (claude → Claude.app). Returns 0 when there
+/// is none, and Lyn shows its plain terminal tile.
+@_cdecl("lyn_program_icon")
+public func programIcon(
+    _ name: UnsafePointer<CChar>, _ path: UnsafePointer<CChar>, _ size: Int32,
+    _ out: UnsafeMutablePointer<UInt8>
+) -> Int32 {
+    precondition(Thread.isMainThread)
+    let side = Int(size)
+    guard side > 0, let image = findProgramIcon(name: String(cString: name), path: String(cString: path)),
+          let rep = NSBitmapImageRep(
+              bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,
+              samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+              bytesPerRow: side * 4, bitsPerPixel: 32),
+          let context = NSGraphicsContext(bitmapImageRep: rep)
+    else { return 0 }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = context
+    context.imageInterpolation = .high
+    image.draw(in: NSRect(x: 0, y: 0, width: side, height: side), from: .zero,
+               operation: .sourceOver, fraction: 1)
+    NSGraphicsContext.restoreGraphicsState()
+    guard let pixels = rep.bitmapData else { return 0 }
+    out.update(from: pixels, count: side * side * 4)
+    return 1
+}
+
+private func findProgramIcon(name: String, path: String) -> NSImage? {
+    var url = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+    while !path.isEmpty && url.path != "/" {
+        if url.pathExtension == "app", let bundle = Bundle(url: url),
+           bundle.object(forInfoDictionaryKey: "CFBundleIconFile") != nil
+            || bundle.object(forInfoDictionaryKey: "CFBundleIconName") != nil {
+            return NSWorkspace.shared.icon(forFile: url.path)
+        }
+        url.deleteLastPathComponent()
+    }
+    guard !name.isEmpty, !name.contains("/") else { return nil }
+    let icons = URL(fileURLWithPath: NSHomeDirectory())
+        .appendingPathComponent("Library/Application Support/Lyn/icons")
+    for ext in ["png", "icns", "jpg"] {
+        if let image = NSImage(contentsOf: icons.appendingPathComponent("\(name).\(ext)")) {
+            return image
+        }
+    }
+    let wanted = "\(name.lowercased()).app"
+    for folder in ["/Applications", NSHomeDirectory() + "/Applications"] {
+        guard let items = try? FileManager.default.contentsOfDirectory(atPath: folder) else { continue }
+        if let match = items.first(where: { $0.lowercased() == wanted }) {
+            return NSWorkspace.shared.icon(forFile: folder + "/" + match)
+        }
+    }
+    return nil
+}

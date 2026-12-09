@@ -32,7 +32,7 @@ Signing is automatic. `LYN_SIGN_IDENTITY` picks a signing identity (`-` forces a
 - Real login shells, normal shell configuration, Ctrl-C/Ctrl-D, Tab completion, vim, alternate-screen applications, ANSI/256/truecolor output, wide characters and combining marks.
 - Automatic workspace restoration: tabs, each pane’s folder, split proportions, active tab/pane, custom names, and color dots survive quitting. Fresh shells start in the saved folders; running programs and scrollback are not restored.
 - Project workspace files. Shell › Save Workspace As… (⌘⇧S) saves the window's tabs, names, colors, splits and folders to a file such as `familio.lyn-workspace`, at the top of the project's repository by default. Double-click it in Finder to open those tabs in Lyn; Shell › Open Workspace… (⌘O) does the same. If Lyn isn't running, the window holds just that workspace. If it is, the tabs open after the ones already there, and a workspace that is already open is shown instead of being opened twice. If a file can't be read, Lyn says why and leaves the window as it was. See [Workspace files](#workspace-files).
-- Tabs and up to four nested split panes per tab. Split the focused pane right or below without rearranging other panes.
+- Tabs and up to 32 nested split panes per tab. Split the focused pane right or below without rearranging other panes.
 - A zsh command journal with exit status, duration, directory, copy command, insert for editing, and captured output with copy support.
 - Command coloring while you type in zsh. A word in command position turns green once zsh can run it: PATH programs, builtins, aliases, functions and keywords. Set `LYN_COMMAND_STYLE` in your `.zshrc` to restyle it (for example `fg=cyan,bold`) or to `none` to turn it off. If you already load zsh-syntax-highlighting or fast-syntax-highlighting, Lyn leaves highlighting to it. Requires zsh 5.9, which macOS ships.
 - Up to 500 journal entries and 32 KiB of captured output per command. Truncation is visible. Captured output is reconstructed at 120 columns and is intended for ordinary command output, not a replay of interactive applications.
@@ -70,7 +70,7 @@ ratio = 0.6            # optional, the first pane's share
 panes = [{ folder = "web" }, { split = "below", panes = [{ folder = "." }, { folder = "~/notes" }] }]
 ```
 
-Every key is optional. A tab without a name is titled after its folder, and a missing folder means the file's own folder. Each split has exactly two panes, and a tab holds up to four. Running programs are not part of a workspace.
+Every key is optional. A tab without a name is titled after its folder, and a missing folder means the file's own folder. Each split has exactly two panes, and a tab holds up to 32. Running programs are not part of a workspace.
 
 ## Keyboard
 
@@ -135,7 +135,7 @@ Tests cover parser behavior, input routing, scrollback bounds, real PTY executio
 
 This is a working 0.2 release. A reproducible comparison against Lyn 0.1 and Ghostty 1.4 is recorded in [PERFORMANCE.md](docs/PERFORMANCE.md), including startup readiness, PTY response times, RSS, and physical footprint. Superiority over both Ghostty and Warp has **not** been established. Warp access was blocked by the Computer Use tool; a separate user-run probe supplied one exploratory memory/PTY result at a different grid size. Warp startup and real key-to-visible-pixel latency remain unmeasured.
 
-Still missing: Kitty graphics/keyboard protocol, Sixel, rich emoji, comprehensive complex-script shaping, full terminal-content accessibility, more than four panes per tab, restoring running programs and scrollback, and exhaustive keyboard/mouse compatibility coverage. IME commit/preedit plumbing exists, but needs native input-method validation.
+Still missing: Kitty graphics/keyboard protocol, Sixel, rich emoji, comprehensive complex-script shaping, full terminal-content accessibility, restoring running programs and scrollback, and exhaustive keyboard/mouse compatibility coverage. IME commit/preedit plumbing exists, but needs native input-method validation.
 
 The terminal core is [Alacritty Terminal](https://docs.rs/alacritty_terminal/0.26.0/alacritty_terminal/), PTYs use [portable-pty](https://docs.rs/portable-pty/0.9.0/portable_pty/), and the UI uses [egui/eframe](https://docs.rs/eframe/0.33.3/eframe/). Upstream notices are included in the app's Resources/Licenses directory. Lyn's source is MIT licensed.
 

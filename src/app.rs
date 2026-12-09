@@ -1,5 +1,5 @@
 use crate::{
-    layout::{Axis, Direction, Layout},
+    layout::{Axis, Direction, Layout, MAX_PANES},
     render::TerminalView,
     tab_style::{TAB_COLORS, TabStyle},
 };
@@ -12,8 +12,9 @@ use alacritty_terminal::{
 use eframe::egui::{self, FontId, Key, RichText, Vec2};
 use lyn::{input, session::Session, settings::Settings, theme};
 use std::{
+    collections::HashMap,
     path::{Path, PathBuf},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 fn header_button_style(ui: &mut egui::Ui, selected: bool) {
@@ -39,6 +40,271 @@ fn header_button_style(ui: &mut egui::Ui, selected: bool) {
     }
 }
 
+/// Space between pane cards, and between the cards and the window's sides.
+const PANE_GAP: f32 = 6.0;
+const PANE_RADIUS: f32 = 8.0;
+/// The pane header's height, and the square buttons on its right.
+const PANE_TITLE: f32 = 28.0;
+const PANE_BUTTON: f32 = 22.0;
+const PANE_BUTTON_GAP: f32 = 2.0;
+/// The gap from a header button to the card's top edge, used at the right edge too.
+const PANE_BUTTON_INSET: f32 = (PANE_TITLE - PANE_BUTTON) / 2.0;
+/// How long panes take to slide to their new places after a split, close or zoom.
+const PANE_ANIMATION: f32 = 0.22;
+/// How strongly a pane without focus is washed toward the background (0–255).
+const UNFOCUSED_WASH: u8 = 110;
+const TAB_ICON: Vec2 = Vec2::new(18.0, 14.0);
+const TAB_ICON_STEP: f32 = 4.0;
+/// Padding inside the track the tabs sit in, and the space between two tabs.
+const TRACK_PAD: f32 = 4.0;
+const TAB_GAP: f32 = 4.0;
+const TAB_HEIGHT: f32 = 32.0;
+/// Space from a tab's edge to its icon, and from the icon to the title.
+const TAB_PAD: f32 = 14.0;
+const TAB_ICON_GAP: f32 = 10.0;
+/// How a pane names itself in its header and its tab: the program in the foreground,
+/// or the shell and its folder while it waits at the prompt.
+struct PaneLabel {
+    name: String,
+    detail: String,
+    /// The program whose real icon to show; `None` at the shell prompt.
+    program: Option<String>,
+}
+/// Icons are rasterised at this many pixels a side and drawn at 18 points.
+const ICON_PIXELS: usize = 64;
+/// The texture of the real icon of the program in `pane`, looked up once per program
+/// name (see `menu::program_icon`) and kept, including when it has none.
+fn icon_texture(
+    icons: &mut HashMap<String, Option<egui::TextureHandle>>,
+    ctx: &egui::Context,
+    pane: &Pane,
+    label: &PaneLabel,
+) -> Option<egui::TextureId> {
+    let program = label.program.as_ref()?;
+    icons
+        .entry(program.clone())
+        .or_insert_with(|| {
+            let path = pane
+                .session
+                .foreground_executable()
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let pixels = crate::menu::program_icon(program, &path, ICON_PIXELS)?;
+            Some(ctx.load_texture(
+                format!("program-icon-{program}"),
+                egui::ColorImage::from_rgba_premultiplied([ICON_PIXELS; 2], &pixels),
+                egui::TextureOptions::LINEAR,
+            ))
+        })
+        .as_ref()
+        .map(|texture| texture.id())
+}
+/// The program a command line runs: `FOO=1 sudo /usr/bin/vim x` is `vim`.
+fn program(command: &str) -> Option<&str> {
+    command
+        .split_whitespace()
+        .find(|word| {
+            !word.contains('=')
+                && !matches!(
+                    *word,
+                    "sudo" | "exec" | "env" | "command" | "time" | "nohup"
+                )
+        })
+        .map(|word| word.rsplit('/').next().unwrap_or(word))
+        .filter(|word| !word.is_empty())
+}
+fn pane_label(pane: &Pane, shell: &str) -> PaneLabel {
+    let meta = pane.session.metadata.lock();
+    if pane.git_repo.is_some() {
+        return PaneLabel {
+            name: "git".into(),
+            detail: folder(&meta.cwd),
+            program: None,
+        };
+    }
+    let running = meta
+        .commands
+        .back()
+        .filter(|c| c.duration.is_none())
+        .and_then(|c| program(&c.command));
+    match running {
+        Some(name) => PaneLabel {
+            name: if name == "claude" {
+                "Claude Code".into()
+            } else {
+                name.into()
+            },
+            detail: String::new(),
+            program: Some(name.into()),
+        },
+        None => PaneLabel {
+            name: shell.into(),
+            detail: short_path(&meta.cwd),
+            program: None,
+        },
+    }
+}
+/// The program's real icon, or a terminal tile when it has none, with one card per
+/// pane (up to three) fanned out behind it, so a tab shows at a glance that it is split.
+fn program_icon(
+    painter: &egui::Painter,
+    left_center: egui::Pos2,
+    texture: Option<egui::TextureId>,
+    panes: usize,
+    ink: egui::Color32,
+    paper: egui::Color32,
+) {
+    let front = egui::Rect::from_min_size(left_center - Vec2::new(0.0, TAB_ICON.y / 2.0), TAB_ICON);
+    let first_card = if texture.is_some() { 1 } else { 0 };
+    for card in (first_card..panes).rev() {
+        painter.rect(
+            front.translate(Vec2::new(TAB_ICON_STEP * card as f32, 0.0)),
+            4.0,
+            ink,
+            egui::Stroke::new(1.0_f32, paper),
+            egui::StrokeKind::Outside,
+        );
+    }
+    if let Some(texture) = texture {
+        painter.image(
+            texture,
+            egui::Rect::from_center_size(front.center(), Vec2::splat(18.0)),
+            egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+            egui::Color32::WHITE,
+        );
+        return;
+    }
+    let stroke = egui::Stroke::new(1.3_f32, paper);
+    let at = |x: f32, y: f32| front.min + Vec2::new(x, y);
+    painter.line(vec![at(4.5, 4.5), at(7.0, 7.0), at(4.5, 9.5)], stroke);
+    painter.line_segment([at(9.0, 9.8), at(13.0, 9.8)], stroke);
+}
+/// A quiet square button in the title bar; the caller draws its glyph in the returned
+/// color.
+fn header_icon_button(ui: &mut egui::Ui, label: &str) -> (egui::Response, egui::Color32) {
+    let response = ui
+        .scope(|ui| {
+            header_button_style(ui, false);
+            ui.add_sized([26.0, 26.0], egui::Button::new("").corner_radius(5.0))
+        })
+        .inner
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    let color = if response.hovered() || response.has_focus() {
+        theme::p().text
+    } else {
+        theme::p().muted
+    };
+    (response, color)
+}
+/// Right to left in the pane header.
+/// The pane header's buttons, right to left. A zoomed pane only offers restore and
+/// close; zoom needs a second pane to make sense.
+fn pane_buttons(panes: usize, zoomed: bool) -> Vec<(Action, &'static str)> {
+    let mut buttons = vec![(Action::ClosePane, "Close pane · ⌘W")];
+    if zoomed {
+        buttons.push((Action::ZoomPane, "Restore pane · ⌘⇧↩"));
+        return buttons;
+    }
+    if panes > 1 {
+        buttons.push((Action::ZoomPane, "Zoom pane · ⌘⇧↩"));
+    }
+    buttons.push((Action::SplitBelow, "Split below · ⌘⇧D"));
+    buttons.push((Action::SplitRight, "Split right · ⌘D"));
+    buttons
+}
+fn pane_button_icon(
+    painter: &egui::Painter,
+    center: egui::Pos2,
+    action: Action,
+    zoomed: bool,
+    color: egui::Color32,
+) {
+    let stroke = egui::Stroke::new(1.2_f32, color);
+    if action == Action::ZoomPane {
+        // Two arrows on the diagonal: pointing out to zoom, in to restore.
+        for sign in [-1.0_f32, 1.0] {
+            let (tip, tail) = if zoomed {
+                (Vec2::splat(1.0), Vec2::splat(4.5))
+            } else {
+                (Vec2::splat(4.5), Vec2::splat(1.0))
+            };
+            let (tip, tail) = (
+                center + tip * Vec2::splat(sign),
+                center + tail * Vec2::splat(sign),
+            );
+            painter.line_segment([tail, tip], stroke);
+            let back = (tail - tip).normalized() * 2.8;
+            painter.line_segment([tip, tip + Vec2::new(back.x, 0.0)], stroke);
+            painter.line_segment([tip, tip + Vec2::new(0.0, back.y)], stroke);
+        }
+        return;
+    }
+    if action == Action::ClosePane {
+        for dx in [-3.5_f32, 3.5] {
+            painter.line_segment(
+                [center + Vec2::new(dx, -3.5), center + Vec2::new(-dx, 3.5)],
+                stroke,
+            );
+        }
+        return;
+    }
+    let frame = egui::Rect::from_center_size(center, Vec2::new(13.0, 10.0));
+    painter.rect_stroke(frame, 2.0, stroke, egui::StrokeKind::Middle);
+    if action == Action::SplitRight {
+        painter.vline(center.x, frame.y_range(), stroke);
+    } else {
+        painter.hline(frame.x_range(), center.y, stroke);
+    }
+}
+
+/// The colors of a pane's card and header, worked out from the background the program
+/// in it paints, so the header stays readable on a dark program in the light theme.
+struct PaneColors {
+    background: egui::Color32,
+    text: egui::Color32,
+    muted: egui::Color32,
+    hover: egui::Color32,
+    line: egui::Color32,
+}
+impl PaneColors {
+    fn on(background: egui::Color32) -> Self {
+        let p = theme::p();
+        if background == p.background {
+            return Self {
+                background,
+                text: p.text,
+                muted: p.muted,
+                hover: p.tab_hover,
+                line: p.line,
+            };
+        }
+        let [r, g, b, _] = background.to_array();
+        let luma = 0.2126 * r as f32 + 0.7152 * g as f32 + 0.0722 * b as f32;
+        let text = if luma > 140.0 {
+            egui::Color32::from_rgb(33, 40, 51)
+        } else {
+            egui::Color32::from_rgb(232, 235, 240)
+        };
+        Self {
+            background,
+            text,
+            muted: mix(text, background, 0.4),
+            hover: mix(background, text, 0.12),
+            line: mix(background, text, 0.14),
+        }
+    }
+}
+/// `a` moved `t` of the way toward `b`.
+fn mix(a: egui::Color32, b: egui::Color32, t: f32) -> egui::Color32 {
+    let channel = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    egui::Color32::from_rgb(
+        channel(a.r(), b.r()),
+        channel(a.g(), b.g()),
+        channel(a.b(), b.b()),
+    )
+}
+
 struct Pane {
     id: u64,
     session: Session,
@@ -60,6 +326,27 @@ struct Tab {
     /// The project workspace file this tab was opened from, so opening it again shows
     /// these tabs instead of adding them twice.
     origin: Option<PathBuf>,
+    /// The pane that fills the whole tab for now; the layout underneath is kept.
+    zoomed: Option<u64>,
+    /// Where each pane was drawn last frame, and the layout animation in progress:
+    /// when it started and where each pane set out from.
+    shown: HashMap<u64, egui::Rect>,
+    animation: Option<(Instant, HashMap<u64, egui::Rect>)>,
+}
+impl Tab {
+    /// Moves the panes from where they are drawn now to their new places over the next
+    /// few frames. Called by the actions that change the layout, not by dragging a
+    /// divider or resizing the window, which already follow the pointer.
+    fn animate(&mut self) {
+        self.animation = Some((Instant::now(), self.shown.clone()));
+    }
+    /// The panes on screen and where: just the zoomed one, or the whole layout.
+    fn visible_panes(&self, rect: egui::Rect) -> Vec<(u64, egui::Rect)> {
+        match self.zoomed {
+            Some(id) if self.panes.iter().any(|p| p.id == id) => vec![(id, rect)],
+            _ => self.layout.panes(rect, PANE_GAP),
+        }
+    }
 }
 /// Runs in the user's login shell, which can be zsh, bash or fish: only `exec` and one
 /// single-quoted POSIX script, so every one of them parses it the same way.
@@ -109,6 +396,7 @@ pub(crate) enum Action {
     ResetZoom,
     GrowPane,
     ShrinkPane,
+    ZoomPane,
     Clear,
     NextTab,
     PreviousTab,
@@ -184,6 +472,7 @@ const ACTIONS: &[(&str, &str, Action)] = &[
     ("Reset text size", "⌘0", Action::ResetZoom),
     ("Grow pane", "⌘⌥+", Action::GrowPane),
     ("Shrink pane", "⌘⌥−", Action::ShrinkPane),
+    ("Zoom pane / restore", "⌘⇧↩", Action::ZoomPane),
     ("Settings", "⌘,", Action::Preferences),
 ];
 // One catalog feeds both the native palette and the existing action dispatcher.
@@ -232,6 +521,11 @@ fn command_catalog() -> Result<String, serde_json::Error> {
                     "history recent output show hide journal",
                 ),
                 Action::Find => ("Tools", "magnifyingglass", "search text output history"),
+                Action::ZoomPane => (
+                    "Panes",
+                    "arrow.up.left.and.arrow.down.right",
+                    "maximize zoom fullscreen restore pane",
+                ),
                 Action::GitPane => (
                     "Tools",
                     "arrow.triangle.branch",
@@ -305,6 +599,10 @@ pub struct LynApp {
     active: usize,
     next_id: u64,
     last_header_tab: Option<u64>,
+    /// The tab being dragged along the track, and where in it the pointer grabbed it.
+    tab_drag: Option<(u64, f32)>,
+    /// Real program icons by program name, looked up once each.
+    icons: HashMap<String, Option<egui::TextureHandle>>,
     palette: bool,
     tab_editor: bool,
     history_filter: String,
@@ -312,6 +610,8 @@ pub struct LynApp {
     search_worker: lyn::search::SearchWorker,
     error: Option<String>,
     confirm_close: bool,
+    /// Set while the close confirmation is about a whole tab, not the focused pane.
+    close_tab_target: Option<u64>,
     confirm_quit: bool,
     pending_paste: Option<String>,
     ime: String,
@@ -341,6 +641,8 @@ impl LynApp {
             active: 0,
             next_id: 1,
             last_header_tab: None,
+            tab_drag: None,
+            icons: HashMap::new(),
             palette: false,
             tab_editor: false,
             history_filter: String::new(),
@@ -348,6 +650,7 @@ impl LynApp {
             search_worker: lyn::search::SearchWorker::new(cc.egui_ctx.clone()),
             error,
             confirm_close: false,
+            close_tab_target: None,
             confirm_quit: false,
             pending_paste: None,
             ime: String::new(),
@@ -448,6 +751,9 @@ impl LynApp {
                 id: self.next_id,
                 style: tab.style,
                 pane_bounds: None,
+                zoomed: None,
+                shown: HashMap::new(),
+                animation: None,
                 panes,
                 active: 0,
                 layout,
@@ -523,6 +829,9 @@ impl LynApp {
                     id: saved_tab.id,
                     style: saved_tab.style.clone(),
                     pane_bounds: None,
+                    zoomed: None,
+                    shown: HashMap::new(),
+                    animation: None,
                     panes,
                     active,
                     layout,
@@ -633,6 +942,9 @@ impl LynApp {
                 id,
                 style: TabStyle::default(),
                 pane_bounds: None,
+                zoomed: None,
+                shown: HashMap::new(),
+                animation: None,
                 panes: vec![pane],
                 active: 0,
                 layout: Layout::Pane(id),
@@ -653,6 +965,41 @@ impl LynApp {
                 && !p.session.has_exited()
         })
     }
+    /// Closes a whole tab, asking first when one of its panes is running a command.
+    fn request_close_tab(&mut self, index: usize, ctx: &egui::Context) {
+        let Some(tab) = self.tabs.get(index) else {
+            return;
+        };
+        let busy = tab.panes.iter().any(|p| {
+            p.session
+                .metadata
+                .lock()
+                .commands
+                .back()
+                .is_some_and(|c| c.duration.is_none())
+                && !p.session.has_exited()
+        });
+        if busy {
+            self.active = index;
+            self.close_tab_target = Some(tab.id);
+            self.confirm_close = true;
+        } else {
+            self.close_tab(index, ctx);
+        }
+    }
+    fn close_tab(&mut self, index: usize, ctx: &egui::Context) {
+        if index >= self.tabs.len() {
+            return;
+        }
+        self.tabs.remove(index);
+        if self.active > index {
+            self.active -= 1;
+        }
+        self.active = self.active.min(self.tabs.len().saturating_sub(1));
+        if self.tabs.is_empty() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
     fn close_pane(&mut self, ctx: &egui::Context) {
         if let Some(tab) = self.tabs.get(self.active) {
             self.remove_pane(self.active, tab.active, ctx);
@@ -666,6 +1013,11 @@ impl LynApp {
         };
         let focused = tab.panes[tab.active].id;
         let removed = tab.panes.remove(index);
+        if tab.zoomed == Some(removed.id) || tab.panes.len() < 2 {
+            tab.zoomed = None;
+        }
+        tab.animate();
+        tab.shown.remove(&removed.id);
         let neighbor = tab.layout.remove(removed.id);
         if tab.panes.is_empty() {
             self.tabs.remove(t);
@@ -716,8 +1068,10 @@ impl LynApp {
             ));
             return;
         };
-        if tab.panes.len() >= 4 {
-            self.error = Some("Up to four panes per tab. Close one to open the git pane.".into());
+        if tab.panes.len() >= MAX_PANES {
+            self.error = Some(format!(
+                "Up to {MAX_PANES} panes per tab. Close one to open the git pane."
+            ));
             return;
         }
         let Some(session) = self.spawn_git_session(ctx, &repo) else {
@@ -799,13 +1153,27 @@ impl LynApp {
                     }
                 }
             }
+            Action::ZoomPane => {
+                if let Some(t) = self.tabs.get_mut(self.active)
+                    && t.panes.len() > 1
+                {
+                    let id = t.panes[t.active].id;
+                    t.animate();
+                    t.zoomed = if t.zoomed == Some(id) { None } else { Some(id) };
+                }
+            }
             Action::SplitRight | Action::SplitBelow => {
+                if let Some(t) = self.tabs.get_mut(self.active) {
+                    t.zoomed = None;
+                }
                 if self
                     .tabs
                     .get(self.active)
-                    .is_some_and(|t| t.panes.len() >= 4)
+                    .is_some_and(|t| t.panes.len() >= MAX_PANES)
                 {
-                    self.error = Some("Up to four panes per tab. Open another tab with ⌘T.".into());
+                    self.error = Some(format!(
+                        "Up to {MAX_PANES} panes per tab. Open another tab with ⌘T."
+                    ));
                     return;
                 }
                 if let Some(pane) = self.make_pane(ctx, self.cwd())
@@ -816,7 +1184,23 @@ impl LynApp {
                     } else {
                         Axis::Right
                     };
-                    tab.layout.split(tab.panes[tab.active].id, pane.id, axis);
+                    let parent = tab.panes[tab.active].id;
+                    tab.animate();
+                    // The new pane grows out of the far edge of the pane it splits.
+                    if let (Some((_, from)), Some(old)) =
+                        (tab.animation.as_mut(), tab.shown.get(&parent))
+                    {
+                        let edge = match axis {
+                            Axis::Right => {
+                                egui::Rect::from_x_y_ranges(old.max.x..=old.max.x, old.y_range())
+                            }
+                            Axis::Below => {
+                                egui::Rect::from_x_y_ranges(old.x_range(), old.max.y..=old.max.y)
+                            }
+                        };
+                        from.insert(pane.id, edge);
+                    }
+                    tab.layout.split(parent, pane.id, axis);
                     tab.panes.push(pane);
                     tab.active = tab.panes.len() - 1;
                 }
@@ -870,8 +1254,9 @@ impl LynApp {
                     } else {
                         -40.0
                     };
+                    tab.animate();
                     tab.layout
-                        .resize_focused(tab.panes[tab.active].id, delta, bounds, 1.0);
+                        .resize_focused(tab.panes[tab.active].id, delta, bounds, PANE_GAP);
                 }
             }
             Action::ZoomIn => {
@@ -899,6 +1284,7 @@ impl LynApp {
             }
             Action::FocusPane(direction) => {
                 if let Some(t) = self.tabs.get_mut(self.active)
+                    && t.zoomed.is_none()
                     && let Some(id) = t.layout.neighbor(t.panes[t.active].id, direction)
                     && let Some(next) = t.panes.iter().position(|p| p.id == id)
                 {
@@ -1035,8 +1421,7 @@ impl LynApp {
         let tab = self.tabs.get(self.active)?;
         let bounds = tab.pane_bounds?;
         let id = tab.panes.get(tab.active)?.id;
-        tab.layout
-            .panes(bounds, 1.0)
+        tab.visible_panes(bounds)
             .into_iter()
             .find(|(pane, _)| *pane == id)
             .map(|(_, rect)| rect)
@@ -1089,6 +1474,7 @@ impl LynApp {
                     Key::Minus => Some(Action::ZoomOut),
                     Key::Num0 => Some(Action::ResetZoom),
                     Key::K => Some(Action::Clear),
+                    Key::Enter if m.shift && !m.alt && !m.ctrl => Some(Action::ZoomPane),
                     Key::P => Some(Action::Palette),
                     Key::Q if !m.shift && !m.alt && !m.ctrl => Some(Action::Quit),
                     Key::Num1
@@ -1199,17 +1585,22 @@ impl LynApp {
     }
     fn header(&mut self, ctx: &egui::Context) {
         let mut new_tab = false;
+        let mut palette = false;
         let mut edit_tab = None;
+        let mut move_tab = None;
+        let mut close_tab = None;
         let mut focus_terminal = false;
         let active_tab = self.tabs.get(self.active).map(|tab| tab.id);
         let reveal_active = active_tab != self.last_header_tab;
         self.last_header_tab = active_tab;
+        let shell = folder(&self.settings.shell);
         egui::TopBottomPanel::top("titlebar")
-            .exact_height(36.0)
+            .exact_height(TAB_HEIGHT + 2.0 * TRACK_PAD + 4.0)
+            .show_separator_line(false)
             .frame(
                 egui::Frame::new()
                     .fill(theme::p().header)
-                    .inner_margin(egui::Margin::symmetric(12, 4)),
+                    .inner_margin(egui::Margin::symmetric(12, 2)),
             )
             .show(ctx, |ui| {
                 ui.spacing_mut().interact_size.y = 26.0;
@@ -1217,140 +1608,339 @@ impl LynApp {
                 ui.horizontal_centered(|ui| {
                     // Leave room for the native macOS window controls.
                     ui.add_space(72.0);
-                    let available = (ui.available_width() - 88.0).max(80.0);
-                    egui::ScrollArea::horizontal()
-                        .id_salt("header_tabs")
-                        .max_width(available)
-                        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                    // The palette and new-tab buttons stay at the right edge.
+                    let available = (ui.available_width() - 84.0).max(80.0);
+                    // Tabs share the track equally, up to a comfortable width.
+                    let count = self.tabs.len().max(1) as f32;
+                    let tab_width = ((available - 2.0 * TRACK_PAD - (count - 1.0) * TAB_GAP)
+                        / count)
+                        .clamp(112.0, 200.0);
+                    egui::Frame::new()
+                        .fill(theme::p().raised)
+                        .corner_radius(TAB_HEIGHT / 2.0 + TRACK_PAD)
+                        .inner_margin(egui::Margin::same(TRACK_PAD as i8))
                         .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing.x = 5.0;
-                                for (i, tab) in self.tabs.iter().enumerate() {
-                                    if i > 0 {
-                                        let (rect, _) = ui.allocate_exact_size(
-                                            Vec2::new(1.0, 14.0),
-                                            egui::Sense::hover(),
-                                        );
-                                        ui.painter().vline(
-                                            rect.center().x,
-                                            rect.y_range(),
-                                            egui::Stroke::new(1.0_f32, theme::p().line),
-                                        );
-                                    }
-                                    let cwd =
-                                        tab.panes[tab.active].session.metadata.lock().cwd.clone();
-                                    let automatic = folder(&cwd);
-                                    let name = tab.style.name.as_deref().unwrap_or(&automatic);
-                                    let title = truncate(name, 24);
-                                    let mut label = egui::text::LayoutJob::default();
-                                    if let Some(color) = tab.style.dot() {
-                                        label.append(
-                                            "●  ",
-                                            0.0,
-                                            egui::TextFormat {
-                                                font_id: FontId::proportional(10.0),
-                                                color,
-                                                ..Default::default()
-                                            },
-                                        );
-                                    }
-                                    let selected = i == self.active;
-                                    label.append(
-                                        &title,
-                                        0.0,
-                                        egui::TextFormat {
-                                            font_id: FontId::proportional(12.0),
-                                            color: if selected {
-                                                theme::p().text
-                                            } else {
-                                                theme::p().muted
-                                            },
-                                            ..Default::default()
-                                        },
-                                    );
-                                    let bell = tab.panes.iter().any(|p| p.bell);
-                                    if bell {
-                                        label.append(
-                                            "  ●",
-                                            0.0,
-                                            egui::TextFormat {
-                                                font_id: FontId::proportional(8.0),
-                                                color: theme::p().accent,
-                                                valign: egui::Align::Center,
-                                                ..Default::default()
-                                            },
-                                        );
-                                    }
-                                    let response = ui
-                                        .push_id(tab.id, |ui| {
-                                            header_button_style(ui, selected);
-                                            ui.add(
-                                                egui::Button::new(label)
-                                                    .min_size(Vec2::new(110.0, 26.0))
-                                                    .corner_radius(5.0),
-                                            )
-                                        })
-                                        .inner
-                                        .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                        .on_hover_text(format!(
-                                            "{name}\n{cwd}\n{}Double-click to rename · ⌘⇧R",
-                                            if bell {
-                                                "A program rang the bell\n"
-                                            } else {
-                                                ""
+                            ui.spacing_mut().interact_size.y = TAB_HEIGHT;
+                            egui::ScrollArea::horizontal()
+                                .id_salt("header_tabs")
+                                .max_width(available - 2.0 * TRACK_PAD)
+                                .scroll_bar_visibility(
+                                    egui::scroll_area::ScrollBarVisibility::AlwaysHidden,
+                                )
+                                .show(ui, |ui| {
+                                    ui.horizontal(|ui| {
+                                        ui.spacing_mut().item_spacing.x = TAB_GAP;
+                                        let tabs = self.tabs.len();
+                                        let mut previous_quiet = false;
+                                        let mut slots = Vec::with_capacity(tabs);
+                                        let mut dragging: Option<(usize, f32)> = None;
+                                        for (i, tab) in self.tabs.iter().enumerate() {
+                                            let pane = &tab.panes[tab.active];
+                                            let program = pane_label(pane, &shell);
+                                            let texture = icon_texture(
+                                                &mut self.icons,
+                                                ui.ctx(),
+                                                pane,
+                                                &program,
+                                            );
+                                            let cwd = pane.session.metadata.lock().cwd.clone();
+                                            let name =
+                                                tab.style.name.as_deref().unwrap_or(&program.name);
+                                            let selected = i == self.active;
+                                            let panes = tab.panes.len().clamp(1, 3);
+                                            let icon =
+                                                TAB_ICON.x + TAB_ICON_STEP * (panes - 1) as f32;
+                                            let mut label = egui::text::LayoutJob::default();
+                                            label.wrap.max_width = (tab_width
+                                                - TAB_PAD
+                                                - icon
+                                                - TAB_ICON_GAP
+                                                - TAB_PAD)
+                                                .max(0.0);
+                                            label.wrap.max_rows = 1;
+                                            label.wrap.break_anywhere = true;
+                                            if let Some(color) = tab.style.dot() {
+                                                label.append(
+                                                    "●  ",
+                                                    0.0,
+                                                    egui::TextFormat {
+                                                        font_id: FontId::proportional(10.0),
+                                                        color,
+                                                        ..Default::default()
+                                                    },
+                                                );
                                             }
-                                        ));
-                                    if selected && reveal_active {
-                                        response.scroll_to_me(Some(egui::Align::Center));
-                                    }
-                                    response.context_menu(|ui| {
-                                        if ui.button("Rename tab…    ⌘⇧R").clicked() {
-                                            edit_tab = Some(i);
-                                            ui.close();
+                                            label.append(
+                                                name,
+                                                0.0,
+                                                egui::TextFormat {
+                                                    font_id: FontId::proportional(12.0),
+                                                    color: if selected {
+                                                        theme::p().text
+                                                    } else {
+                                                        theme::p().muted
+                                                    },
+                                                    ..Default::default()
+                                                },
+                                            );
+                                            if tab.style.name.is_none()
+                                                && !program.detail.is_empty()
+                                            {
+                                                // A tab has room for the folder, not the path.
+                                                let detail = if program.detail.len() > 18 {
+                                                    format!("…/{}", folder(&program.detail))
+                                                } else {
+                                                    program.detail.clone()
+                                                };
+                                                label.append(
+                                                    &detail,
+                                                    5.0,
+                                                    egui::TextFormat {
+                                                        font_id: FontId::proportional(12.0),
+                                                        color: theme::p()
+                                                            .muted
+                                                            .gamma_multiply(0.75),
+                                                        ..Default::default()
+                                                    },
+                                                );
+                                            }
+                                            let bell = tab.panes.iter().any(|p| p.bell);
+                                            if bell {
+                                                label.append(
+                                                    "  ●",
+                                                    0.0,
+                                                    egui::TextFormat {
+                                                        font_id: FontId::proportional(8.0),
+                                                        color: theme::p().accent,
+                                                        valign: egui::Align::Center,
+                                                        ..Default::default()
+                                                    },
+                                                );
+                                            }
+                                            let response = ui
+                                                .push_id(tab.id, |ui| {
+                                                    let galley = ui.painter().layout_job(label);
+                                                    let (slot, response) = ui.allocate_exact_size(
+                                                        Vec2::new(tab_width, TAB_HEIGHT),
+                                                        egui::Sense::click_and_drag(),
+                                                    );
+                                                    slots.push(slot);
+                                                    if response.drag_started()
+                                                        && let Some(pointer) =
+                                                            response.interact_pointer_pos()
+                                                    {
+                                                        self.tab_drag =
+                                                            Some((tab.id, pointer.x - slot.left()));
+                                                        self.active = i;
+                                                    }
+                                                    // A dragged tab follows the pointer on a layer
+                                                    // above the others; its slot stays empty.
+                                                    let dragged = self
+                                                        .tab_drag
+                                                        .filter(|(id, _)| *id == tab.id)
+                                                        .and_then(|(_, grab)| {
+                                                            let pointer =
+                                                                ui.ctx().pointer_latest_pos()?;
+                                                            Some(pointer.x - grab)
+                                                        });
+                                                    let (rect, painter) = match dragged {
+                                                        Some(left) => {
+                                                            dragging =
+                                                                Some((i, left + tab_width / 2.0));
+                                                            (
+                                                                egui::Rect::from_min_size(
+                                                                    egui::pos2(left, slot.top()),
+                                                                    slot.size(),
+                                                                ),
+                                                                ui.painter().clone().with_layer_id(
+                                                                    egui::LayerId::new(
+                                                                        egui::Order::Foreground,
+                                                                        egui::Id::new("tab_drag"),
+                                                                    ),
+                                                                ),
+                                                            )
+                                                        }
+                                                        None => (slot, ui.painter().clone()),
+                                                    };
+                                                    let quiet = !selected
+                                                        && !response.hovered()
+                                                        && dragged.is_none();
+                                                    let fill = match (selected, response.hovered())
+                                                    {
+                                                        (true, false) => theme::p().tab_selected,
+                                                        (true, true) => {
+                                                            theme::p().tab_selected_hover
+                                                        }
+                                                        (false, true) => theme::p().tab_hover,
+                                                        (false, false) => theme::p().raised,
+                                                    };
+                                                    painter.rect(
+                                                        rect,
+                                                        TAB_HEIGHT / 2.0,
+                                                        fill,
+                                                        egui::Stroke::new(
+                                                            1.0_f32,
+                                                            if selected {
+                                                                theme::p().line
+                                                            } else {
+                                                                egui::Color32::TRANSPARENT
+                                                            },
+                                                        ),
+                                                        egui::StrokeKind::Inside,
+                                                    );
+                                                    // A hairline between two resting tabs.
+                                                    if quiet
+                                                        && previous_quiet
+                                                        && dragging.is_none_or(|(d, _)| d + 1 != i)
+                                                    {
+                                                        painter.vline(
+                                                            rect.left() - TAB_GAP / 2.0,
+                                                            rect.shrink(8.0).y_range(),
+                                                            egui::Stroke::new(
+                                                                1.0_f32,
+                                                                theme::p().line,
+                                                            ),
+                                                        );
+                                                    }
+                                                    previous_quiet = quiet;
+                                                    program_icon(
+                                                        &painter,
+                                                        rect.left_center()
+                                                            + Vec2::new(TAB_PAD, 0.0),
+                                                        texture,
+                                                        panes,
+                                                        if selected {
+                                                            theme::p().text
+                                                        } else {
+                                                            theme::p().muted
+                                                        },
+                                                        fill,
+                                                    );
+                                                    painter.galley(
+                                                        egui::pos2(
+                                                            rect.left()
+                                                                + TAB_PAD
+                                                                + icon
+                                                                + TAB_ICON_GAP,
+                                                            rect.center().y - galley.size().y / 2.0,
+                                                        ),
+                                                        galley,
+                                                        theme::p().text,
+                                                    );
+                                                    response.widget_info(|| {
+                                                        egui::WidgetInfo::selected(
+                                                            egui::WidgetType::Button,
+                                                            true,
+                                                            selected,
+                                                            name,
+                                                        )
+                                                    });
+                                                    response
+                                                })
+                                                .inner
+                                                .on_hover_cursor(if self.tab_drag.is_some() {
+                                                    egui::CursorIcon::Grabbing
+                                                } else {
+                                                    egui::CursorIcon::PointingHand
+                                                })
+                                                .on_hover_text(format!(
+                                                    "{name}\n{cwd}\n{}Double-click to rename · ⌘⇧R",
+                                                    if bell {
+                                                        "A program rang the bell\n"
+                                                    } else {
+                                                        ""
+                                                    }
+                                                ));
+                                            if selected && reveal_active {
+                                                response.scroll_to_me(Some(egui::Align::Center));
+                                            }
+                                            response.context_menu(|ui| {
+                                                if ui.button("Rename Tab…    ⌘⇧R").clicked() {
+                                                    edit_tab = Some(i);
+                                                    ui.close();
+                                                }
+                                                if ui.button("Tab Color…").clicked() {
+                                                    edit_tab = Some(i);
+                                                    ui.close();
+                                                }
+                                                ui.separator();
+                                                if ui
+                                                    .add_enabled(
+                                                        i > 0,
+                                                        egui::Button::new("Move Tab Left"),
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    move_tab = Some((i, i - 1));
+                                                    ui.close();
+                                                }
+                                                if ui
+                                                    .add_enabled(
+                                                        i + 1 < tabs,
+                                                        egui::Button::new("Move Tab Right"),
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    move_tab = Some((i, i + 1));
+                                                    ui.close();
+                                                }
+                                                ui.separator();
+                                                if ui.button("Close Tab").clicked() {
+                                                    close_tab = Some(i);
+                                                    ui.close();
+                                                }
+                                            });
+                                            if response.double_clicked() {
+                                                edit_tab = Some(i);
+                                            }
+                                            if response.clicked() {
+                                                self.active = i;
+                                                focus_terminal = true;
+                                            }
                                         }
-                                        if ui.button("Tab color…").clicked() {
-                                            edit_tab = Some(i);
-                                            ui.close();
+                                        // The dragged tab takes the slot nearest its middle.
+                                        if let Some((from, middle)) = dragging {
+                                            let target = slots
+                                                .iter()
+                                                .enumerate()
+                                                .min_by(|(_, a), (_, b)| {
+                                                    (a.center().x - middle)
+                                                        .abs()
+                                                        .total_cmp(&(b.center().x - middle).abs())
+                                                })
+                                                .map_or(from, |(index, _)| index);
+                                            if target != from {
+                                                move_tab = Some((from, target));
+                                            }
+                                            ui.ctx().request_repaint();
                                         }
                                     });
-                                    if response.double_clicked() {
-                                        edit_tab = Some(i);
-                                    }
-                                    if response.clicked() {
-                                        self.active = i;
-                                        focus_terminal = true;
-                                    }
-                                }
-                            });
+                                });
                         });
-                    // Give the add button its own breathing room after the tab strip.
-                    ui.add_space(8.0);
-                    let (divider, _) =
-                        ui.allocate_exact_size(Vec2::new(1.0, 14.0), egui::Sense::hover());
-                    ui.painter().vline(
-                        divider.center().x,
-                        divider.y_range(),
-                        egui::Stroke::new(1.0_f32, theme::p().line),
+                    // The empty rest of the bar acts as the title bar: drag it to move
+                    // the window, double-click it to zoom like any Mac window.
+                    let drag = ui.allocate_response(
+                        Vec2::new((ui.available_width() - 68.0).max(0.0), 26.0),
+                        egui::Sense::click_and_drag(),
                     );
-                    let response = ui
-                        .scope(|ui| {
-                            header_button_style(ui, false);
-                            ui.add_sized([26.0, 26.0], egui::Button::new("").corner_radius(5.0))
-                        })
-                        .inner;
-                    response.widget_info(|| {
-                        egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "New tab")
-                    });
+                    if drag.double_clicked() {
+                        crate::menu::title_bar_double_click();
+                    } else if drag.drag_started() {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                    }
+                    let (response, color) = header_icon_button(ui, "Commands");
+                    ui.painter().text(
+                        response.rect.center(),
+                        egui::Align2::CENTER_CENTER,
+                        "⌘",
+                        FontId::proportional(14.0),
+                        color,
+                    );
+                    palette = response.on_hover_text("Commands · ⌘P").clicked();
+                    let (response, color) = header_icon_button(ui, "New tab");
                     // A geometric plus stays optically centered regardless of font metrics.
                     let center = response.rect.center();
-                    let stroke = egui::Stroke::new(
-                        1.5_f32,
-                        if response.hovered() || response.has_focus() {
-                            theme::p().text
-                        } else {
-                            theme::p().muted
-                        },
-                    );
+                    let stroke = egui::Stroke::new(1.5_f32, color);
                     ui.painter().line_segment(
                         [center - Vec2::new(4.0, 0.0), center + Vec2::new(4.0, 0.0)],
                         stroke,
@@ -1359,26 +1949,26 @@ impl LynApp {
                         [center - Vec2::new(0.0, 4.0), center + Vec2::new(0.0, 4.0)],
                         stroke,
                     );
-                    new_tab = response
-                        .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .on_hover_text("New tab · ⌘T")
-                        .clicked();
-                    // The empty rest of the bar acts as the title bar: drag it to move
-                    // the window, double-click it to zoom like any Mac window.
-                    let drag = ui.allocate_response(
-                        Vec2::new(ui.available_width().max(0.0), 26.0),
-                        egui::Sense::click_and_drag(),
-                    );
-                    if drag.double_clicked() {
-                        crate::menu::title_bar_double_click();
-                    } else if drag.drag_started() {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                    }
+                    new_tab = response.on_hover_text("New tab · ⌘T").clicked();
                 });
             });
-        if let Some(index) = edit_tab {
+        if !ctx.input(|i| i.pointer.any_down()) {
+            self.tab_drag = None;
+        }
+        if let Some((from, to)) = move_tab {
+            let active = self.tabs.get(self.active).map(|t| t.id);
+            let tab = self.tabs.remove(from);
+            self.tabs.insert(to, tab);
+            if let Some(index) = self.tabs.iter().position(|t| Some(t.id) == active) {
+                self.active = index;
+            }
+        } else if let Some(index) = close_tab {
+            self.request_close_tab(index, ctx);
+        } else if let Some(index) = edit_tab {
             self.active = index;
             self.act(Action::EditTab, ctx);
+        } else if palette {
+            self.act(Action::Palette, ctx);
         } else if new_tab {
             self.act(Action::NewTab, ctx);
         } else if focus_terminal {
@@ -1477,39 +2067,15 @@ impl LynApp {
             ctx.memory_mut(|m| m.surrender_focus(m.focused().unwrap_or(egui::Id::NULL)));
         }
     }
-    fn status(&mut self, ctx: &egui::Context) {
+    /// Shows an error the focused pane's shell reported, such as a failed resize.
+    fn pane_errors(&mut self) {
         let Some(p) = self.active_pane() else {
             return;
         };
-        let m = p.session.metadata.lock();
-        let cwd = short_path(&m.cwd);
-        let exited = p.session.has_exited();
-        let error = m.error.clone();
-        drop(m);
+        let error = p.session.metadata.lock().error.clone();
         if error.is_some() {
             self.error = error;
         }
-        egui::TopBottomPanel::bottom("status")
-            .exact_height(29.0)
-            .frame(
-                egui::Frame::new()
-                    .fill(theme::p().panel)
-                    .inner_margin(egui::Margin::symmetric(18, 5)),
-            )
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new(if exited { "○" } else { "●" })
-                            .size(9.0)
-                            .color(if exited {
-                                theme::p().muted
-                            } else {
-                                theme::p().green
-                            }),
-                    );
-                    ui.label(RichText::new(cwd).size(11.0).color(theme::p().muted));
-                });
-            });
     }
     fn find(&mut self, ctx: &egui::Context) {
         if !self.search.open {
@@ -1779,11 +2345,16 @@ impl LynApp {
                 if self.confirm_quit {
                     self.tabs.clear();
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                } else if let Some(id) = self.close_tab_target {
+                    if let Some(index) = self.tabs.iter().position(|t| t.id == id) {
+                        self.close_tab(index, ctx);
+                    }
                 } else {
                     self.close_pane(ctx);
                 }
             }
             if cancel || close {
+                self.close_tab_target = None;
                 self.confirm_close = false;
                 self.confirm_quit = false;
             }
@@ -1946,71 +2517,191 @@ impl eframe::App for LynApp {
         self.bells(ctx);
         self.shortcuts(ctx);
         self.header(ctx);
-        self.status(ctx);
+        self.pane_errors();
         self.journal(ctx);
         self.find(ctx);
         let mut focus_terminal = false;
+        let mut pane_action = None;
+        let shell = folder(&self.settings.shell);
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::p().background))
             .show(ctx, |ui| {
                 if let Some(tab) = self.tabs.get_mut(self.active) {
+                    // Panes are cards on the window chrome, with a gap between them.
+                    let panes = tab.panes.len();
                     let rect = ui.available_rect_before_wrap();
-                    let count = tab.panes.len();
+                    ui.painter().rect_filled(rect, 0.0, theme::p().header);
+                    let mut rect = rect.shrink2(Vec2::new(PANE_GAP, 0.0));
+                    rect.max.y -= PANE_GAP;
                     tab.pane_bounds = Some(rect);
-                    ui.painter().rect_filled(rect, 0.0, theme::p().line);
-                    for (id, mut r) in tab.layout.panes(rect, 1.0) {
+                    // Each pane's place in the layout, and where it is drawn on the way
+                    // there while the layout animates.
+                    let progress = tab.animation.as_ref().map(|(start, _)| {
+                        (start.elapsed().as_secs_f32() / PANE_ANIMATION).min(1.0)
+                    });
+                    let ease = progress.map(|t| 1.0 - (1.0 - t).powi(3));
+                    let mut placed: Vec<(u64, egui::Rect, egui::Rect)> = tab
+                        .visible_panes(rect)
+                        .into_iter()
+                        .map(|(id, target)| {
+                            let drawn = match (&tab.animation, ease) {
+                                (Some((_, from)), Some(e)) => from.get(&id).map_or(target, |f| {
+                                    egui::Rect::from_min_max(
+                                        f.min.lerp(target.min, e),
+                                        f.max.lerp(target.max, e),
+                                    )
+                                }),
+                                _ => target,
+                            };
+                            (id, target, drawn)
+                        })
+                        .collect();
+                    for (id, _, drawn) in &placed {
+                        tab.shown.insert(*id, *drawn);
+                    }
+                    if progress.is_some_and(|t| t >= 1.0) {
+                        tab.animation = None;
+                    } else if progress.is_some() {
+                        // The focused pane is drawn last, so a pane that zooms or
+                        // restores slides over its neighbours rather than under them.
+                        let focused = tab.panes.get(tab.active).map(|p| p.id);
+                        placed.sort_by_key(|(id, _, _)| Some(*id) == focused);
+                        ctx.request_repaint();
+                    }
+                    for (id, target, mut r) in placed {
                         let Some(i) = tab.panes.iter().position(|p| p.id == id) else {
                             continue;
                         };
                         let pane = &mut tab.panes[i];
-                        if count > 1 {
-                            let title = RectExt::top_strip(&mut r, 28.0);
-                            ui.painter().rect_filled(
-                                title,
-                                0.0,
-                                if tab.active == i {
-                                    theme::p().raised
-                                } else {
-                                    theme::p().panel
-                                },
-                            );
-                            ui.painter().text(
-                                title.left_center() + Vec2::new(14.0, 0.0),
+                        let pointer_inside = ui.rect_contains_pointer(r);
+                        let card = r;
+                        // The card takes on the background the program paints.
+                        let colors = PaneColors::on(pane.view.background);
+                        ui.painter()
+                            .rect_filled(card, PANE_RADIUS, colors.background);
+                        let title = RectExt::top_strip(&mut r, PANE_TITLE);
+                        // The terminal fills a square, so it stops short of the card's
+                        // rounded bottom corners.
+                        r.max.y -= PANE_RADIUS - 1.0;
+                        let focused = tab.active == i;
+                        let program = pane_label(pane, &shell);
+                        let texture = icon_texture(&mut self.icons, ui.ctx(), pane, &program);
+                        let ink = if focused { colors.text } else { colors.muted };
+                        program_icon(
+                            ui.painter(),
+                            title.left_center() + Vec2::new(12.0, 0.0),
+                            texture,
+                            1,
+                            ink,
+                            colors.background,
+                        );
+                        let mut name = ui.painter().text(
+                            title.left_center() + Vec2::new(12.0 + TAB_ICON.x + 8.0, 0.0),
+                            egui::Align2::LEFT_CENTER,
+                            &program.name,
+                            FontId::proportional(12.0),
+                            ink,
+                        );
+                        if !program.detail.is_empty() {
+                            name = ui.painter().text(
+                                name.right_center() + Vec2::new(5.0, 0.0),
                                 egui::Align2::LEFT_CENTER,
-                                format!(
-                                    "{}  {}",
-                                    if tab.active == i { "●" } else { "○" },
-                                    folder(&pane.session.metadata.lock().cwd)
-                                ),
-                                FontId::proportional(11.0),
-                                if tab.active == i {
-                                    theme::p().accent
-                                } else {
-                                    theme::p().muted
-                                },
+                                &program.detail,
+                                FontId::proportional(12.0),
+                                colors.muted.gamma_multiply(0.75),
                             );
-                            if pane.bell {
-                                ui.painter().circle_filled(
-                                    title.right_center() - Vec2::new(14.0, 0.0),
-                                    3.0,
-                                    theme::p().accent,
+                        }
+                        if pane.bell {
+                            ui.painter().circle_filled(
+                                name.right_center() + Vec2::new(10.0, 0.0),
+                                3.0,
+                                theme::p().accent,
+                            );
+                        }
+                        // Split and close buttons, on the focused pane and the one under
+                        // the pointer.
+                        let buttons = focused || pointer_inside;
+                        let mut click = title;
+                        let zoomed = tab.zoomed == Some(pane.id);
+                        let button_list = pane_buttons(panes, zoomed);
+                        if buttons {
+                            click.max.x -= button_list.len() as f32
+                                * (PANE_BUTTON + PANE_BUTTON_GAP)
+                                + PANE_BUTTON_INSET;
+                        }
+                        if ui
+                            .interact(
+                                click,
+                                egui::Id::new(("pane_title", pane.id)),
+                                egui::Sense::click(),
+                            )
+                            .clicked()
+                        {
+                            tab.active = i;
+                            focus_terminal = true;
+                        }
+                        if buttons {
+                            // The last button sits as far from the card's right edge as
+                            // from its top, so its hover nests in the card's corner.
+                            let mut x = title.right() - PANE_BUTTON_INSET + PANE_BUTTON_GAP;
+                            for (action, tip) in button_list {
+                                x -= PANE_BUTTON + PANE_BUTTON_GAP;
+                                let rect = egui::Rect::from_min_size(
+                                    egui::pos2(x, title.top() + PANE_BUTTON_INSET),
+                                    Vec2::splat(PANE_BUTTON),
                                 );
-                            }
-                            if ui
-                                .interact(
-                                    title,
-                                    egui::Id::new(("pane_title", pane.id)),
-                                    egui::Sense::click(),
-                                )
-                                .clicked()
-                            {
-                                tab.active = i;
-                                focus_terminal = true;
+                                let response = ui
+                                    .interact(
+                                        rect,
+                                        egui::Id::new(("pane_button", pane.id, tip)),
+                                        egui::Sense::click(),
+                                    )
+                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                    .on_hover_text(tip);
+                                response.widget_info(|| {
+                                    egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip)
+                                });
+                                if zoomed && action == Action::ZoomPane {
+                                    ui.painter().rect_filled(
+                                        rect,
+                                        PANE_RADIUS - PANE_BUTTON_INSET,
+                                        theme::p().accent.gamma_multiply(0.15),
+                                    );
+                                } else if response.hovered() {
+                                    ui.painter().rect_filled(
+                                        rect,
+                                        PANE_RADIUS - PANE_BUTTON_INSET,
+                                        colors.hover,
+                                    );
+                                }
+                                pane_button_icon(
+                                    ui.painter(),
+                                    rect.center(),
+                                    action,
+                                    zoomed,
+                                    if zoomed && action == Action::ZoomPane {
+                                        theme::p().accent
+                                    } else if response.hovered() {
+                                        colors.text
+                                    } else {
+                                        colors.muted
+                                    },
+                                );
+                                if response.clicked() {
+                                    pane_action = Some((i, action));
+                                }
                             }
                         }
+                        // The terminal is laid out at its final size at once, so the
+                        // shell is resized only once, and the moving card reveals it.
+                        let mut settled = target;
+                        settled.min.y += PANE_TITLE;
+                        settled.max.y -= PANE_RADIUS - 1.0;
+                        let terminal = egui::Rect::from_min_size(r.min, settled.size());
                         ui.scope_builder(
-                            egui::UiBuilder::new().max_rect(r).id_salt(pane.id),
+                            egui::UiBuilder::new().max_rect(terminal).id_salt(pane.id),
                             |ui| {
+                                ui.set_clip_rect(r.intersect(ui.clip_rect()));
                                 if pane.view.show(
                                     ui,
                                     &mut pane.session,
@@ -2022,11 +2713,32 @@ impl eframe::App for LynApp {
                                 }
                             },
                         );
+                        // Wash out the panes without focus, so the one you type into
+                        // stands out.
+                        if !focused && panes > 1 && tab.zoomed.is_none() {
+                            let [r, g, b, _] = colors.background.to_array();
+                            ui.painter().rect_filled(
+                                card,
+                                PANE_RADIUS,
+                                egui::Color32::from_rgba_unmultiplied(r, g, b, UNFOCUSED_WASH),
+                            );
+                        }
+                        ui.painter().rect_stroke(
+                            card,
+                            PANE_RADIUS,
+                            egui::Stroke::new(1.0_f32, colors.line),
+                            egui::StrokeKind::Inside,
+                        );
                     }
                     // Register divider handles last so their generous hit areas win
                     // over terminal selection at the edges of adjacent panes.
-                    for divider in tab.layout.dividers(rect, 1.0) {
-                        let handle = divider.rect.expand(3.0).intersect(rect);
+                    let dividers = if tab.zoomed.is_some() {
+                        Vec::new()
+                    } else {
+                        tab.layout.dividers(rect, PANE_GAP)
+                    };
+                    for divider in dividers {
+                        let handle = divider.rect.intersect(rect);
                         let response = ui
                             .interact(
                                 handle,
@@ -2038,13 +2750,6 @@ impl eframe::App for LynApp {
                             } else {
                                 egui::CursorIcon::ResizeVertical
                             });
-                        if response.hovered() || response.dragged() {
-                            ui.painter().rect_filled(
-                                divider.rect.expand(0.5),
-                                0.0,
-                                theme::p().accent,
-                            );
-                        }
                         if response.dragged()
                             && let Some(pointer) = response.interact_pointer_pos()
                         {
@@ -2053,7 +2758,8 @@ impl eframe::App for LynApp {
                             } else {
                                 pointer.y
                             };
-                            tab.layout.move_divider(divider.id, position, rect, 1.0);
+                            tab.layout
+                                .move_divider(divider.id, position, rect, PANE_GAP);
                             ctx.request_repaint();
                         }
                     }
@@ -2065,6 +2771,13 @@ impl eframe::App for LynApp {
                     });
                 }
             });
+        if let Some((index, action)) = pane_action {
+            if let Some(tab) = self.tabs.get_mut(self.active) {
+                tab.active = index;
+            }
+            self.act(action, ctx);
+            focus_terminal = !self.tabs.is_empty();
+        }
         if focus_terminal {
             ctx.memory_mut(|m| m.surrender_focus(m.focused().unwrap_or(egui::Id::NULL)));
             if self.tabs.is_empty() {
@@ -2173,6 +2886,12 @@ mod tests {
         }
     }
 
+    #[test]
+    fn program_skips_environment_and_wrappers_and_drops_the_path() {
+        assert_eq!(program("claude --resume"), Some("claude"));
+        assert_eq!(program("FOO=1 sudo /usr/bin/vim x.txt"), Some("vim"));
+        assert_eq!(program("   "), None);
+    }
     #[test]
     fn repo_root_is_the_nearest_folder_with_git() {
         let dir = std::env::temp_dir().join(format!("lyn-repo-root-{}", std::process::id()));

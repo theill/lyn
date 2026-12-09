@@ -4,7 +4,7 @@ use alacritty_terminal::{
     index::{Column, Line, Point, Side},
     selection::{Selection, SelectionType},
     term::{TermMode, cell::Flags},
-    vte::ansi::{Color, CursorShape},
+    vte::ansi::{Color, CursorShape, NamedColor},
 };
 use eframe::egui::{self, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, Vec2};
 use lyn::{
@@ -31,6 +31,10 @@ pub struct TerminalView {
     /// The palette the cached shapes were painted with.
     dark: bool,
     hyperlinks: Vec<(Rect, String)>,
+    /// The background the program running here paints: the default color it set
+    /// (OSC 11), or the color it fills the whole screen with. The pane around the
+    /// terminal takes it on, so a full-screen program fills its card edge to edge.
+    pub background: Color32,
 }
 impl Default for TerminalView {
     fn default() -> Self {
@@ -50,6 +54,7 @@ impl Default for TerminalView {
             pixels_per_point: 0.0,
             dark: theme::is_dark(),
             hyperlinks: Vec::new(),
+            background: theme::p().background,
         }
     }
 }
@@ -65,7 +70,10 @@ impl TerminalView {
         let response = ui.allocate_rect(rect, Sense::click_and_drag());
         let font = FontId::monospace(font_size);
         let cell_width = ui.fonts_mut(|f| f.glyph_width(&font, 'M'));
-        let cell = egui::vec2(cell_width, (font_size * 1.5).ceil());
+        // Rows are the font's own line height, like other terminals, so characters
+        // drawn to fill a cell (braille art, logos) meet the rows above and below.
+        let row_height = ui.fonts_mut(|f| f.row_height(&font));
+        let cell = egui::vec2(cell_width, row_height.ceil());
         let content = rect.shrink2(egui::vec2(18.0, 12.0));
         let size = Size {
             columns: (content.width() / cell.x).floor().max(2.0) as usize,
@@ -102,7 +110,7 @@ impl TerminalView {
             self.dark = theme::is_dark();
         }
         let painter = ui.painter().with_clip_rect(rect);
-        painter.rect_filled(rect, 0.0, theme::p().background);
+        painter.rect_filled(rect, 0.0, self.background);
         painter.extend(self.shapes.iter().cloned());
         if active
             && !ui.ctx().wants_keyboard_input()
@@ -354,6 +362,7 @@ impl TerminalView {
         } else {
             None
         };
+        self.background = screen_background(&cells, &colors, session.size());
         // Pixel grid for cell backgrounds and drawn block / box-drawing characters.
         let ppp = ui.pixels_per_point();
         let light_px = (cell.x * ppp / 8.0).round().max(1.0);
@@ -429,7 +438,7 @@ impl TerminalView {
                 (pos.to_vec2() * ppp).round().to_pos2(),
                 ((pos + cell).to_vec2() * ppp).round().to_pos2(),
             );
-            if bg != theme::p().background {
+            if bg != self.background {
                 // Pixel-aligned so it lines up with the cell graphics drawn on top.
                 let mut mesh = egui::Mesh::default();
                 mesh.add_colored_rect(Rect::from_min_max(cell_px.min / ppp, cell_px.max / ppp), bg);
@@ -491,6 +500,49 @@ impl TerminalView {
         flush(&mut run, run_pos, run_fg, run_flags, &mut self.shapes);
     }
 }
+/// The color a program paints the whole screen with: the default background it set
+/// with OSC 11, or else the background all four corner cells share. Lyn's own
+/// background when neither applies, so plain shells keep the theme.
+fn screen_background(
+    cells: &[(Point, alacritty_terminal::term::cell::Cell)],
+    colors: &alacritty_terminal::term::color::Colors,
+    size: Size,
+) -> Color32 {
+    let rgb = |c: alacritty_terminal::vte::ansi::Rgb| Color32::from_rgb(c.r, c.g, c.b);
+    if let Some(set) = colors[NamedColor::Background as usize] {
+        return rgb(set);
+    }
+    let (last_row, last_column) = (size.rows as i32 - 1, size.columns.saturating_sub(1));
+    let corner = |row: i32, column: usize| {
+        cells
+            .iter()
+            .find(|(p, _)| p.line.0 == row && p.column.0 == column)
+            .and_then(|(_, c)| {
+                if c.flags.contains(Flags::INVERSE) {
+                    return None;
+                }
+                match c.bg {
+                    Color::Spec(spec) => Some(rgb(spec)),
+                    Color::Indexed(i) => {
+                        Some(colors[i as usize].map_or_else(|| theme::color(c.bg, false), rgb))
+                    }
+                    Color::Named(NamedColor::Background) => None,
+                    Color::Named(n) => {
+                        Some(colors[n as usize].map_or_else(|| theme::color(c.bg, false), rgb))
+                    }
+                }
+            })
+    };
+    let first = corner(0, 0);
+    if first.is_some()
+        && [(0, last_column), (last_row, 0), (last_row, last_column)]
+            .iter()
+            .all(|&(row, column)| corner(row, column) == first)
+    {
+        return first.unwrap_or(theme::p().background);
+    }
+    theme::p().background
+}
 fn coords(pos: Pos2, rect: Rect, cell: Vec2, size: Size) -> (usize, usize) {
     let col = ((pos.x - rect.left()) / cell.x).floor().max(0.0) as usize;
     let row = ((pos.y - rect.top()) / cell.y).floor().max(0.0) as usize;
@@ -524,6 +576,56 @@ mod tests {
                 });
             });
         }
+    }
+    #[test]
+    fn a_full_screen_background_becomes_the_pane_background() {
+        let ctx = egui::Context::default();
+        theme::install(&ctx);
+        let settings = lyn::settings::Settings {
+            shell: "/usr/bin/true".into(),
+            ..Default::default()
+        };
+        let mut session =
+            Session::spawn(&settings, std::path::Path::new("/tmp"), ctx.clone()).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while !session.has_exited() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let mut view = TerminalView::default();
+        let frame = |view: &mut TerminalView, session: &mut Session| {
+            session.touch();
+            let _ = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 500.0))),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        view.show(ui, session, 14.0, true);
+                    });
+                },
+            );
+        };
+        let mut parser: alacritty_terminal::vte::ansi::Processor = Default::default();
+        // A plain shell keeps the theme.
+        parser.advance(&mut *session.terminal.lock(), b"$ ls\r\n");
+        frame(&mut view, &mut session);
+        frame(&mut view, &mut session);
+        assert_eq!(view.background, theme::p().background);
+        // A program that fills the screen with one color lends it to the pane.
+        parser.advance(
+            &mut *session.terminal.lock(),
+            b"\x1b[48;2;18;18;18m\x1b[2J\x1b[Hgrok",
+        );
+        frame(&mut view, &mut session);
+        assert_eq!(view.background, Color32::from_rgb(18, 18, 18));
+        // So does one that sets the default background (OSC 11).
+        parser.advance(
+            &mut *session.terminal.lock(),
+            b"\x1b[0m\x1b[2J\x1b]11;rgb:20/30/40\x07",
+        );
+        frame(&mut view, &mut session);
+        assert_eq!(view.background, Color32::from_rgb(0x20, 0x30, 0x40));
     }
     #[test]
     fn unchanged_frames_reuse_terminal_layouts() {

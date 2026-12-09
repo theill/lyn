@@ -525,6 +525,24 @@ impl Session {
     pub fn size(&self) -> Size {
         *self.size.lock()
     }
+    /// The executable of the program in the foreground of this terminal, such as
+    /// `/usr/bin/vim`, or the shell itself at the prompt.
+    pub fn foreground_executable(&self) -> Option<PathBuf> {
+        let fd = self.master.as_raw_fd()?;
+        // SAFETY: `fd` is our open PTY master; the buffer outlives the call.
+        let group = unsafe { libc::tcgetpgrp(fd) };
+        if group <= 0 {
+            return None;
+        }
+        let mut buffer = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+        let length =
+            unsafe { libc::proc_pidpath(group, buffer.as_mut_ptr().cast(), buffer.len() as u32) };
+        if length <= 0 {
+            return None;
+        }
+        buffer.truncate(length as usize);
+        Some(PathBuf::from(String::from_utf8_lossy(&buffer).into_owned()))
+    }
     pub fn has_exited(&self) -> bool {
         self.exited.load(Ordering::Acquire)
     }
