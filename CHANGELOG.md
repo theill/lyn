@@ -2,6 +2,18 @@
 
 All notable changes to Lyn. Dates are when the change landed on `main`.
 
+## Unreleased
+
+- A tab's icon stack shows each pane's own icon: the focused pane in front, then the panes after it in layout order, wrapping round, the way ⌘⌥→ visits them. Before, the cards behind the front one were blank.
+- App icons are drawn whole on wide, rounded tiles the same shape as the terminal tile; the rest of the tile takes the icon's own background color.
+- Icon stacks move: when focus moves to another pane, each card slides, lifts and turns to its new place in the stack. Switching tabs and pane header icons don't animate.
+- Pane headers are taller, with even padding: the program icon is as far from the top as from the left, and the buttons on the right sit as far from the top as from the right edge.
+- The icon stack has depth: each tile sits on a light rim with a soft shadow and a gloss over its top half, and the cards behind fan out to the right, each a little smaller, darker and further turned than the one in front.
+- Closing a pane or a tab no longer asks first when a program is running in it; closing is deliberate. Quitting Lyn still asks while a command runs.
+- The quit and multi-line paste confirmations are redesigned to match Lyn: a rounded card on a soft backdrop, the question and a line of explanation, and two buttons on the right with the confirming one filled. Return confirms, Escape cancels.
+- Narrow panes keep their headers inside their own card: the name and folder end in an ellipsis, and the buttons that don't fit drop off, split right first, so close always stays.
+- A program already running when Lyn starts now gets its icon. Lyn used to look it up before the icon library had loaded and remember that it had none.
+
 ## 0.3.0 — 2026-12-09
 
 A new look for tabs and panes, and panes that are easier to work with.

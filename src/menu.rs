@@ -322,6 +322,12 @@ pub fn set_appearance(appearance: Appearance) {
 
 /// Zooms, fills or minimizes the window, as macOS is set to do when you double-click
 /// a title bar.
+/// Whether the native library that looks up program icons has loaded; it loads just
+/// after the first frame.
+pub fn icons_ready() -> bool {
+    LIBRARY.get().is_some()
+}
+
 /// The real icon of the program `name` (its executable at `path`, if known) as
 /// `size`×`size` premultiplied RGBA pixels, or `None` when it has none.
 pub fn program_icon(name: &str, path: &str, size: usize) -> Option<Vec<u8>> {

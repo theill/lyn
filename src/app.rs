@@ -44,17 +44,22 @@ fn header_button_style(ui: &mut egui::Ui, selected: bool) {
 const PANE_GAP: f32 = 6.0;
 const PANE_RADIUS: f32 = 8.0;
 /// The pane header's height, and the square buttons on its right.
-const PANE_TITLE: f32 = 28.0;
+const PANE_TITLE: f32 = 38.0;
 const PANE_BUTTON: f32 = 22.0;
 const PANE_BUTTON_GAP: f32 = 2.0;
 /// The gap from a header button to the card's top edge, used at the right edge too.
+/// With the program icon 12 points from the top and the left, the buttons' glyphs end
+/// up the same distance from the top and right edges.
 const PANE_BUTTON_INSET: f32 = (PANE_TITLE - PANE_BUTTON) / 2.0;
+/// The header icon's distance from the card's left edge, the same as from its top.
+const PANE_ICON_INSET: f32 = (PANE_TITLE - TAB_ICON.y) / 2.0;
+const PANE_BUTTON_RADIUS: f32 = 5.0;
 /// How long panes take to slide to their new places after a split, close or zoom.
 const PANE_ANIMATION: f32 = 0.22;
 /// How strongly a pane without focus is washed toward the background (0–255).
 const UNFOCUSED_WASH: u8 = 110;
 const TAB_ICON: Vec2 = Vec2::new(18.0, 14.0);
-const TAB_ICON_STEP: f32 = 4.0;
+const TAB_ICON_STEP: f32 = 5.0;
 /// Padding inside the track the tabs sit in, and the space between two tabs.
 const TRACK_PAD: f32 = 4.0;
 const TAB_GAP: f32 = 4.0;
@@ -72,15 +77,42 @@ struct PaneLabel {
 }
 /// Icons are rasterised at this many pixels a side and drawn at 18 points.
 const ICON_PIXELS: usize = 64;
-/// The texture of the real icon of the program in `pane`, looked up once per program
-/// name (see `menu::program_icon`) and kept, including when it has none.
+/// A program's real icon, ready to draw: its texture, and the color around its artwork,
+/// which fills the rest of the wide tile so the whole icon shows uncropped.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Icon {
+    texture: egui::TextureId,
+    background: egui::Color32,
+}
+/// The color an icon's artwork sits on, read from just inside the left and top edges of
+/// its body (macOS icons keep about a tenth of their size as margin).
+fn icon_background(pixels: &[u8], side: usize) -> egui::Color32 {
+    let at = |x: f32, y: f32| {
+        let (x, y) = ((x * side as f32) as usize, (y * side as f32) as usize);
+        let i = (y * side + x) * 4;
+        (pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3])
+    };
+    [at(0.14, 0.5), at(0.5, 0.14), at(0.86, 0.5)]
+        .into_iter()
+        .max_by_key(|&(_, _, _, a)| a)
+        .filter(|&(_, _, _, a)| a > 200)
+        .map(|(r, g, b, _)| egui::Color32::from_rgb(r, g, b))
+        .unwrap_or(egui::Color32::from_gray(40))
+}
+/// The real icon of the program in `pane`, looked up once per program name (see
+/// `menu::program_icon`) and kept, including when it has none.
 fn icon_texture(
-    icons: &mut HashMap<String, Option<egui::TextureHandle>>,
+    icons: &mut HashMap<String, Option<(egui::TextureHandle, egui::Color32)>>,
     ctx: &egui::Context,
     pane: &Pane,
     label: &PaneLabel,
-) -> Option<egui::TextureId> {
+) -> Option<Icon> {
     let program = label.program.as_ref()?;
+    // Before the native library loads, ask again next frame instead of remembering
+    // that this program has no icon.
+    if !crate::menu::icons_ready() {
+        return None;
+    }
     icons
         .entry(program.clone())
         .or_insert_with(|| {
@@ -90,14 +122,21 @@ fn icon_texture(
                 .map(|p| p.to_string_lossy().into_owned())
                 .unwrap_or_default();
             let pixels = crate::menu::program_icon(program, &path, ICON_PIXELS)?;
-            Some(ctx.load_texture(
-                format!("program-icon-{program}"),
-                egui::ColorImage::from_rgba_premultiplied([ICON_PIXELS; 2], &pixels),
-                egui::TextureOptions::LINEAR,
+            let background = icon_background(&pixels, ICON_PIXELS);
+            Some((
+                ctx.load_texture(
+                    format!("program-icon-{program}"),
+                    egui::ColorImage::from_rgba_premultiplied([ICON_PIXELS; 2], &pixels),
+                    egui::TextureOptions::LINEAR,
+                ),
+                background,
             ))
         })
         .as_ref()
-        .map(|texture| texture.id())
+        .map(|(texture, background)| Icon {
+            texture: texture.id(),
+            background: *background,
+        })
 }
 /// The program a command line runs: `FOO=1 sudo /usr/bin/vim x` is `vim`.
 fn program(command: &str) -> Option<&str> {
@@ -144,40 +183,237 @@ fn pane_label(pane: &Pane, shell: &str) -> PaneLabel {
         },
     }
 }
-/// The program's real icon, or a terminal tile when it has none, with one card per
-/// pane (up to three) fanned out behind it, so a tab shows at a glance that it is split.
+/// The body of a macOS app icon, inside the margin of about a tenth it keeps around
+/// its artwork.
+const ICON_BODY_UV: egui::Rect = egui::Rect {
+    min: egui::pos2(0.1, 0.1),
+    max: egui::pos2(0.9, 0.9),
+};
+/// One card of an icon stack as it is drawn this frame.
+#[derive(Clone, Copy, Debug)]
+struct Card {
+    icon: Option<Icon>,
+    /// 0 in front, 1 behind it, and so on; fractional while the card moves.
+    depth: f32,
+    /// Raised a little while it travels, like a card being picked up.
+    lift: f32,
+    alpha: f32,
+}
+/// A tab's icon stack between frames: where each pane's card is drawn.
+#[derive(Default)]
+struct Stack {
+    depths: HashMap<u64, f32>,
+}
+/// One rounded tile as an anti-aliased mesh that can be rotated, shaded top to bottom
+/// and filled with a texture: the building block of the icon stack.
+struct Tile {
+    center: egui::Pos2,
+    size: Vec2,
+    radius: f32,
+    angle: f32,
+    /// Vertex colors at the top and bottom edge; multiplied with the texture, if any.
+    top: egui::Color32,
+    bottom: egui::Color32,
+    /// How far the edge fades out, in points: a hairline for crisp edges, a few points
+    /// for a soft shadow.
+    feather: f32,
+    texture: Option<(egui::TextureId, egui::Rect)>,
+}
+impl Tile {
+    fn paint(&self, painter: &egui::Painter) {
+        let segments = 6;
+        let (w, h) = (self.size.x / 2.0, self.size.y / 2.0);
+        let r = self.radius.min(w).min(h).max(0.0);
+        let rot = egui::emath::Rot2::from_angle(self.angle);
+        // The outline, corner by corner, with each point's outward normal.
+        let mut outline: Vec<(Vec2, Vec2)> = Vec::with_capacity(4 * (segments + 1));
+        for (corner, start) in [
+            (Vec2::new(w - r, -h + r), -std::f32::consts::FRAC_PI_2),
+            (Vec2::new(w - r, h - r), 0.0),
+            (Vec2::new(-w + r, h - r), std::f32::consts::FRAC_PI_2),
+            (Vec2::new(-w + r, -h + r), std::f32::consts::PI),
+        ] {
+            for step in 0..=segments {
+                let normal = Vec2::angled(
+                    start + std::f32::consts::FRAC_PI_2 * step as f32 / segments as f32,
+                );
+                outline.push((corner + normal * r, normal));
+            }
+        }
+        let (texture, uv) = self.texture.unwrap_or((
+            egui::TextureId::default(),
+            egui::Rect::from_min_size(egui::epaint::WHITE_UV, Vec2::ZERO),
+        ));
+        let shade = |local: Vec2| {
+            let t = ((local.y + h) / self.size.y).clamp(0.0, 1.0);
+            self.top.lerp_to_gamma(self.bottom, t)
+        };
+        let uv_at = |local: Vec2| uv.min + ((local + Vec2::new(w, h)) / self.size) * uv.size();
+        let place = |local: Vec2| self.center + rot * local;
+        let mut mesh = egui::Mesh::with_texture(texture);
+        mesh.vertices.push(egui::epaint::Vertex {
+            pos: self.center,
+            uv: uv_at(Vec2::ZERO),
+            color: shade(Vec2::ZERO),
+        });
+        let half = self.feather / 2.0;
+        for (point, normal) in &outline {
+            let inner = *point - *normal * half;
+            let outer = *point + *normal * half;
+            mesh.vertices.push(egui::epaint::Vertex {
+                pos: place(inner),
+                uv: uv_at(inner),
+                color: shade(inner),
+            });
+            mesh.vertices.push(egui::epaint::Vertex {
+                pos: place(outer),
+                uv: uv_at(outer),
+                color: egui::Color32::TRANSPARENT,
+            });
+        }
+        let n = outline.len() as u32;
+        for i in 0..n {
+            let j = (i + 1) % n;
+            let (inner_i, outer_i, inner_j, outer_j) = (1 + 2 * i, 2 + 2 * i, 1 + 2 * j, 2 + 2 * j);
+            mesh.add_triangle(0, inner_i, inner_j);
+            mesh.add_triangle(inner_i, outer_i, inner_j);
+            mesh.add_triangle(outer_i, outer_j, inner_j);
+        }
+        painter.add(mesh);
+    }
+}
+/// A stack of tiles, one per pane: depth 0 is the focused pane, in front, and each
+/// following card is the next pane to the right. A card is the program's real icon,
+/// whole, on its own background color, or a terminal tile when it has none.
+///
+/// Each tile sits on a light rim with a soft shadow under it and a gloss over its top
+/// half. The cards behind fan out to the right: each a little smaller, turned a little
+/// further and a little darker than the one in front, so the stack reads as depth.
+/// `spread` widens that fan for a moment when the tab is selected; `pop` swells the
+/// front card (1.0 leaves it as it is).
 fn program_icon(
     painter: &egui::Painter,
     left_center: egui::Pos2,
-    texture: Option<egui::TextureId>,
-    panes: usize,
+    cards: &[Card],
+    spread: f32,
+    pop: f32,
     ink: egui::Color32,
     paper: egui::Color32,
 ) {
     let front = egui::Rect::from_min_size(left_center - Vec2::new(0.0, TAB_ICON.y / 2.0), TAB_ICON);
-    let first_card = if texture.is_some() { 1 } else { 0 };
-    for card in (first_card..panes).rev() {
-        painter.rect(
-            front.translate(Vec2::new(TAB_ICON_STEP * card as f32, 0.0)),
-            4.0,
-            ink,
-            egui::Stroke::new(1.0_f32, paper),
-            egui::StrokeKind::Outside,
+    let dark_paper = {
+        let [r, g, b, _] = paper.to_array();
+        0.2126 * r as f32 + 0.7152 * g as f32 + 0.0722 * b as f32 <= 140.0
+    };
+    let rim = if dark_paper {
+        mix(paper, egui::Color32::WHITE, 0.13)
+    } else {
+        egui::Color32::WHITE
+    };
+    let stacked = cards.len() > 1;
+    let mut order: Vec<&Card> = cards.iter().collect();
+    order.sort_by(|a, b| b.depth.total_cmp(&a.depth));
+    for card in order {
+        let depth = card.depth.max(0.0);
+        let fade = |color: egui::Color32| color.gamma_multiply(card.alpha);
+        let swell = 1.0 + (pop - 1.0) * (1.0 - depth).clamp(0.0, 1.0);
+        let scale = (1.0 - 0.09 * depth) * swell;
+        let size = TAB_ICON * scale;
+        // Right edges step out by TAB_ICON_STEP, so each card behind shows a sliver.
+        let center = egui::pos2(
+            front.right() - (TAB_ICON.x * (swell - 1.0)) / 2.0 + TAB_ICON_STEP * depth * spread
+                - size.x / 2.0,
+            front.center().y + 0.4 * depth + card.lift,
         );
+        // A slight lean in front, falling further away card by card.
+        let angle = if stacked {
+            (-2.5 + (5.5 * depth + 1.5 * depth * depth) * spread).to_radians()
+        } else {
+            0.0
+        };
+        let dim = 1.0 - 0.16 * depth;
+        let darken = |color: egui::Color32| mix(color, egui::Color32::BLACK, 1.0 - dim);
+        let radius = 4.0 * scale;
+        let rim_width = if dark_paper { 0.8 } else { 1.1 };
+        // Shadow: the tile's shape, a little lower, blurred by a wide feather.
+        Tile {
+            center: center + Vec2::new(0.0, 1.0 + card.lift.abs() * 0.5),
+            size: size + Vec2::splat(1.0),
+            radius: radius + 0.5,
+            angle,
+            top: fade(egui::Color32::from_black_alpha(if dark_paper {
+                90
+            } else {
+                46
+            })),
+            bottom: fade(egui::Color32::from_black_alpha(if dark_paper {
+                110
+            } else {
+                64
+            })),
+            feather: 3.0 + card.lift.abs(),
+            texture: None,
+        }
+        .paint(painter);
+        // Rim.
+        Tile {
+            center,
+            size: size + Vec2::splat(2.0 * rim_width),
+            radius: radius + rim_width,
+            angle,
+            top: fade(rim),
+            bottom: fade(mix(rim, egui::Color32::BLACK, 0.06)),
+            feather: 0.6,
+            texture: None,
+        }
+        .paint(painter);
+        // Body, lit from above: the icon's own background, or the terminal tile.
+        let base = darken(card.icon.map_or(ink, |icon| icon.background));
+        Tile {
+            center,
+            size,
+            radius,
+            angle,
+            top: fade(mix(base, egui::Color32::WHITE, 0.12)),
+            bottom: fade(base),
+            feather: 0.6,
+            texture: None,
+        }
+        .paint(painter);
+        // The whole icon, scaled to the tile's height so nothing is cut off.
+        if let Some(icon) = card.icon {
+            Tile {
+                center,
+                size: Vec2::splat(size.y),
+                radius: radius * 0.8,
+                angle,
+                top: fade(egui::Color32::from_gray((255.0 * dim) as u8)),
+                bottom: fade(egui::Color32::from_gray((236.0 * dim) as u8)),
+                feather: 0.4,
+                texture: Some((icon.texture, ICON_BODY_UV)),
+            }
+            .paint(painter);
+        }
+        // Gloss: a soft highlight over the top half.
+        Tile {
+            center: center - egui::emath::Rot2::from_angle(angle) * Vec2::new(0.0, size.y * 0.22),
+            size: Vec2::new(size.x - 1.5, size.y * 0.5),
+            radius: radius - 0.5,
+            angle,
+            top: fade(egui::Color32::from_white_alpha(46)),
+            bottom: egui::Color32::TRANSPARENT,
+            feather: 0.6,
+            texture: None,
+        }
+        .paint(painter);
+        if card.icon.is_none() {
+            let rot = egui::emath::Rot2::from_angle(angle);
+            let at = |x: f32, y: f32| center + rot * (Vec2::new(x - 9.0, y - 7.0) * scale);
+            let stroke = egui::Stroke::new(1.3_f32 * scale, fade(paper));
+            painter.line(vec![at(4.5, 4.5), at(7.0, 7.0), at(4.5, 9.5)], stroke);
+            painter.line_segment([at(9.0, 9.8), at(13.0, 9.8)], stroke);
+        }
     }
-    if let Some(texture) = texture {
-        painter.image(
-            texture,
-            egui::Rect::from_center_size(front.center(), Vec2::splat(18.0)),
-            egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
-            egui::Color32::WHITE,
-        );
-        return;
-    }
-    let stroke = egui::Stroke::new(1.3_f32, paper);
-    let at = |x: f32, y: f32| front.min + Vec2::new(x, y);
-    painter.line(vec![at(4.5, 4.5), at(7.0, 7.0), at(4.5, 9.5)], stroke);
-    painter.line_segment([at(9.0, 9.8), at(13.0, 9.8)], stroke);
 }
 /// A quiet square button in the title bar; the caller draws its glyph in the returned
 /// color.
@@ -303,6 +539,101 @@ fn mix(a: egui::Color32, b: egui::Color32, t: f32) -> egui::Color32 {
         channel(a.g(), b.g()),
         channel(a.b(), b.b()),
     )
+}
+
+/// A confirmation in Lyn's own style: a rounded card on a soft dimmed backdrop, the
+/// question, a line of explanation, an optional preview, and two buttons on the right,
+/// the confirming one filled. Return confirms and Escape or a click outside cancels.
+/// `Some(true)` once confirmed, `Some(false)` once cancelled, `None` while it is open.
+fn dialog(
+    ctx: &egui::Context,
+    id: &str,
+    title: &str,
+    message: &str,
+    preview: Option<&str>,
+    cancel: &str,
+    confirm: &str,
+) -> Option<bool> {
+    let p = theme::p();
+    let mut answer = None;
+    let response = egui::Modal::new(egui::Id::new(("dialog", id)))
+        .backdrop_color(egui::Color32::from_black_alpha(if theme::is_dark() {
+            110
+        } else {
+            46
+        }))
+        .frame(
+            egui::Frame::new()
+                .fill(p.background)
+                .stroke(egui::Stroke::new(1.0_f32, p.line))
+                .corner_radius(14.0)
+                .inner_margin(egui::Margin::same(22))
+                .shadow(egui::epaint::Shadow {
+                    offset: [0, 10],
+                    blur: 32,
+                    spread: 0,
+                    color: egui::Color32::from_black_alpha(if theme::is_dark() { 120 } else { 40 }),
+                }),
+        )
+        .show(ctx, |ui| {
+            ui.set_width(380.0);
+            ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
+            ui.label(RichText::new(title).size(15.0).strong().color(p.text));
+            ui.add_space(6.0);
+            ui.label(RichText::new(message).size(12.5).color(p.muted));
+            if let Some(preview) = preview {
+                ui.add_space(12.0);
+                egui::Frame::new()
+                    .fill(p.panel)
+                    .corner_radius(8.0)
+                    .inner_margin(egui::Margin::symmetric(10, 8))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.label(RichText::new(preview).monospace().size(11.5).color(p.text));
+                    });
+            }
+            ui.add_space(20.0);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if dialog_button(ui, confirm, true).clicked() {
+                    answer = Some(true);
+                }
+                if dialog_button(ui, cancel, false).clicked() {
+                    answer = Some(false);
+                }
+            });
+        });
+    if ctx.input(|i| i.key_pressed(Key::Enter)) {
+        answer = Some(true);
+    } else if response.should_close() {
+        answer.get_or_insert(false);
+    }
+    answer
+}
+/// A pill button for `dialog`: filled with the accent when it confirms, quiet otherwise.
+fn dialog_button(ui: &mut egui::Ui, text: &str, primary: bool) -> egui::Response {
+    let p = theme::p();
+    let galley = ui.painter().layout_no_wrap(
+        text.to_owned(),
+        FontId::proportional(13.0),
+        if primary {
+            egui::Color32::WHITE
+        } else {
+            p.text
+        },
+    );
+    let size = Vec2::new((galley.size().x + 28.0).max(84.0), 30.0);
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    let hovered = response.hovered();
+    let fill = match (primary, hovered) {
+        (true, false) => p.accent,
+        (true, true) => mix(p.accent, egui::Color32::BLACK, 0.12),
+        (false, false) => p.raised,
+        (false, true) => p.tab_hover,
+    };
+    ui.painter().rect_filled(rect, 8.0, fill);
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, p.text);
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 struct Pane {
@@ -602,16 +933,15 @@ pub struct LynApp {
     /// The tab being dragged along the track, and where in it the pointer grabbed it.
     tab_drag: Option<(u64, f32)>,
     /// Real program icons by program name, looked up once each.
-    icons: HashMap<String, Option<egui::TextureHandle>>,
+    icons: HashMap<String, Option<(egui::TextureHandle, egui::Color32)>>,
+    /// Each tab's icon stack as drawn, so cards can move between places.
+    stacks: HashMap<u64, Stack>,
     palette: bool,
     tab_editor: bool,
     history_filter: String,
     search: Search,
     search_worker: lyn::search::SearchWorker,
     error: Option<String>,
-    confirm_close: bool,
-    /// Set while the close confirmation is about a whole tab, not the focused pane.
-    close_tab_target: Option<u64>,
     confirm_quit: bool,
     pending_paste: Option<String>,
     ime: String,
@@ -643,14 +973,13 @@ impl LynApp {
             last_header_tab: None,
             tab_drag: None,
             icons: HashMap::new(),
+            stacks: HashMap::new(),
             palette: false,
             tab_editor: false,
             history_filter: String::new(),
             search: Search::default(),
             search_worker: lyn::search::SearchWorker::new(cc.egui_ctx.clone()),
             error,
-            confirm_close: false,
-            close_tab_target: None,
             confirm_quit: false,
             pending_paste: None,
             ime: String::new(),
@@ -965,28 +1294,6 @@ impl LynApp {
                 && !p.session.has_exited()
         })
     }
-    /// Closes a whole tab, asking first when one of its panes is running a command.
-    fn request_close_tab(&mut self, index: usize, ctx: &egui::Context) {
-        let Some(tab) = self.tabs.get(index) else {
-            return;
-        };
-        let busy = tab.panes.iter().any(|p| {
-            p.session
-                .metadata
-                .lock()
-                .commands
-                .back()
-                .is_some_and(|c| c.duration.is_none())
-                && !p.session.has_exited()
-        });
-        if busy {
-            self.active = index;
-            self.close_tab_target = Some(tab.id);
-            self.confirm_close = true;
-        } else {
-            self.close_tab(index, ctx);
-        }
-    }
     fn close_tab(&mut self, index: usize, ctx: &egui::Context) {
         if index >= self.tabs.len() {
             return;
@@ -1205,13 +1512,8 @@ impl LynApp {
                     tab.active = tab.panes.len() - 1;
                 }
             }
-            Action::ClosePane => {
-                if self.busy() {
-                    self.confirm_close = true;
-                } else {
-                    self.close_pane(ctx);
-                }
-            }
+            // Closing is a deliberate act, so it doesn't ask, even with a program running.
+            Action::ClosePane => self.close_pane(ctx),
             Action::History => {
                 self.settings.show_history = !self.settings.show_history;
                 self.save();
@@ -1381,7 +1683,6 @@ impl LynApp {
         });
         let blocked = self.palette
             || self.tab_editor
-            || self.confirm_close
             || self.confirm_quit
             || self.pending_paste.is_some()
             || self.output_preview.is_some();
@@ -1504,7 +1805,6 @@ impl LynApp {
     fn terminal_input(&mut self, ctx: &egui::Context) {
         if self.palette
             || self.tab_editor
-            || self.confirm_close
             || self.confirm_quit
             || self.pending_paste.is_some()
             || self.output_preview.is_some()
@@ -1637,17 +1937,75 @@ impl LynApp {
                                         for (i, tab) in self.tabs.iter().enumerate() {
                                             let pane = &tab.panes[tab.active];
                                             let program = pane_label(pane, &shell);
-                                            let texture = icon_texture(
-                                                &mut self.icons,
-                                                ui.ctx(),
-                                                pane,
-                                                &program,
-                                            );
+                                            // One card per pane, up to three: the focused
+                                            // pane, then the panes after it in layout order,
+                                            // wrapping round, as ⌘⌥→ would visit them.
+                                            let order: Vec<u64> = tab
+                                                .layout
+                                                .panes(
+                                                    egui::Rect::from_min_size(
+                                                        egui::Pos2::ZERO,
+                                                        Vec2::splat(1000.0),
+                                                    ),
+                                                    0.0,
+                                                )
+                                                .into_iter()
+                                                .map(|(id, _)| id)
+                                                .collect();
+                                            let start = order
+                                                .iter()
+                                                .position(|id| *id == pane.id)
+                                                .unwrap_or(0);
+                                            // Every pane's card eases toward its place in
+                                            // that order; only the front three show, and a
+                                            // card fades as it moves past the third.
+                                            let dt = ui.ctx().input(|i| i.stable_dt).min(0.1);
+                                            let ease = 1.0 - (-dt * 11.0).exp();
+                                            let selected = i == self.active;
+                                            let stack = self.stacks.entry(tab.id).or_default();
+                                            stack.depths.retain(|id, _| order.contains(id));
+                                            let mut cards = Vec::with_capacity(4);
+                                            let mut moving = false;
+                                            for step in 0..order.len() {
+                                                let id = order[(start + step) % order.len()];
+                                                let target = step as f32;
+                                                let depth =
+                                                    stack.depths.entry(id).or_insert(target);
+                                                *depth += (target - *depth) * ease;
+                                                if (target - *depth).abs() < 0.003 {
+                                                    *depth = target;
+                                                } else {
+                                                    moving = true;
+                                                }
+                                                let depth = *depth;
+                                                if depth >= 3.0 {
+                                                    continue;
+                                                }
+                                                if let Some(card) =
+                                                    tab.panes.iter().find(|p| p.id == id)
+                                                {
+                                                    let label = pane_label(card, &shell);
+                                                    cards.push(Card {
+                                                        icon: icon_texture(
+                                                            &mut self.icons,
+                                                            ui.ctx(),
+                                                            card,
+                                                            &label,
+                                                        ),
+                                                        depth,
+                                                        lift: -2.5
+                                                            * (target - depth).abs().min(1.0),
+                                                        alpha: (3.0 - depth).clamp(0.0, 1.0),
+                                                    });
+                                                }
+                                            }
+                                            if moving {
+                                                ui.ctx().request_repaint();
+                                            }
                                             let cwd = pane.session.metadata.lock().cwd.clone();
                                             let name =
                                                 tab.style.name.as_deref().unwrap_or(&program.name);
-                                            let selected = i == self.active;
-                                            let panes = tab.panes.len().clamp(1, 3);
+                                            let panes = order.len().clamp(1, 3);
                                             let icon =
                                                 TAB_ICON.x + TAB_ICON_STEP * (panes - 1) as f32;
                                             let mut label = egui::text::LayoutJob::default();
@@ -1807,8 +2165,9 @@ impl LynApp {
                                                         &painter,
                                                         rect.left_center()
                                                             + Vec2::new(TAB_PAD, 0.0),
-                                                        texture,
-                                                        panes,
+                                                        &cards,
+                                                        1.0,
+                                                        1.0,
                                                         if selected {
                                                             theme::p().text
                                                         } else {
@@ -1963,7 +2322,7 @@ impl LynApp {
                 self.active = index;
             }
         } else if let Some(index) = close_tab {
-            self.request_close_tab(index, ctx);
+            self.close_tab(index, ctx);
         } else if let Some(index) = edit_tab {
             self.active = index;
             self.act(Action::EditTab, ctx);
@@ -2320,61 +2679,42 @@ impl LynApp {
         }
     }
     fn overlays(&mut self, ctx: &egui::Context) {
-        if self.confirm_close || self.confirm_quit {
-            let mut close = false;
-            let mut cancel = false;
-            egui::Modal::new(egui::Id::new("close")).show(ctx, |ui| {
-                ui.set_width(360.0);
-                ui.heading(if self.confirm_quit {
-                    "Quit Lyn?"
-                } else {
-                    "Close this running session?"
-                });
-                ui.label("Closing ends the shell and may interrupt running commands.");
-                ui.add_space(12.0);
-                ui.horizontal(|ui| {
-                    if ui.button("Keep working").clicked() {
-                        cancel = true;
-                    }
-                    if ui.button("Close session").clicked() {
-                        close = true;
-                    }
-                });
-            });
-            if close {
-                if self.confirm_quit {
-                    self.tabs.clear();
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                } else if let Some(id) = self.close_tab_target {
-                    if let Some(index) = self.tabs.iter().position(|t| t.id == id) {
-                        self.close_tab(index, ctx);
-                    }
-                } else {
-                    self.close_pane(ctx);
-                }
+        if self.confirm_quit {
+            let answer = dialog(
+                ctx,
+                "quit",
+                "Quit Lyn?",
+                "A command is still running. Quitting ends every shell and the programs running in them.",
+                None,
+                "Keep working",
+                "Quit",
+            );
+            if answer == Some(true) {
+                self.tabs.clear();
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
-            if cancel || close {
-                self.close_tab_target = None;
-                self.confirm_close = false;
+            if answer.is_some() {
                 self.confirm_quit = false;
             }
         }
         if let Some(text) = self.pending_paste.clone() {
-            let mut paste = false;
-            let mut cancel = false;
-            egui::Modal::new(egui::Id::new("paste")).show(ctx,|ui|{
-                ui.set_width(450.0);ui.heading("Paste multiple lines?");ui.label("This program has not enabled bracketed paste. Newlines may execute commands immediately.");ui.add_space(8.0);
-                ui.monospace(truncate(&text,500));ui.add_space(12.0);ui.horizontal(|ui|{if ui.button("Cancel").clicked(){cancel=true;}
-if ui.button("Paste").clicked(){paste=true;}});
-            });
-            if paste {
+            let answer = dialog(
+                ctx,
+                "paste",
+                "Paste several lines?",
+                "This program hasn't turned on bracketed paste, so each line may run as soon as it arrives.",
+                Some(&truncate(&text, 500)),
+                "Cancel",
+                "Paste",
+            );
+            if answer == Some(true) {
                 let mode = self
                     .active_pane()
                     .map(|p| *p.session.terminal.lock().mode())
                     .unwrap_or_default();
                 self.send(input::paste_bytes(&text, mode));
             }
-            if paste || cancel {
+            if answer.is_some() {
                 self.pending_paste = None;
             }
         }
@@ -2460,7 +2800,6 @@ impl eframe::App for LynApp {
         self.terminal_events.clear();
         if !self.palette
             && !self.tab_editor
-            && !self.confirm_close
             && !self.confirm_quit
             && self.pending_paste.is_none()
             && self.output_preview.is_none()
@@ -2585,49 +2924,87 @@ impl eframe::App for LynApp {
                         r.max.y -= PANE_RADIUS - 1.0;
                         let focused = tab.active == i;
                         let program = pane_label(pane, &shell);
-                        let texture = icon_texture(&mut self.icons, ui.ctx(), pane, &program);
+                        let icon = icon_texture(&mut self.icons, ui.ctx(), pane, &program);
                         let ink = if focused { colors.text } else { colors.muted };
                         program_icon(
-                            ui.painter(),
-                            title.left_center() + Vec2::new(12.0, 0.0),
-                            texture,
-                            1,
+                            &ui.painter().with_clip_rect(card),
+                            title.left_center() + Vec2::new(PANE_ICON_INSET, 0.0),
+                            &[Card {
+                                icon,
+                                depth: 0.0,
+                                lift: 0.0,
+                                alpha: 1.0,
+                            }],
+                            1.0,
+                            1.0,
                             ink,
                             colors.background,
                         );
-                        let mut name = ui.painter().text(
-                            title.left_center() + Vec2::new(12.0 + TAB_ICON.x + 8.0, 0.0),
-                            egui::Align2::LEFT_CENTER,
+                        // Split and close buttons, on the focused pane and the one under
+                        // the pointer. In a narrow pane the ones that don't fit drop off,
+                        // split right first, so close always stays.
+                        let buttons = focused || pointer_inside;
+                        let zoomed = tab.zoomed == Some(pane.id);
+                        let mut button_list = pane_buttons(panes, zoomed);
+                        let text_left = title.left() + PANE_ICON_INSET + TAB_ICON.x + 8.0;
+                        let button_step = PANE_BUTTON + PANE_BUTTON_GAP;
+                        if buttons {
+                            let room = title.right() - PANE_BUTTON_INSET + PANE_BUTTON_GAP
+                                - (text_left + 24.0);
+                            button_list.truncate((room / button_step).floor().max(1.0) as usize);
+                        } else {
+                            button_list.clear();
+                        }
+                        let buttons_left = title.right() - PANE_BUTTON_INSET + PANE_BUTTON_GAP
+                            - button_list.len() as f32 * button_step;
+                        let text_right = if button_list.is_empty() {
+                            title.right() - PANE_ICON_INSET
+                        } else {
+                            buttons_left - 6.0
+                        };
+                        // The name and folder end in an ellipsis where the room runs out,
+                        // and nothing in the header draws outside its own pane.
+                        let header = ui.painter().with_clip_rect(card);
+                        let mut label = egui::text::LayoutJob::default();
+                        label.wrap.max_width = (text_right - text_left).max(0.0);
+                        label.wrap.max_rows = 1;
+                        label.wrap.break_anywhere = true;
+                        label.append(
                             &program.name,
-                            FontId::proportional(12.0),
-                            ink,
+                            0.0,
+                            egui::TextFormat {
+                                font_id: FontId::proportional(12.0),
+                                color: ink,
+                                ..Default::default()
+                            },
                         );
                         if !program.detail.is_empty() {
-                            name = ui.painter().text(
-                                name.right_center() + Vec2::new(5.0, 0.0),
-                                egui::Align2::LEFT_CENTER,
+                            label.append(
                                 &program.detail,
-                                FontId::proportional(12.0),
-                                colors.muted.gamma_multiply(0.75),
+                                5.0,
+                                egui::TextFormat {
+                                    font_id: FontId::proportional(12.0),
+                                    color: colors.muted.gamma_multiply(0.75),
+                                    ..Default::default()
+                                },
                             );
                         }
-                        if pane.bell {
-                            ui.painter().circle_filled(
+                        let galley = header.layout_job(label);
+                        let name = egui::Rect::from_min_size(
+                            egui::pos2(text_left, title.center().y - galley.size().y / 2.0),
+                            galley.size(),
+                        );
+                        header.galley(name.min, galley, ink);
+                        if pane.bell && name.right() + 13.0 <= text_right {
+                            header.circle_filled(
                                 name.right_center() + Vec2::new(10.0, 0.0),
                                 3.0,
                                 theme::p().accent,
                             );
                         }
-                        // Split and close buttons, on the focused pane and the one under
-                        // the pointer.
-                        let buttons = focused || pointer_inside;
                         let mut click = title;
-                        let zoomed = tab.zoomed == Some(pane.id);
-                        let button_list = pane_buttons(panes, zoomed);
-                        if buttons {
-                            click.max.x -= button_list.len() as f32
-                                * (PANE_BUTTON + PANE_BUTTON_GAP)
-                                + PANE_BUTTON_INSET;
+                        if !button_list.is_empty() {
+                            click.max.x = buttons_left;
                         }
                         if ui
                             .interact(
@@ -2664,13 +3041,13 @@ impl eframe::App for LynApp {
                                 if zoomed && action == Action::ZoomPane {
                                     ui.painter().rect_filled(
                                         rect,
-                                        PANE_RADIUS - PANE_BUTTON_INSET,
+                                        PANE_BUTTON_RADIUS,
                                         theme::p().accent.gamma_multiply(0.15),
                                     );
                                 } else if response.hovered() {
                                     ui.painter().rect_filled(
                                         rect,
-                                        PANE_RADIUS - PANE_BUTTON_INSET,
+                                        PANE_BUTTON_RADIUS,
                                         colors.hover,
                                     );
                                 }
