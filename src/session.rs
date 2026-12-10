@@ -91,8 +91,11 @@ pub struct PlacedImage {
     pub height: u32,
     pub data: Arc<Vec<u8>>,
 }
-/// At most this many images are kept per pane, oldest dropped first.
+/// At most this many images, and this many bytes of them, are kept per pane; the
+/// oldest go first. One image may be at most `MAX_IMAGE_BYTES` once decoded from base64.
 const MAX_IMAGES: usize = 64;
+const MAX_IMAGE_TOTAL: usize = 64 << 20;
+const MAX_IMAGE_BYTES: usize = 16 << 20;
 /// A notification a program asked the terminal to show.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Notice {
@@ -159,7 +162,8 @@ impl ShellObserver {
                 (2, _) => {
                     // Inline images may be megabytes of base64; everything else is small.
                     let limit = if self.data.starts_with(b"1337;File=") {
-                        48 << 20
+                        // Base64 of the largest image kept, plus its arguments.
+                        MAX_IMAGE_BYTES / 3 * 4 + 4096
                     } else {
                         16_384
                     };
@@ -384,8 +388,9 @@ fn place_image(
     let mut meta = meta.lock();
     let id = meta.next_image;
     meta.next_image += 1;
-    if meta.images.len() >= MAX_IMAGES {
-        meta.images.remove(0);
+    let mut total: usize = meta.images.iter().map(|i| i.data.len()).sum::<usize>() + bytes.len();
+    while !meta.images.is_empty() && (meta.images.len() >= MAX_IMAGES || total > MAX_IMAGE_TOTAL) {
+        total -= meta.images.remove(0).data.len();
     }
     meta.images.push(PlacedImage {
         id,

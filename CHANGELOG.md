@@ -2,8 +2,9 @@
 
 All notable changes to Lyn. Dates are when the change landed on `main`.
 
-## Unreleased
+## 0.4.0 — 2026-12-10
 
+- Security: `lyn-host` serves only your own Lyn: same user, and macOS must confirm the connecting process is signed by Lyn's team with Lyn's bundle id (development builds check the Lyn beside the host instead), so no other program can start shells that would run with Lyn's macOS privacy permissions. Inline images are capped at 16 MB each and 64 MB per pane, and the emoji cache is bounded. Updates must meet a code-signing requirement for Lyn's team and bundle id.
 - Lyn › Check for Updates… finds a newer release on GitHub when you ask, and installs it on your OK: downloaded, checked against Lyn's Developer ID team and Gatekeeper, swapped in, restarted, shells kept. It reaches a private repository through the GitHub CLI.
 - Universal builds: `LYN_UNIVERSAL=1 ./scripts/bundle.sh` makes one app for Apple Silicon and Intel Macs.
 - A Homebrew cask (`packaging/homebrew/lyn.rb`) and `scripts/cask.sh` to point it at each release, ready for a tap once the repository is public.

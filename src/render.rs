@@ -716,7 +716,8 @@ fn emoji_texture(
 ) -> Option<egui::TextureId> {
     // Before the native library loads (just after the first frame), don't remember a
     // miss: the next rebuild draws it.
-    if !is_emoji(text) || !crate::menu::icons_ready() {
+    // A program decides what it prints, so keep its emoji short and the cache small.
+    if !is_emoji(text) || text.len() > 64 || !crate::menu::icons_ready() {
         return None;
     }
     let width = (size.x * columns as f32 * ppp).round() as usize;
@@ -731,6 +732,9 @@ fn emoji_texture(
             .clone()
     });
     let mut cache = cache.lock();
+    if cache.len() >= 512 && !cache.contains_key(&(text.to_owned(), width, height)) {
+        cache.clear();
+    }
     cache
         .entry((text.to_owned(), width, height))
         .or_insert_with(|| {

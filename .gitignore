@@ -5,3 +5,6 @@
 
 # Generated icon comparison download bundles
 /assets/icon-concepts/*.zip
+
+# Local notarization settings (App Store Connect key id and issuer)
+/scripts/notary.local.env

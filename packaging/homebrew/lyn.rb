@@ -2,8 +2,8 @@
 # can run `brew install --cask theill/lyn/lyn`) once the Lyn repository and its
 # releases are public; `scripts/cask.sh` rewrites version and sha256 after a release.
 cask "lyn" do
-  version "0.3.0"
-  sha256 "4ff25652210445eababe7dea6f048f8e0c1c38b4185d3d66eba659e2499a7742"
+  version "0.4.0"
+  sha256 "b0a7c340c3b4c85ca0a198ef8253a85b64509d60f9cd7d1b4b0015db012dd2b3"
 
   url "https://github.com/theill/lyn/releases/download/v#{version}/Lyn-macOS.zip"
   name "Lyn"

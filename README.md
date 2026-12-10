@@ -75,7 +75,7 @@ git pull && ./scripts/bundle.sh && ditto dist/Lyn.app /Applications/Lyn.app
 
 ### Signing
 
-Signing is automatic. When a Developer ID Application certificate is in your keychain, the bundle script signs Lyn with it under the hardened runtime, notarizes it and staples the ticket, so the zip opens on any Mac. Without one, it ad-hoc signs Lyn for your own Mac. `LYN_SIGN_IDENTITY` picks a signing identity (`-` forces ad-hoc), and `LYN_NOTARIZE=0` skips notarization. Notarization uses an App Store Connect API key; `LYN_NOTARY_KEY`, `LYN_NOTARY_KEY_ID` and `LYN_NOTARY_ISSUER` point at a different one. Developer ID builds carry the entitlements in `scripts/Lyn.entitlements`, so programs you run in Lyn can still ask for the camera, microphone, Apple events and personal data.
+Signing is automatic. When a Developer ID Application certificate is in your keychain, the bundle script signs Lyn with it under the hardened runtime, notarizes it and staples the ticket, so the zip opens on any Mac. Without one, it ad-hoc signs Lyn for your own Mac. `LYN_SIGN_IDENTITY` picks a signing identity (`-` forces ad-hoc), and `LYN_NOTARIZE=0` skips notarization. Notarization uses an App Store Connect API key: set `LYN_NOTARY_KEY_ID` and `LYN_NOTARY_ISSUER` in the environment or in `scripts/notary.local.env` (git-ignored), and `LYN_NOTARY_KEY` if the `.p8` file isn't at `~/.appstoreconnect/private_keys/AuthKey_<key id>.p8`. Developer ID builds carry the entitlements in `scripts/Lyn.entitlements`, so programs you run in Lyn can still ask for the camera, microphone, Apple events and personal data.
 
 The bundle script also uses `sips`, `iconutil` and `codesign`, which macOS ships. Fonts are read from macOS at runtime and are not redistributed. `Cargo.lock` pins dependencies.
 
@@ -202,7 +202,7 @@ Tests cover parser behavior, input routing, scrollback bounds, real PTY executio
 
 ## Honest limits
 
-This is a working 0.3 release. A reproducible comparison against Lyn 0.1 and Ghostty 1.4 is recorded in [PERFORMANCE.md](docs/PERFORMANCE.md), including startup readiness, PTY response times, RSS, and physical footprint. Superiority over both Ghostty and Warp has **not** been established. Warp access was blocked by the Computer Use tool; a separate user-run probe supplied one exploratory memory/PTY result at a different grid size. Warp startup and real key-to-visible-pixel latency remain unmeasured.
+This is a working 0.4 release. A reproducible comparison against Lyn 0.1 and Ghostty 1.4 is recorded in [PERFORMANCE.md](docs/PERFORMANCE.md), including startup readiness, PTY response times, RSS, and physical footprint. Superiority over both Ghostty and Warp has **not** been established. Warp access was blocked by the Computer Use tool; a separate user-run probe supplied one exploratory memory/PTY result at a different grid size. Warp startup and real key-to-visible-pixel latency remain unmeasured.
 
 Still missing: Kitty graphics protocol and Sixel (Lyn shows images through iTerm2's inline image protocol), comprehensive complex-script shaping, full terminal-content accessibility, and exhaustive keyboard/mouse compatibility coverage. IME commit/preedit plumbing exists, but needs native input-method validation.
 

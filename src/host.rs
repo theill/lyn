@@ -268,6 +268,12 @@ fn handle(stream: UnixStream, shells: &Shells, number: u64) -> Result<(), String
     let mut reader = BufReader::new(stream.try_clone().map_err(|e| e.to_string())?);
     let mut line = String::new();
     reader.read_line(&mut line).map_err(|e| e.to_string())?;
+    // Shells started here run with Lyn's macOS privacy permissions, so only Lyn itself
+    // may ask for them. Checked once the request has arrived, against the process that
+    // connected.
+    if !trusted_peer(&stream) {
+        return Err("refused a connection from a program that isn't Lyn".into());
+    }
     let request: Request = serde_json::from_str(&line).map_err(|e| e.to_string())?;
     let (id, shell) = match request {
         Request::Spawn {
@@ -348,6 +354,197 @@ fn handle(stream: UnixStream, shells: &Shells, number: u64) -> Result<(), String
         output.detached_since = Some(Instant::now());
     }
     Ok(())
+}
+
+/// Whether the other end of `stream` is this user's Lyn.
+///
+/// A release host is signed with Lyn's Developer ID: then the connecting process itself,
+/// named by its audit token rather than its process id (which an exec keeps), must be
+/// signed by the same team as Lyn's app, so no other program can pass, even by turning
+/// into Lyn after connecting. A development build isn't team-signed: there the peer
+/// must be the Lyn executable beside the host.
+fn trusted_peer(stream: &UnixStream) -> bool {
+    let fd = stream.as_raw_fd();
+    let (mut uid, mut gid) = (0, 0);
+    if unsafe { libc::getpeereid(fd, &mut uid, &mut gid) } != 0 || uid != unsafe { libc::geteuid() }
+    {
+        return false;
+    }
+    match signing::own_team() {
+        Some(team) => signing::peer_meets(fd, &signing::lyn_requirement(&team)),
+        None => peer_is_beside_host(fd),
+    }
+}
+
+/// Development builds: the peer's executable is the Lyn next to this host.
+fn peer_is_beside_host(fd: i32) -> bool {
+    let mut pid: libc::pid_t = 0;
+    let mut length = std::mem::size_of::<libc::pid_t>() as libc::socklen_t;
+    let asked = unsafe {
+        libc::getsockopt(
+            fd,
+            libc::SOL_LOCAL,
+            libc::LOCAL_PEERPID,
+            (&mut pid as *mut libc::pid_t).cast(),
+            &mut length,
+        )
+    };
+    if asked != 0 || pid <= 0 {
+        return false;
+    }
+    let mut buffer = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+    let read = unsafe { libc::proc_pidpath(pid, buffer.as_mut_ptr().cast(), buffer.len() as u32) };
+    if read <= 0 {
+        return false;
+    }
+    buffer.truncate(read as usize);
+    let peer = PathBuf::from(String::from_utf8_lossy(&buffer).into_owned());
+    let Ok(host) = std::env::current_exe() else {
+        return false;
+    };
+    let canonical = |p: &std::path::Path| std::fs::canonicalize(p).ok();
+    let peer = canonical(&peer);
+    ["Lyn", "lyn"]
+        .iter()
+        .any(|name| peer.is_some() && canonical(&host.with_file_name(name)) == peer)
+}
+
+/// Code-signing checks through Security.framework.
+mod signing {
+    use std::ffi::c_void;
+
+    type CfRef = *const c_void;
+    const UTF8: u32 = 0x0800_0100;
+    /// Lyn's bundle id, which its main executable is signed under.
+    const BUNDLE_ID: &str = "dk.lyn.terminal";
+
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        static kCFTypeDictionaryKeyCallBacks: u8;
+        static kCFTypeDictionaryValueCallBacks: u8;
+        fn CFDataCreate(allocator: CfRef, bytes: *const u8, length: isize) -> CfRef;
+        fn CFStringCreateWithBytes(
+            allocator: CfRef,
+            bytes: *const u8,
+            length: isize,
+            encoding: u32,
+            external: u8,
+        ) -> CfRef;
+        fn CFDictionaryCreate(
+            allocator: CfRef,
+            keys: *const CfRef,
+            values: *const CfRef,
+            count: isize,
+            key_callbacks: *const c_void,
+            value_callbacks: *const c_void,
+        ) -> CfRef;
+        fn CFRelease(object: CfRef);
+    }
+    #[link(name = "Security", kind = "framework")]
+    unsafe extern "C" {
+        static kSecGuestAttributeAudit: CfRef;
+        fn SecCodeCopySelf(flags: u32, code: *mut CfRef) -> i32;
+        fn SecCodeCopyGuestWithAttributes(
+            host: CfRef,
+            attributes: CfRef,
+            flags: u32,
+            guest: *mut CfRef,
+        ) -> i32;
+        fn SecRequirementCreateWithString(text: CfRef, flags: u32, requirement: *mut CfRef) -> i32;
+        fn SecCodeCheckValidity(code: CfRef, flags: u32, requirement: CfRef) -> i32;
+    }
+
+    /// Releases a Core Foundation object when dropped.
+    struct Owned(CfRef);
+    impl Drop for Owned {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                unsafe { CFRelease(self.0) };
+            }
+        }
+    }
+
+    fn requirement(text: &str) -> Option<Owned> {
+        let string = Owned(unsafe {
+            CFStringCreateWithBytes(std::ptr::null(), text.as_ptr(), text.len() as isize, UTF8, 0)
+        });
+        if string.0.is_null() {
+            return None;
+        }
+        let mut requirement = std::ptr::null();
+        let status = unsafe { SecRequirementCreateWithString(string.0, 0, &mut requirement) };
+        (status == 0).then(|| Owned(requirement))
+    }
+
+    /// Lyn's app, signed by `team`.
+    pub fn lyn_requirement(team: &str) -> String {
+        format!(
+            "anchor apple generic and identifier \"{BUNDLE_ID}\" and certificate leaf[subject.OU] = \"{team}\""
+        )
+    }
+
+    /// The Developer ID team this host is signed by, or `None` for a development build.
+    pub fn own_team() -> Option<String> {
+        static TEAM: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+        TEAM.get_or_init(|| {
+            let team = env!("LYN_TEAM_ID");
+            if team.is_empty() {
+                return None;
+            }
+            let mut code = std::ptr::null();
+            if unsafe { SecCodeCopySelf(0, &mut code) } != 0 {
+                return None;
+            }
+            let code = Owned(code);
+            let signed_by_team = requirement(&format!(
+                "anchor apple generic and certificate leaf[subject.OU] = \"{team}\""
+            ))
+            .is_some_and(|r| unsafe { SecCodeCheckValidity(code.0, 0, r.0) } == 0);
+            signed_by_team.then(|| team.to_owned())
+        })
+        .clone()
+    }
+
+    /// Whether the process at the other end of the socket `fd`, named by the audit token
+    /// the kernel recorded when it connected, meets `text`.
+    pub fn peer_meets(fd: i32, text: &str) -> bool {
+        let mut token = [0u8; 32];
+        let mut length = token.len() as libc::socklen_t;
+        let asked = unsafe {
+            libc::getsockopt(
+                fd,
+                libc::SOL_LOCAL,
+                libc::LOCAL_PEERTOKEN,
+                token.as_mut_ptr().cast(),
+                &mut length,
+            )
+        };
+        if asked != 0 || length as usize != token.len() {
+            return false;
+        }
+        let data = Owned(unsafe { CFDataCreate(std::ptr::null(), token.as_ptr(), 32) });
+        let Some(requirement) = requirement(text) else {
+            return false;
+        };
+        unsafe {
+            let keys = [kSecGuestAttributeAudit];
+            let values = [data.0];
+            let attributes = Owned(CFDictionaryCreate(
+                std::ptr::null(),
+                keys.as_ptr(),
+                values.as_ptr(),
+                1,
+                (&raw const kCFTypeDictionaryKeyCallBacks).cast(),
+                (&raw const kCFTypeDictionaryValueCallBacks).cast(),
+            ));
+            let mut guest = std::ptr::null();
+            if SecCodeCopyGuestWithAttributes(std::ptr::null(), attributes.0, 0, &mut guest) != 0 {
+                return false;
+            }
+            let guest = Owned(guest);
+            SecCodeCheckValidity(guest.0, 0, requirement.0) == 0
+        }
+    }
 }
 
 fn refuse(stream: &UnixStream, error: &str) -> Result<(), String> {

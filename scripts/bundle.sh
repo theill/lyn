@@ -1,6 +1,12 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Developer ID builds run on any Mac: hardened runtime, notarized, ticket stapled.
+# Without a Developer ID identity in the keychain the bundle is ad-hoc signed for this Mac.
+# LYN_SIGN_IDENTITY picks an identity ("-" forces ad-hoc); LYN_NOTARIZE=0 skips notarization.
+IDENTITY="${LYN_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)}"
+# lyn-host only talks to a Lyn signed by the same team, so it needs the team at build time.
+export LYN_TEAM_ID="${LYN_TEAM_ID:-$(printf '%s' "$IDENTITY" | sed -n 's/.*(\([A-Z0-9]*\))$/\1/p')}"
 # LYN_UNIVERSAL=1 builds for Apple Silicon and Intel and merges them, for releases.
 BIN=target/release
 if [[ "${LYN_UNIVERSAL:-0}" == 1 ]]; then
@@ -36,8 +42,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>Lyn</string>
 <key>CFBundleDisplayName</key><string>Lyn</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.3.0</string>
-<key>CFBundleVersion</key><string>3</string>
+<key>CFBundleShortVersionString</key><string>0.4.0</string>
+<key>CFBundleVersion</key><string>4</string>
 <key>CFBundleIconFile</key><string>Lyn</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>
@@ -79,10 +85,6 @@ done
 iconutil -c icns dist/Lyn.iconset -o "$APP/Contents/Resources/Lyn.icns"
 python3 scripts/licenses.py
 cp LICENSE "$APP/Contents/Resources/LICENSE"
-# Developer ID builds run on any Mac: hardened runtime, notarized, ticket stapled.
-# Without a Developer ID identity in the keychain the bundle is ad-hoc signed for this Mac.
-# LYN_SIGN_IDENTITY picks an identity ("-" forces ad-hoc); LYN_NOTARIZE=0 skips notarization.
-IDENTITY="${LYN_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)}"
 if [[ -n "$IDENTITY" && "$IDENTITY" != "-" ]]; then
   codesign --force --timestamp --options runtime --entitlements scripts/Lyn.entitlements --sign "$IDENTITY" "$APP/Contents/MacOS/lyn-host"
   for library in "$APP"/Contents/Frameworks/*.dylib; do
@@ -97,10 +99,13 @@ fi
 rm -f dist/Lyn-macOS.zip
 ditto -c -k --sequesterRsrc --keepParent "$APP" dist/Lyn-macOS.zip
 if [[ "$IDENTITY" == "Developer ID Application:"* && "${LYN_NOTARIZE:-1}" != 0 ]]; then
-  KEY_ID="${LYN_NOTARY_KEY_ID:-43P75B8S86}"
+  # Which App Store Connect key notarizes: from the environment, or from the local,
+  # git-ignored scripts/notary.local.env (LYN_NOTARY_KEY_ID=…, LYN_NOTARY_ISSUER=…).
+  if [[ -f scripts/notary.local.env ]]; then source scripts/notary.local.env; fi
+  KEY_ID="${LYN_NOTARY_KEY_ID:?set LYN_NOTARY_KEY_ID, or put it in scripts/notary.local.env}"
   xcrun notarytool submit dist/Lyn-macOS.zip --wait \
     --key "${LYN_NOTARY_KEY:-$HOME/.appstoreconnect/private_keys/AuthKey_$KEY_ID.p8}" \
-    --key-id "$KEY_ID" --issuer "${LYN_NOTARY_ISSUER:-69a6de6e-6cbd-47e3-e053-5b8c7c11a4d1}"
+    --key-id "$KEY_ID" --issuer "${LYN_NOTARY_ISSUER:?set LYN_NOTARY_ISSUER, or put it in scripts/notary.local.env}"
   xcrun stapler staple "$APP"
   spctl --assess --type execute "$APP"
   # The zip carries the stapled ticket, so it opens offline too.

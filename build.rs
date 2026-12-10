@@ -6,6 +6,13 @@ fn main() {
     println!("cargo:rerun-if-changed=native/CommandPalette.swift");
     println!("cargo:rerun-if-changed=native/TabEditor.swift");
     println!("cargo:rerun-if-changed=native/Menu.swift");
+    // The Developer ID team release builds are signed by; lyn-host then accepts only
+    // processes signed by it. Empty for development builds.
+    println!("cargo:rerun-if-env-changed=LYN_TEAM_ID");
+    println!(
+        "cargo:rustc-env=LYN_TEAM_ID={}",
+        env::var("LYN_TEAM_ID").unwrap_or_default()
+    );
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
         return;
     }
