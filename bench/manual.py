@@ -8,9 +8,9 @@ p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--app-pid',type=int)
 p.add_argument('--trial',type=int,help='number for the result file; default: the next free one')
 p.add_argument('--runs',type=int,default=1,help='repeat the probe and report the median of the runs')
-p.add_argument('--name',default='warp',help='terminal label for the result file, such as warp or rex')
+p.add_argument('--name',default='warp',help='terminal label for the result file: warp, rex, lyn, ghostty or iterm')
 a=p.parse_args()
-APPS={'warp':'/Warp.app/Contents/MacOS/','rex':'/Rex.app/Contents/MacOS/','lyn':'/Lyn.app/Contents/MacOS/Lyn','ghostty':'/Ghostty.app/Contents/MacOS/'}
+APPS={'warp':'/Warp.app/Contents/MacOS/','rex':'/Rex.app/Contents/MacOS/','lyn':'/Lyn.app/Contents/MacOS/Lyn','ghostty':'/Ghostty.app/Contents/MacOS/','iterm':'/iTerm.app/Contents/MacOS/iTerm2'}
 def app_ancestor():
  pid=os.getpid();found=None
  for _ in range(20):
@@ -22,8 +22,8 @@ def app_ancestor():
   if pid<=1:break
  return found
 # Terminals that keep shells in a background helper: the shell's ancestor is the helper, not the app.
-HELPERS={'rex':'/Rex Server.app/Contents/MacOS/','lyn':'/Lyn.app/Contents/MacOS/lyn-host'}
-MAINS={'rex':'/Rex.app/Contents/MacOS/Rex','lyn':'/Lyn.app/Contents/MacOS/Lyn'}
+HELPERS={'rex':'/Rex Server.app/Contents/MacOS/','lyn':'/Lyn.app/Contents/MacOS/lyn-host','iterm':'iTermServer'}
+MAINS={'rex':'/Rex.app/Contents/MacOS/Rex','lyn':'/Lyn.app/Contents/MacOS/Lyn','iterm':'/iTerm.app/Contents/MacOS/iTerm2'}
 def helper_ancestor():
  pid=os.getpid()
  for _ in range(20):
@@ -60,7 +60,7 @@ def run_once(trial):
  env=dict(os.environ,LYN_BENCH_SOCKET=socket_path,LYN_BENCH_ANY_GRID='1')
  start=time.monotonic_ns();probe=subprocess.Popen([str(ROOT/'probe-manual')],env=env)
  try:
-  deadline=time.monotonic()+45
+  deadline=time.monotonic()+180  # a terminal that answers on its refresh timer needs minutes
   while time.monotonic()<deadline:
    try:raw=sock.recv(8192)
    except socket.timeout:

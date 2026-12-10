@@ -1,5 +1,21 @@
 # Lyn performance — measured progress and remaining gaps
 
+## Lyn 0.4.1, Ghostty, Rex and iTerm side by side (December 10, 2026)
+
+The in-terminal probe (`bench/manual.py --runs 6`) in four terminals, taking turns one run at a time, all in the background on a busy Mac (load average 10–14): Lyn 0.4.1 with its shell in `lyn-host`, Ghostty 1.4.0 with default settings off and Menlo 14, a tab in a running Rex 1.0.1, and iTerm 3.7.9 with its default profile. Grids differ where a terminal offers no setting: Lyn and Ghostty 104 × 37, Rex 80 × 24, iTerm 80 × 25. Startup is not measured this way. Medians of six runs for Lyn, Ghostty and Rex, with the range of the output times:
+
+| In-terminal probe, runs taking turns | Lyn 0.4.1 | Ghostty 1.4.0 | Rex 1.0.1 | iTerm 3.7.9 |
+| --- | ---: | ---: | ---: | ---: |
+| DSR response p50 / p95 / p99, idle | **27 / 41 / 69 µs** | 44 / 70 / 86 µs | 47 / 90 / 140 µs | 20–25 ms / 30–114 ms / 31–130 ms |
+| DSR response p50 / p95 / p99, after 20,000 lines | **28 / 44 / 65 µs** | 38 / 60 / 89 µs | 44 / 93 / 175 µs | 22–105 ms / up to 126 ms / up to 160 ms |
+| 1,320,000 bytes written → parser fence | 33.4 ms (29.0–34.7) | 36.1 ms (22.0–40.9) | 33.5 ms (30.4–37.2) | 35.1 and 114.9 ms |
+
+- Lyn answers a query in about 60% of the time Ghostty and Rex take, with the smallest 99th-percentile delay of the four.
+- Output has no winner among Lyn, Ghostty and Rex: the medians sit within 3 ms and every range overlaps. Ghostty's three runs spaced minutes apart took 22–25 ms and its three back-to-back runs 36–41 ms; Lyn and Rex stayed within 6–7 ms throughout.
+- iTerm answers on its screen-refresh timer: about 20 ms per query when freshly opened, which is roughly 700 times Lyn's median, and 25–105 ms after minutes in the background. It completed two runs; a third exceeded the probe's three-minute limit. Its figures are ranges over those two runs, not medians.
+
+Every terminal ran slower here than in the two-terminal rematch below, made an hour earlier under different load, so compare columns within a table and not across tables. [Raw records](benchmarks/2026-12-10/four-way).
+
 ## Lyn 0.4.1 against Rex 1.0.1 (December 10, 2026)
 
 Eight runs of the in-terminal probe (`bench/manual.py --runs 8`) in each terminal, taking turns one run at a time, both apps in the background: a tab opened in a running Rex with its command-line tool, and a separate Lyn 0.4.1 with an empty home folder whose shell runs in `lyn-host`. Rex has no launch options for font or grid, so startup is unmeasured and the grids differ (Rex 80 × 24, Lyn 104 × 37). The Mac was busy with other work throughout (load average about 24), which lengthens every number here. Medians of the eight runs, with the range where it matters:

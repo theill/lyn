@@ -1,0 +1,156 @@
+{
+  "helper_pid": 59018,
+  "terminal": "lyn",
+  "manual": true,
+  "trial": 4,
+  "app_pid": 58978,
+  "started_at": 1796920022.063049,
+  "startup_ready_ms": null,
+  "events": [
+    {
+      "event": "ready",
+      "rows": 37,
+      "cols": 104,
+      "pid": 65042,
+      "probe_elapsed_ms": 5.579208
+    },
+    {
+      "event": "idle",
+      "probe_elapsed_ms": 4387.434542,
+      "memory": {
+        "main": {
+          "pid": 58978,
+          "rss_bytes": 83001344,
+          "footprint_bytes": 145998976,
+          "cpu_time_raw": 52450678
+        },
+        "tree": [
+          {
+            "pid": 58978,
+            "rss_bytes": 83001344,
+            "footprint_bytes": 145998976,
+            "cpu_time_raw": 52450678
+          },
+          {
+            "pid": 59018,
+            "rss_bytes": 8880128,
+            "footprint_bytes": 7864920,
+            "cpu_time_raw": 1201437
+          },
+          {
+            "pid": 59027,
+            "rss_bytes": 1802240,
+            "footprint_bytes": 2933288,
+            "cpu_time_raw": 1111977
+          },
+          {
+            "pid": 59072,
+            "rss_bytes": 14286848,
+            "footprint_bytes": 12927432,
+            "cpu_time_raw": 4350954
+          },
+          {
+            "pid": 65042,
+            "rss_bytes": 1884160,
+            "footprint_bytes": 1343896,
+            "cpu_time_raw": 248300
+          }
+        ],
+        "tree_footprint_bytes": 171068512
+      },
+      "helper_memory": {
+        "pid": 59018,
+        "rss_bytes": 8880128,
+        "footprint_bytes": 7864920,
+        "cpu_time_raw": 1201437
+      }
+    },
+    {
+      "event": "latency",
+      "phase": "idle",
+      "count": 1000,
+      "errors": 0,
+      "p50_us": 24.0,
+      "p95_us": 35.0,
+      "p99_us": 52.0,
+      "probe_elapsed_ms": 6717.556792
+    },
+    {
+      "event": "throughput",
+      "bytes": 1320000,
+      "elapsed_ms": 31.802,
+      "probe_elapsed_ms": 6749.276208
+    },
+    {
+      "event": "loaded",
+      "probe_elapsed_ms": 8749.556167,
+      "memory": {
+        "main": {
+          "pid": 58978,
+          "rss_bytes": 138838016,
+          "footprint_bytes": 395117696,
+          "cpu_time_raw": 58054308
+        },
+        "tree": [
+          {
+            "pid": 58978,
+            "rss_bytes": 138838016,
+            "footprint_bytes": 395117696,
+            "cpu_time_raw": 58054308
+          },
+          {
+            "pid": 59018,
+            "rss_bytes": 10387456,
+            "footprint_bytes": 9192024,
+            "cpu_time_raw": 1372327
+          },
+          {
+            "pid": 59027,
+            "rss_bytes": 1802240,
+            "footprint_bytes": 2933288,
+            "cpu_time_raw": 1111977
+          },
+          {
+            "pid": 59072,
+            "rss_bytes": 14286848,
+            "footprint_bytes": 12927432,
+            "cpu_time_raw": 4559417
+          },
+          {
+            "pid": 65042,
+            "rss_bytes": 1884160,
+            "footprint_bytes": 1343896,
+            "cpu_time_raw": 1378734
+          }
+        ],
+        "tree_footprint_bytes": 421514336
+      },
+      "helper_memory": {
+        "pid": 59018,
+        "rss_bytes": 10387456,
+        "footprint_bytes": 9192024,
+        "cpu_time_raw": 1374245
+      }
+    },
+    {
+      "event": "latency",
+      "phase": "after_20k_lines",
+      "count": 1000,
+      "errors": 0,
+      "p50_us": 26.0,
+      "p95_us": 39.0,
+      "p99_us": 65.0,
+      "probe_elapsed_ms": 10067.021208
+    },
+    {
+      "event": "done",
+      "probe_elapsed_ms": 10067.046375
+    }
+  ],
+  "notes": [
+    "User-opened existing app: application startup NOT measured.",
+    "Grid recorded, not forced.",
+    "Main process memory is comparable; tree also contains the Python benchmark driver.",
+    "Runs after the first in one tab start with scrollback already filled."
+  ]
+}
