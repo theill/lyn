@@ -19,6 +19,14 @@ Lyn keeps the window calm and puts what runs in it first.
 
 ## Install
 
+### Homebrew
+
+```sh
+brew install --cask theill/lyn/lyn
+```
+
+The cask comes from the [theill/homebrew-lyn](https://github.com/theill/homebrew-lyn) tap. If Homebrew later calls the tap untrusted (for `brew info` or `brew upgrade`), `brew trust theill/lyn` lets it load.
+
 ### Download
 
 Get **Lyn-macOS.zip** from the [latest release](https://github.com/theill/lyn/releases/latest), unzip it and drag **Lyn.app** into Applications. Releases are signed with Developer ID and notarized by Apple, so they open without a warning. Lyn runs on Apple Silicon and Intel Macs with macOS 12 or newer.
@@ -41,7 +49,7 @@ open /Applications/Lyn.app
 
 Lyn › Check for Updates… asks GitHub for the newest release, only when you choose it; Lyn makes no other network requests. On your OK it downloads the release, checks that it is signed by Lyn's developer and accepted by Gatekeeper, puts it in place of the running copy and restarts. Your shells keep running through the restart.
 
-A Homebrew cask is ready in `packaging/homebrew/lyn.rb` for a `homebrew-lyn` tap; `scripts/cask.sh <version>` points it at a new release.
+With Homebrew, `brew upgrade --cask lyn` does the same. After a release, `scripts/cask.sh <version> --publish` points `packaging/homebrew/lyn.rb` at it and pushes it to the tap.
 
 ### Build from source
 

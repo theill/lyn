@@ -1,6 +1,6 @@
-# Homebrew cask for Lyn. Publish it in a tap repository named homebrew-lyn (so people
-# can run `brew install --cask theill/lyn/lyn`) once the Lyn repository and its
-# releases are public; `scripts/cask.sh` rewrites version and sha256 after a release.
+# Homebrew cask for Lyn, published in the theill/homebrew-lyn tap:
+#   brew install --cask theill/lyn/lyn
+# `scripts/cask.sh` rewrites version and sha256 after a release and updates the tap.
 cask "lyn" do
   version "0.4.0"
   sha256 "b0a7c340c3b4c85ca0a198ef8253a85b64509d60f9cd7d1b4b0015db012dd2b3"
@@ -10,7 +10,7 @@ cask "lyn" do
   desc "Quiet, quick terminal"
   homepage "https://github.com/theill/lyn"
 
-  depends_on macos: ">= :monterey"
+  depends_on macos: :monterey
 
   app "Lyn.app"
 
