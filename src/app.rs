@@ -456,41 +456,67 @@ fn pane_button_icon(
     zoomed: bool,
     color: egui::Color32,
 ) {
-    let stroke = egui::Stroke::new(1.2_f32, color);
-    if action == Action::ZoomPane {
-        // Two arrows on the diagonal: pointing out to zoom, in to restore.
-        for sign in [-1.0_f32, 1.0] {
-            let (tip, tail) = if zoomed {
-                (Vec2::splat(1.0), Vec2::splat(4.5))
+    // Drawn on a 16-point grid centred on the button, like the design they come from.
+    let at = |x: f32, y: f32| center + Vec2::new(x - 8.0, y - 8.0);
+    let stroke = egui::Stroke::new(1.3_f32, color);
+    let line = |points: &[(f32, f32)]| {
+        painter.add(egui::Shape::line(
+            points.iter().map(|&(x, y)| at(x, y)).collect(),
+            stroke,
+        ));
+    };
+    match action {
+        Action::ClosePane => {
+            line(&[(4.5, 4.5), (11.5, 11.5)]);
+            line(&[(11.5, 4.5), (4.5, 11.5)]);
+        }
+        // Four corner brackets, pointing out to zoom and in to restore.
+        Action::ZoomPane if zoomed => {
+            line(&[(6.0, 2.5), (6.0, 6.0), (2.5, 6.0)]);
+            line(&[(10.0, 2.5), (10.0, 6.0), (13.5, 6.0)]);
+            line(&[(13.5, 10.0), (10.0, 10.0), (10.0, 13.5)]);
+            line(&[(2.5, 10.0), (6.0, 10.0), (6.0, 13.5)]);
+        }
+        Action::ZoomPane => {
+            line(&[(2.5, 6.0), (2.5, 2.5), (6.0, 2.5)]);
+            line(&[(10.0, 2.5), (13.5, 2.5), (13.5, 6.0)]);
+            line(&[(13.5, 10.0), (13.5, 13.5), (10.0, 13.5)]);
+            line(&[(6.0, 13.5), (2.5, 13.5), (2.5, 10.0)]);
+        }
+        // A pane with the half that becomes the new pane tinted.
+        _ => {
+            let frame = egui::Rect::from_min_max(at(2.0, 3.0), at(14.0, 13.0));
+            let radius = 2.5;
+            let tint = color.gamma_multiply(0.38);
+            if action == Action::SplitRight {
+                let half = egui::Rect::from_min_max(at(8.0, 3.0), frame.max);
+                painter.rect_filled(
+                    half,
+                    egui::CornerRadius {
+                        nw: 0,
+                        ne: radius as u8,
+                        sw: 0,
+                        se: radius as u8,
+                    },
+                    tint,
+                );
+                painter.vline(center.x, frame.y_range(), stroke);
             } else {
-                (Vec2::splat(4.5), Vec2::splat(1.0))
-            };
-            let (tip, tail) = (
-                center + tip * Vec2::splat(sign),
-                center + tail * Vec2::splat(sign),
-            );
-            painter.line_segment([tail, tip], stroke);
-            let back = (tail - tip).normalized() * 2.8;
-            painter.line_segment([tip, tip + Vec2::new(back.x, 0.0)], stroke);
-            painter.line_segment([tip, tip + Vec2::new(0.0, back.y)], stroke);
+                let half = egui::Rect::from_min_max(at(2.0, 8.0), frame.max);
+                painter.rect_filled(
+                    half,
+                    egui::CornerRadius {
+                        nw: 0,
+                        ne: 0,
+                        sw: radius as u8,
+                        se: radius as u8,
+                    },
+                    tint,
+                );
+                painter.hline(frame.x_range(), center.y, stroke);
+            }
+            painter.rect_stroke(frame, radius, stroke, egui::StrokeKind::Middle);
         }
-        return;
-    }
-    if action == Action::ClosePane {
-        for dx in [-3.5_f32, 3.5] {
-            painter.line_segment(
-                [center + Vec2::new(dx, -3.5), center + Vec2::new(-dx, 3.5)],
-                stroke,
-            );
-        }
-        return;
-    }
-    let frame = egui::Rect::from_center_size(center, Vec2::new(13.0, 10.0));
-    painter.rect_stroke(frame, 2.0, stroke, egui::StrokeKind::Middle);
-    if action == Action::SplitRight {
-        painter.vline(center.x, frame.y_range(), stroke);
-    } else {
-        painter.hline(frame.x_range(), center.y, stroke);
     }
 }
 
@@ -500,6 +526,9 @@ struct PaneColors {
     background: egui::Color32,
     text: egui::Color32,
     muted: egui::Color32,
+    /// The header buttons at rest: lighter than `muted`, so they step back until
+    /// you reach for them.
+    button: egui::Color32,
     hover: egui::Color32,
     line: egui::Color32,
 }
@@ -511,6 +540,11 @@ impl PaneColors {
                 background,
                 text: p.text,
                 muted: p.muted,
+                button: if theme::is_dark() {
+                    egui::Color32::from_rgb(94, 107, 125)
+                } else {
+                    egui::Color32::from_rgb(156, 165, 178)
+                },
                 hover: p.tab_hover,
                 line: p.line,
             };
@@ -526,6 +560,7 @@ impl PaneColors {
             background,
             text,
             muted: mix(text, background, 0.4),
+            button: mix(text, background, 0.55),
             hover: mix(background, text, 0.12),
             line: mix(background, text, 0.14),
         }
@@ -3061,7 +3096,7 @@ impl eframe::App for LynApp {
                                     } else if response.hovered() {
                                         colors.text
                                     } else {
-                                        colors.muted
+                                        colors.button
                                     },
                                 );
                                 if response.clicked() {

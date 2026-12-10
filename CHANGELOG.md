@@ -4,6 +4,7 @@ All notable changes to Lyn. Dates are when the change landed on `main`.
 
 ## Unreleased
 
+- New pane header buttons: split right and split below tint the half that becomes the new pane, zoom is four corner brackets that turn inward to restore, and all of them rest in a lighter grey that darkens on hover.
 - A tab's icon stack shows each pane's own icon: the focused pane in front, then the panes after it in layout order, wrapping round, the way ⌘⌥→ visits them. Before, the cards behind the front one were blank.
 - App icons are drawn whole on wide, rounded tiles the same shape as the terminal tile; the rest of the tile takes the icon's own background color.
 - Icon stacks move: when focus moves to another pane, each card slides, lifts and turns to its new place in the stack. Switching tabs and pane header icons don't animate.
