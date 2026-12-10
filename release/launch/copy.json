@@ -1,0 +1,6 @@
+{
+  "tagline": "A quiet, quick, open-source terminal for macOS",
+  "uneed_tagline": "Open-source Mac terminal: real program icons, shells that survive restarts",
+  "short": "Lyn is a quiet, quick terminal for macOS, written in Rust. Tabs and panes show the real icon of what runs in them, shells survive restarts, and it is open source with no accounts or telemetry.",
+  "medium": "Lyn is a terminal for macOS, written in Rust with a Metal renderer. Tabs and pane headers show the real icon of the program running in them, panes are cards that split evenly and zoom, and a small helper keeps your shells running when Lyn quits, crashes or updates. It shows inline images and emoji, keeps a command journal, and makes no network requests apart from the update check you start. Measured against Ghostty and Rex, it answers terminal queries soonest and ties on output speed. Free, open source and MIT licensed."
+}

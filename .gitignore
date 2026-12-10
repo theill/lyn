@@ -8,3 +8,4 @@
 
 # Local notarization settings (App Store Connect key id and issuer)
 /scripts/notary.local.env
+/release/launch/kits/

@@ -1,0 +1,11 @@
+{
+  "name": "Lyn",
+  "icon": "../../assets/icon.png",
+  "badge": "MAC  ·  OPEN-SOURCE TERMINAL",
+  "shots": [
+    {"file": "shots/hero-light.png", "eyebrow": "TABS AND PANES", "head": ["See what runs where."], "sub": ["Real program icons in every tab and pane."]},
+    {"file": "shots/hero-dark.png", "eyebrow": "LIGHT AND DARK", "head": ["Every pane is a card."], "sub": ["A program's own colours fill it."]},
+    {"file": "shots/agents.png", "eyebrow": "REAL ICONS", "head": ["Claude Code, with its icon."], "sub": ["Inline images and emoji, too."]},
+    {"file": "shots/quit.png", "eyebrow": "SHELLS SURVIVE", "head": ["Quit. Reopen.", "Still running."], "sub": ["Lyn keeps your shells for you."]}
+  ]
+}

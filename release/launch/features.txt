@@ -1,0 +1,7 @@
+Real program icons in tabs and pane headers
+Panes as cards, with even splits and zoom
+Shells survive quitting, crashing and updating Lyn
+Inline images, colour emoji and the Kitty keyboard protocol
+Command journal with each command's result and duration
+No accounts, no telemetry, no network requests
+Signed, notarized, installs with Homebrew
