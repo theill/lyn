@@ -21,7 +21,7 @@ Lyn keeps the window calm and puts what runs in it first.
 
 ### Download
 
-Get **Lyn-macOS.zip** from the [latest release](https://github.com/theill/lyn/releases/latest), unzip it and drag **Lyn.app** into Applications. Releases are signed with Developer ID and notarized by Apple, so they open without a warning. Lyn runs on Apple Silicon Macs with macOS 12 or newer.
+Get **Lyn-macOS.zip** from the [latest release](https://github.com/theill/lyn/releases/latest), unzip it and drag **Lyn.app** into Applications. Releases are signed with Developer ID and notarized by Apple, so they open without a warning. Lyn runs on Apple Silicon and Intel Macs with macOS 12 or newer.
 
 With the [GitHub CLI](https://cli.github.com) it is three commands:
 
@@ -39,9 +39,9 @@ open /Applications/Lyn.app
 
 ### Updating
 
-Lyn › Check for Updates… asks GitHub for the newest release, only when you choose it; Lyn makes no other network requests. On your OK it downloads the release, checks that it is signed by Lyn's developer and accepted by Gatekeeper, puts it in place of the running copy and restarts. Your shells keep running through the restart. While the repository is private, updates come through the GitHub CLI (`gh`) when it is installed and signed in.
+Lyn › Check for Updates… asks GitHub for the newest release, only when you choose it; Lyn makes no other network requests. On your OK it downloads the release, checks that it is signed by Lyn's developer and accepted by Gatekeeper, puts it in place of the running copy and restarts. Your shells keep running through the restart.
 
-A Homebrew cask is ready in `packaging/homebrew/lyn.rb` for a `homebrew-lyn` tap once the repository is public; `scripts/cask.sh <version>` points it at a new release.
+A Homebrew cask is ready in `packaging/homebrew/lyn.rb` for a `homebrew-lyn` tap; `scripts/cask.sh <version>` points it at a new release.
 
 ### Build from source
 
@@ -202,7 +202,7 @@ Tests cover parser behavior, input routing, scrollback bounds, real PTY executio
 
 ## Honest limits
 
-This is a working 0.4 release. A reproducible comparison against Lyn 0.1 and Ghostty 1.4 is recorded in [PERFORMANCE.md](docs/PERFORMANCE.md), including startup readiness, PTY response times, RSS, and physical footprint. Superiority over both Ghostty and Warp has **not** been established. Warp access was blocked by the Computer Use tool; a separate user-run probe supplied one exploratory memory/PTY result at a different grid size. Warp startup and real key-to-visible-pixel latency remain unmeasured.
+This is a working 0.4 release. A reproducible comparison against Lyn 0.1 and Ghostty 1.4 is recorded in [PERFORMANCE.md](docs/PERFORMANCE.md), including startup readiness, PTY response times, RSS, and physical footprint. Superiority over both Ghostty and Warp has **not** been established. Warp was measured only once, in an exploratory memory/PTY probe at a different grid size. Warp startup and real key-to-visible-pixel latency remain unmeasured.
 
 Still missing: Kitty graphics protocol and Sixel (Lyn shows images through iTerm2's inline image protocol), comprehensive complex-script shaping, full terminal-content accessibility, and exhaustive keyboard/mouse compatibility coverage. IME commit/preedit plumbing exists, but needs native input-method validation.
 
