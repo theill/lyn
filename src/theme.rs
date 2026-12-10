@@ -163,6 +163,12 @@ pub fn install(ctx: &egui::Context) {
         s.spacing.button_padding = egui::vec2(10.0, 6.0);
         s.animation_time = 0.0;
     });
+    ctx.set_fonts(font_definitions(None));
+}
+
+/// Lyn's fonts: Menlo for the terminal (or `terminal`, a font file's bytes, in front of
+/// it), San Francisco for the interface, and system fallbacks for symbols and scripts.
+fn font_definitions(terminal: Option<Vec<u8>>) -> egui::FontDefinitions {
     let mut fonts = egui::FontDefinitions::default();
     for font in &SYSTEM_FONTS {
         if let Some(data) = font.data() {
@@ -190,7 +196,80 @@ pub fn install(ctx: &egui::Context) {
             }
         }
     }
-    ctx.set_fonts(fonts);
+    if let Some(bytes) = terminal {
+        fonts
+            .font_data
+            .insert("Terminal".into(), egui::FontData::from_owned(bytes).into());
+        fonts
+            .families
+            .get_mut(&egui::FontFamily::Monospace)
+            .expect("egui always defines monospace")
+            .insert(0, "Terminal".into());
+    }
+    fonts
+}
+
+/// Makes `family` the terminal font, if a font file by that name is installed; Menlo
+/// otherwise. Returns whether it was found.
+pub fn set_terminal_font(ctx: &egui::Context, family: &str) -> bool {
+    let bytes = find_font(family).and_then(|path| std::fs::read(path).ok());
+    let found = bytes.is_some();
+    ctx.set_fonts(font_definitions(bytes));
+    found
+}
+
+/// The regular face of an installed font family, matched on its file name with spaces
+/// and dashes ignored: "JetBrains Mono" finds JetBrainsMono-Regular.ttf.
+pub fn find_font(family: &str) -> Option<std::path::PathBuf> {
+    let squash = |text: &str| -> String {
+        text.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect()
+    };
+    let wanted = squash(family);
+    if wanted.is_empty() {
+        return None;
+    }
+    let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+    let folders = [
+        home.join("Library/Fonts"),
+        "/Library/Fonts".into(),
+        "/System/Library/Fonts".into(),
+        "/System/Library/Fonts/Supplemental".into(),
+        "/System/Applications/Utilities/Terminal.app/Contents/Resources/Fonts".into(),
+    ];
+    let mut best: Option<(u8, std::path::PathBuf)> = None;
+    for folder in folders {
+        let Ok(entries) = std::fs::read_dir(&folder) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+            if !matches!(
+                extension.to_ascii_lowercase().as_str(),
+                "ttf" | "otf" | "ttc"
+            ) {
+                continue;
+            }
+            let stem = squash(&path.file_stem().unwrap_or_default().to_string_lossy());
+            let Some(style) = stem.strip_prefix(&wanted) else {
+                continue;
+            };
+            // Prefer the plain face: exact name, then Regular, then anything upright.
+            let rank = match style {
+                "" => 0,
+                "regular" => 1,
+                s if s.contains("italic") || s.contains("bold") || s.contains("light") => 9,
+                _ => 5,
+            };
+            if best.as_ref().is_none_or(|(r, _)| rank < *r) {
+                best = Some((rank, path));
+            }
+        }
+    }
+    best.map(|(_, path)| path)
 }
 
 struct SystemFont {
@@ -261,6 +340,14 @@ mod tests {
                 assert!(ratio >= minimum, "{name} ANSI {index}: {ratio:.1}");
             }
         }
+    }
+    #[test]
+    fn font_families_are_found_by_file_name() {
+        // Menlo ships with every Mac, in a collection file.
+        let menlo = find_font("Menlo").expect("Menlo is installed");
+        assert_eq!(menlo.file_name().unwrap(), "Menlo.ttc");
+        assert_eq!(find_font("No Such Font Family"), None);
+        assert_eq!(find_font(" "), None);
     }
     #[test]
     fn system_fonts_are_shared_borrows_not_heap_copies() {

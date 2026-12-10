@@ -37,6 +37,12 @@ ditto -x -k /tmp/Lyn-macOS.zip /Applications
 open /Applications/Lyn.app
 ```
 
+### Updating
+
+Lyn › Check for Updates… asks GitHub for the newest release, only when you choose it; Lyn makes no other network requests. On your OK it downloads the release, checks that it is signed by Lyn's developer and accepted by Gatekeeper, puts it in place of the running copy and restarts. Your shells keep running through the restart. While the repository is private, updates come through the GitHub CLI (`gh`) when it is installed and signed in.
+
+A Homebrew cask is ready in `packaging/homebrew/lyn.rb` for a `homebrew-lyn` tap once the repository is public; `scripts/cask.sh <version>` points it at a new release.
+
 ### Build from source
 
 Building it yourself needs an Apple Silicon Mac, [Rust](https://rustup.rs) 1.88 or newer, Xcode with the macOS 26 SDK or newer (for the native SwiftUI Settings), and Python 3.
@@ -55,7 +61,7 @@ ditto dist/Lyn.app /Applications/Lyn.app
 open /Applications/Lyn.app
 ```
 
-`bundle.sh` makes a release build and puts `dist/Lyn.app` and `dist/Lyn-macOS.zip` next to it. To try Lyn without making the app, run it straight from Cargo:
+`bundle.sh` makes a release build and puts `dist/Lyn.app` and `dist/Lyn-macOS.zip` next to it. `LYN_UNIVERSAL=1 ./scripts/bundle.sh` builds one app for both Apple Silicon and Intel Macs (it needs `rustup target add x86_64-apple-darwin`). To try Lyn without making the app, run it straight from Cargo:
 
 ```sh
 cargo run --release -- --directory "$HOME"
@@ -81,8 +87,10 @@ What changed recently is in [CHANGELOG.md](CHANGELOG.md).
 
 
 - Real login shells, normal shell configuration, Ctrl-C/Ctrl-D, Tab completion, vim, alternate-screen applications, ANSI/256/truecolor output, wide characters and combining marks.
-- Automatic workspace restoration: tabs, each pane’s folder, split proportions, active tab/pane, custom names, and color dots survive quitting. Fresh shells start in the saved folders; running programs and scrollback are not restored.
+- Shells survive Lyn. Each pane's shell runs in `lyn-host`, a small process Lyn starts beside itself, so quitting, crashing or updating Lyn doesn't end your shells or the programs in them. The next Lyn reattaches every pane and replays the last 4 MB of its output, so scrollback and running programs such as Claude Code come back. Closing a pane ends its shell; a shell no Lyn reattaches to within 10 minutes is ended, and the host leaves when it has none. Set `LYN_NO_HOST=1` to run shells inside Lyn as before.
+- Automatic workspace restoration: tabs, each pane’s folder, split proportions, active tab/pane, custom names, and color dots survive quitting. Panes whose shells the host still has are reattached; others start fresh in their saved folders.
 - Project workspace files. Shell › Save Workspace As… (⌘⇧S) saves the window's tabs, names, colors, splits and folders to a file such as `familio.lyn-workspace`, at the top of the project's repository by default. Double-click it in Finder to open those tabs in Lyn; Shell › Open Workspace… (⌘O) does the same. If Lyn isn't running, the window holds just that workspace. If it is, the tabs open after the ones already there, and a workspace that is already open is shown instead of being opened twice. If a file can't be read, Lyn says why and leaves the window as it was. See [Workspace files](#workspace-files).
+- More than one window: Shell › New Window (⌘N), or right-click a tab › Move Tab to New Window to take it and its running shells along. All windows and their tabs are saved with the workspace.
 - Tabs and up to 32 nested split panes per tab. Split the focused pane right or below from the keyboard or the pane's header. A row or column you haven't resized stays even as panes come and go; once you drag a divider, Lyn keeps your sizes.
 - Pane zoom: ⌘⇧↩, the header's zoom button or Window › Zoom Pane fills the tab with one pane and restores the layout underneath.
 - Real program icons in tabs and pane headers. Lyn takes the icon of the app bundle a program lives in, then `~/Library/Application Support/Lyn/icons/<program>.png`, then an installed app with the program's name (`claude` gets Claude.app's icon). Drop a PNG named after any other program into that folder to give it an icon. Icons are read once per program, so a new one shows after a restart.
@@ -93,14 +101,20 @@ What changed recently is in [CHANGELOG.md](CHANGELOG.md).
 - Cancellable background scrollback search, including matches across soft-wrapped lines and history outside the viewport. Results refresh as output changes and are capped at the 2,000 most recent matches. Queries are limited to 4,096 characters.
 - Mouse selection, double-click word selection, triple-click line selection, clipboard copy/paste, wheel scrolling, SGR/legacy/UTF-8 mouse reporting with left, middle, right buttons and modifiers, and Shift to select instead of sending mouse input to applications.
 - ⌘-click HTTP(S) OSC 8 links, modified function keys and navigation keys.
+- The Kitty keyboard protocol (disambiguated keys), for programs that ask for it: Shift-Return, Ctrl-I versus Tab, Escape and modified keys arrive as CSI u sequences. Lyn turns it off again when the shell prompt returns.
 - Bracketed paste, with a preview before multi-line paste into programs that haven't enabled it. Pasting is capped at 1 MiB.
 - Drag and drop: files dropped on the window are typed into the active pane as shell-escaped paths, so tools like Claude Code can attach them.
 - A git pane on ⌘G: [gitglance](https://github.com/theill/gitglance) for the focused pane's repository opens on the right, with its pending changes, unpushed and incoming commits, and commit, push and pull. When that shell `cd`s into another repository, the pane switches to it. Esc in gitglance or ⌘G again closes it, and it isn't saved with the workspace. It needs gitglance 0.3 or newer, found through your login shell's PATH; without it, the pane says how to install it.
-- System Menlo terminal text, San Francisco interface text, system Unicode fallback, steady cursor, command palette, and native SwiftUI Settings.
+- Images: iTerm2's inline image protocol (OSC 1337 File, used by `imgcat` and many preview tools), with `width`/`height` in cells, pixels, percent or `auto`. Images sit in the scrollback and scroll with the text.
+- Colour emoji (Apple Color Emoji), including flags and joined sequences such as 👩‍💻.
+- Choose the terminal font with `font_family = "JetBrains Mono"` (or any installed family) in `~/Library/Application Support/Lyn/config.toml`; Lyn finds it in your, the system's and Terminal's font folders and uses Menlo otherwise.
+- System Menlo terminal text by default, San Francisco interface text, system Unicode fallback, steady cursor, command palette, and native SwiftUI Settings.
 - A native macOS menu bar with Shell, Edit, View and Window menus. Every Lyn command is there with its shortcut, alongside the standard Hide, Minimize, Zoom, Full Screen and window list.
 - Light and dark appearance. By default Lyn follows macOS, including automatic switching during the day; Settings can pin Light or Dark. Programs that ask for the terminal's colors (OSC 10/11) get the current palette.
-- The bell. When a program rings it (BEL) in a pane you aren't looking at, the tab and pane show a small dot until you look. While Lyn is in the background, the Dock icon bounces once.
+- The bell and notifications. When a program rings the bell in a pane you aren't looking at, the tab and pane show a small dot until you look, and while Lyn is in the background the Dock icon bounces once. When a program asks for a notification (OSC 9 as iTerm2 takes it, OSC 777 notify as Ghostty and urxvt take it, or Kitty's OSC 99), or a command that ran 10 seconds or more finishes out of sight, Lyn posts a macOS notification; clicking it shows that pane. Point Claude Code at it with `/config` › notifications › iTerm2 (OSC 9).
 - Window size in pixels: the PTY and CSI 14 t report the real cell size in device pixels, for programs that size images or layouts by pixels.
+
+Other shells: Lyn also reads the standard OSC 133 prompt and command marks and OSC 7 folder reports, which fish 4 sends by itself and many prompt tools and remote shells send too, so the journal, pane names and long-command notifications work there. For bash, add `[[ $TERM_PROGRAM == Lyn ]] && source "$HOME/Library/Application Support/Lyn/shell/lyn.bash"` to `~/.bashrc`.
 
 The command journal is local to each pane and kept only in memory. Your shell may independently persist its own history. Shell integration uses files in `~/Library/Application Support/Lyn/shell`; it sources your existing zsh startup files and does not edit them. Other shells work as terminals without the journal. SSH sessions do not automatically install remote integration.
 
@@ -130,6 +144,7 @@ Every key is optional. A tab without a name is titled after its folder, and a mi
 | Shortcut | Action |
 | --- | --- |
 | ⌘T | New tab, inheriting the current directory |
+| ⌘N | New window |
 | ⌘O | Open a workspace file |
 | ⌘⇧S | Save the window's tabs as a workspace file |
 | ⌘⇧R | Rename tab and choose its color |
@@ -189,9 +204,11 @@ Tests cover parser behavior, input routing, scrollback bounds, real PTY executio
 
 This is a working 0.3 release. A reproducible comparison against Lyn 0.1 and Ghostty 1.4 is recorded in [PERFORMANCE.md](docs/PERFORMANCE.md), including startup readiness, PTY response times, RSS, and physical footprint. Superiority over both Ghostty and Warp has **not** been established. Warp access was blocked by the Computer Use tool; a separate user-run probe supplied one exploratory memory/PTY result at a different grid size. Warp startup and real key-to-visible-pixel latency remain unmeasured.
 
-Still missing: Kitty graphics/keyboard protocol, Sixel, rich emoji, comprehensive complex-script shaping, full terminal-content accessibility, restoring running programs and scrollback, and exhaustive keyboard/mouse compatibility coverage. IME commit/preedit plumbing exists, but needs native input-method validation.
+Still missing: Kitty graphics protocol and Sixel (Lyn shows images through iTerm2's inline image protocol), comprehensive complex-script shaping, full terminal-content accessibility, and exhaustive keyboard/mouse compatibility coverage. IME commit/preedit plumbing exists, but needs native input-method validation.
 
 The terminal core is [Alacritty Terminal](https://docs.rs/alacritty_terminal/0.26.0/alacritty_terminal/), PTYs use [portable-pty](https://docs.rs/portable-pty/0.9.0/portable_pty/), and the UI uses [egui/eframe](https://docs.rs/eframe/0.33.3/eframe/). Upstream notices are included in the app's Resources/Licenses directory. Lyn's source is MIT licensed.
+
+Scripted runs: start Lyn with `LYN_DRIVE=<script>` and it plays the script against its own window, one step per line: `wait <ms>`, `key cmd+d` (cmd, shift, alt, ctrl plus a key), `text <words>` typed into the focused pane, `shot <file.png>` for a screenshot, and `quit`. `./scripts/smoke.sh` uses this to split, move focus, open a tab and run a command in a throwaway home, and checks every screenshot was taken. CI (`.github/workflows/ci.yml`) runs formatting, clippy, the tests, the native checks and the smoke test on every push.
 
 Native Settings, command-palette and menu-bar regression checks (mock persistence; no user settings changed): `./scripts/test-native-settings.sh`.
 

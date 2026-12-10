@@ -5,6 +5,11 @@ pub fn key_bytes(key: Key, m: Modifiers, mode: TermMode, option_as_alt: bool) ->
     if m.mac_cmd {
         return None;
     }
+    if mode.intersects(TermMode::DISAMBIGUATE_ESC_CODES | TermMode::REPORT_ALL_KEYS_AS_ESC)
+        && let Some(bytes) = kitty_key(key, m, mode, option_as_alt)
+    {
+        return Some(bytes);
+    }
     let modifier = 1 + u8::from(m.shift) + 2 * u8::from(m.alt) + 4 * u8::from(m.ctrl);
     let arrow = match key {
         Key::ArrowUp => Some('A'),
@@ -120,6 +125,64 @@ pub fn key_bytes(key: Key, m: Modifiers, mode: TermMode, option_as_alt: bool) ->
     };
     Some(sequence.to_vec())
 }
+/// A key in the Kitty keyboard protocol (CSI u), for programs that turned it on. Keys
+/// it leaves to their legacy encoding, and plain text, come back as `None`.
+fn kitty_key(key: Key, m: Modifiers, mode: TermMode, option_as_alt: bool) -> Option<Vec<u8>> {
+    let alt = m.alt && option_as_alt;
+    let modifier = 1 + u8::from(m.shift) + 2 * u8::from(alt) + 4 * u8::from(m.ctrl);
+    let csi_u = |code: u32| {
+        if modifier > 1 {
+            format!("\x1b[{code};{modifier}u").into_bytes()
+        } else {
+            format!("\x1b[{code}u").into_bytes()
+        }
+    };
+    let all = mode.contains(TermMode::REPORT_ALL_KEYS_AS_ESC);
+    match key {
+        Key::Escape => return Some(csi_u(27)),
+        Key::Enter | Key::Tab | Key::Backspace if modifier > 1 || all => {
+            let code = match key {
+                Key::Enter => 13,
+                Key::Tab => 9,
+                _ => 127,
+            };
+            return Some(csi_u(code));
+        }
+        Key::F3 if modifier > 1 => return Some(format!("\x1b[13;{modifier}~").into_bytes()),
+        Key::F3 => return Some(b"\x1b[13~".to_vec()),
+        _ => {}
+    }
+    // Text keys with Ctrl or Alt: the unshifted character's code point and the modifiers.
+    if m.ctrl || alt {
+        let code = match key {
+            Key::Space => Some(' '),
+            Key::Minus => Some('-'),
+            Key::Equals => Some('='),
+            Key::OpenBracket => Some('['),
+            Key::CloseBracket => Some(']'),
+            Key::Backslash => Some('\\'),
+            Key::Semicolon => Some(';'),
+            Key::Quote => Some('\''),
+            Key::Comma => Some(','),
+            Key::Period => Some('.'),
+            Key::Slash => Some('/'),
+            Key::Backtick => Some('`'),
+            _ => {
+                let name = key.name();
+                let mut chars = name.chars();
+                match (chars.next(), chars.next()) {
+                    (Some(c), None) if c.is_ascii_alphanumeric() => Some(c.to_ascii_lowercase()),
+                    _ => None,
+                }
+            }
+        };
+        if let Some(c) = code {
+            return Some(csi_u(c as u32));
+        }
+    }
+    None
+}
+
 pub fn paste_bytes(text: &str, mode: TermMode) -> Vec<u8> {
     // Remove escape characters so pasted text cannot terminate bracketed paste early.
     let text = text
@@ -250,6 +313,38 @@ mod tests {
             b"\x1b "
         );
     }
+    #[test]
+    fn kitty_protocol_keys_when_a_program_asks_for_them() {
+        let kitty = TermMode::DISAMBIGUATE_ESC_CODES;
+        let shift = Modifiers {
+            shift: true,
+            ..Modifiers::NONE
+        };
+        let ctrl = Modifiers {
+            ctrl: true,
+            ..Modifiers::NONE
+        };
+        let key = |k, m| key_bytes(k, m, kitty, true);
+        // Shift-Return and Ctrl-I no longer collapse into Return and Tab.
+        assert_eq!(key(Key::Enter, shift).unwrap(), b"\x1b[13;2u");
+        assert_eq!(key(Key::Enter, Modifiers::NONE).unwrap(), b"\r");
+        assert_eq!(key(Key::I, ctrl).unwrap(), b"\x1b[105;5u");
+        assert_eq!(key(Key::Tab, Modifiers::NONE).unwrap(), b"\t");
+        assert_eq!(key(Key::Escape, Modifiers::NONE).unwrap(), b"\x1b[27u");
+        assert_eq!(key(Key::C, ctrl).unwrap(), b"\x1b[99;5u");
+        assert_eq!(key(Key::ArrowUp, shift).unwrap(), b"\x1b[1;2A");
+        // Plain text stays text; without the protocol nothing changes.
+        assert_eq!(key(Key::A, Modifiers::NONE), None);
+        assert_eq!(
+            key_bytes(Key::C, ctrl, TermMode::empty(), true).unwrap(),
+            vec![3]
+        );
+        assert_eq!(
+            key_bytes(Key::Enter, shift, TermMode::empty(), true).unwrap(),
+            b"\r"
+        );
+    }
+
     #[test]
     fn cursor_modes_and_modifiers() {
         assert_eq!(

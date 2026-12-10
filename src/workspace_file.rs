@@ -464,6 +464,7 @@ mod tests {
         let base = fs::canonicalize(&base).unwrap();
         let cwd = |p: &Path| p.to_string_lossy().into_owned();
         let workspace = Workspace {
+            windows: Vec::new(),
             version: 1,
             active: 0,
             tabs: vec![
@@ -474,6 +475,7 @@ mod tests {
                     panes: vec![SavedPane {
                         id: 1,
                         cwd: cwd(&base.join("api")),
+                        session: None,
                     }],
                     layout: Layout::Pane(1),
                     origin: None,
@@ -486,10 +488,12 @@ mod tests {
                         SavedPane {
                             id: 2,
                             cwd: cwd(&base),
+                            session: None,
                         },
                         SavedPane {
                             id: 3,
                             cwd: "/usr/bin".into(),
+                            session: None,
                         },
                     ],
                     layout: Layout::Split {

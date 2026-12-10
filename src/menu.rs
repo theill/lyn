@@ -72,6 +72,7 @@ const MENUS: &[Menu] = &[
         role: None,
         items: &[
             native("About Lyn", "orderFrontStandardAboutPanel:", "", NONE),
+            run("Check for Updates…", "", NONE, Action::CheckForUpdates),
             Item::Separator,
             run("Settings…", ",", CMD, Action::Preferences),
             Item::Separator,
@@ -89,6 +90,7 @@ const MENUS: &[Menu] = &[
         role: None,
         items: &[
             run("New Tab", "t", CMD, Action::NewTab),
+            run("New Window", "n", CMD, Action::NewWindow),
             Item::Separator,
             run("Open Workspace…", "o", CMD, Action::OpenWorkspace),
             run("Save Workspace As…", "s", CMD_SHIFT, Action::SaveWorkspace),
@@ -230,10 +232,18 @@ type Install = unsafe extern "C" fn(*const c_char, extern "C" fn(i32, *const c_c
 type SetAppearance = unsafe extern "C" fn(i32);
 type TitleBarDoubleClick = unsafe extern "C" fn();
 type ProgramIcon = unsafe extern "C" fn(*const c_char, *const c_char, i32, *mut u8) -> i32;
+type Notify = unsafe extern "C" fn(*const c_char, *const c_char, u64);
+type TakeClick = unsafe extern "C" fn() -> u64;
+type RenderEmoji = unsafe extern "C" fn(*const c_char, i32, i32, *mut u8) -> i32;
+type DecodeImage = unsafe extern "C" fn(*const u8, usize, i32, i32, *mut u8) -> i32;
 struct Library {
     set_appearance: SetAppearance,
     title_bar_double_click: TitleBarDoubleClick,
     program_icon: ProgramIcon,
+    notify: Notify,
+    take_click: TakeClick,
+    render_emoji: RenderEmoji,
+    decode_image: DecodeImage,
 }
 static LIBRARY: OnceLock<Library> = OnceLock::new();
 static ACTIONS: OnceLock<Vec<Action>> = OnceLock::new();
@@ -254,12 +264,33 @@ pub fn install(ctx: &egui::Context) -> Result<(), String> {
     let handle =
         crate::native_settings::open_library("libLynMenu.dylib", env!("LYN_MENU_LIBRARY"))?;
     // SAFETY: Symbols from our bundled library, whose C ABI is defined in native/Menu.swift.
-    let (install, set_appearance, title_bar_double_click, program_icon) = unsafe {
+    let (
+        install,
+        set_appearance,
+        title_bar_double_click,
+        program_icon,
+        notify,
+        take_click,
+        render_emoji,
+        decode_image,
+    ) = unsafe {
         let install = libc::dlsym(handle, c"lyn_menu_install".as_ptr());
         let appearance = libc::dlsym(handle, c"lyn_set_appearance".as_ptr());
         let double_click = libc::dlsym(handle, c"lyn_title_bar_double_click".as_ptr());
         let icon = libc::dlsym(handle, c"lyn_program_icon".as_ptr());
-        if install.is_null() || appearance.is_null() || double_click.is_null() || icon.is_null() {
+        let notify = libc::dlsym(handle, c"lyn_notify".as_ptr());
+        let take_click = libc::dlsym(handle, c"lyn_take_notification_click".as_ptr());
+        let emoji = libc::dlsym(handle, c"lyn_render_emoji".as_ptr());
+        let decode = libc::dlsym(handle, c"lyn_decode_image".as_ptr());
+        if install.is_null()
+            || appearance.is_null()
+            || double_click.is_null()
+            || icon.is_null()
+            || notify.is_null()
+            || take_click.is_null()
+            || emoji.is_null()
+            || decode.is_null()
+        {
             return Err("The menu library is missing its interface".into());
         }
         (
@@ -267,6 +298,10 @@ pub fn install(ctx: &egui::Context) -> Result<(), String> {
             std::mem::transmute::<*mut c_void, SetAppearance>(appearance),
             std::mem::transmute::<*mut c_void, TitleBarDoubleClick>(double_click),
             std::mem::transmute::<*mut c_void, ProgramIcon>(icon),
+            std::mem::transmute::<*mut c_void, Notify>(notify),
+            std::mem::transmute::<*mut c_void, TakeClick>(take_click),
+            std::mem::transmute::<*mut c_void, RenderEmoji>(emoji),
+            std::mem::transmute::<*mut c_void, DecodeImage>(decode),
         )
     };
     let (json, actions) = layout();
@@ -281,6 +316,10 @@ pub fn install(ctx: &egui::Context) -> Result<(), String> {
         set_appearance,
         title_bar_double_click,
         program_icon,
+        notify,
+        take_click,
+        render_emoji,
+        decode_image,
     });
     Ok(())
 }
@@ -344,6 +383,60 @@ pub fn program_icon(name: &str, path: &str, size: usize) -> Option<Vec<u8>> {
         )
     };
     (found != 0).then_some(pixels)
+}
+
+/// Posts a macOS notification for `pane`; clicking it brings Lyn forward on that pane.
+pub fn notify(title: &str, body: &str, pane: u64) {
+    let Some(library) = LIBRARY.get() else {
+        return;
+    };
+    let (Ok(title), Ok(body)) = (CString::new(title), CString::new(body)) else {
+        return;
+    };
+    // SAFETY: Main thread; Swift copies both strings before returning.
+    unsafe { (library.notify)(title.as_ptr(), body.as_ptr(), pane) }
+}
+
+/// `text` drawn in colour by Apple Color Emoji, `width`×`height` premultiplied RGBA.
+pub fn render_emoji(text: &str, width: usize, height: usize) -> Option<Vec<u8>> {
+    let library = LIBRARY.get()?;
+    let text = CString::new(text).ok()?;
+    let mut pixels = vec![0u8; width * height * 4];
+    // SAFETY: Main thread; Swift writes exactly width × height × 4 bytes into `pixels`.
+    let drawn = unsafe {
+        (library.render_emoji)(
+            text.as_ptr(),
+            width as i32,
+            height as i32,
+            pixels.as_mut_ptr(),
+        )
+    };
+    (drawn != 0).then_some(pixels)
+}
+
+/// An image's bytes decoded by macOS into `width`×`height` premultiplied RGBA.
+pub fn decode_image(bytes: &[u8], width: usize, height: usize) -> Option<Vec<u8>> {
+    let library = LIBRARY.get()?;
+    let mut pixels = vec![0u8; width * height * 4];
+    // SAFETY: Main thread; Swift reads `bytes` and writes exactly width × height × 4.
+    let drawn = unsafe {
+        (library.decode_image)(
+            bytes.as_ptr(),
+            bytes.len(),
+            width as i32,
+            height as i32,
+            pixels.as_mut_ptr(),
+        )
+    };
+    (drawn != 0).then_some(pixels)
+}
+
+/// The pane of a notification you clicked since the last call.
+pub fn take_notification_click() -> Option<u64> {
+    let library = LIBRARY.get()?;
+    // SAFETY: Main thread, no arguments.
+    let pane = unsafe { (library.take_click)() };
+    (pane != 0).then_some(pane)
 }
 
 pub fn title_bar_double_click() {

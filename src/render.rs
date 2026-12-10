@@ -1,6 +1,6 @@
 use crate::cell_graphics;
 use alacritty_terminal::{
-    grid::Scroll,
+    grid::{Dimensions, Scroll},
     index::{Column, Line, Point, Side},
     selection::{Selection, SelectionType},
     term::{TermMode, cell::Flags},
@@ -31,6 +31,8 @@ pub struct TerminalView {
     /// The palette the cached shapes were painted with.
     dark: bool,
     hyperlinks: Vec<(Rect, String)>,
+    /// Inline images decoded for this pane, by image id, at the pixel size drawn.
+    images: std::collections::HashMap<u64, ((usize, usize), Option<egui::TextureHandle>)>,
     /// The background the program running here paints: the default color it set
     /// (OSC 11), or the color it fills the whole screen with. The pane around the
     /// terminal takes it on, so a full-screen program fills its card edge to edge.
@@ -54,6 +56,7 @@ impl Default for TerminalView {
             pixels_per_point: 0.0,
             dark: theme::is_dark(),
             hyperlinks: Vec::new(),
+            images: std::collections::HashMap::new(),
             background: theme::p().background,
         }
     }
@@ -329,8 +332,9 @@ impl TerminalView {
     }
     fn rebuild(&mut self, ui: &egui::Ui, session: &Session, rect: Rect, cell: Vec2, font: FontId) {
         // Snapshot only the viewport; release the parser lock before font layout / painting.
-        let (cells, selection, cursor, offset, mode, colors) = {
+        let (cells, selection, cursor, offset, mode, colors, history) = {
             let term = session.terminal.lock();
+            let history = term.grid().history_size();
             let content = term.renderable_content();
             (
                 content
@@ -342,6 +346,7 @@ impl TerminalView {
                 content.display_offset,
                 content.mode,
                 *content.colors,
+                history,
             )
         };
         self.mode = mode;
@@ -401,6 +406,7 @@ impl TerminalView {
                 shapes.push(Shape::galley(pos + egui::vec2(0.0, y), galley, fg));
                 text.clear();
             };
+        let (joined, swallowed) = join_emoji(&cells);
         for (point, c) in cells {
             let row = point.line.0 + offset as i32;
             let pos = rect.min + egui::vec2(point.column.0 as f32 * cell.x, row as f32 * cell.y);
@@ -447,6 +453,28 @@ impl TerminalView {
             if c.flags
                 .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
             {
+                continue;
+            }
+            // Colour emoji, which the text engine would draw as outlines or not at all.
+            if swallowed.contains(&(point.line.0, point.column.0)) {
+                // Part of the emoji drawn from an earlier cell.
+                continue;
+            }
+            let (emoji, columns) = joined
+                .get(&(point.line.0, point.column.0))
+                .cloned()
+                .unwrap_or_else(|| (cell_text(&c), cell_columns(&c)));
+            if !c.flags.contains(Flags::HIDDEN)
+                && let Some(texture) = emoji_texture(ui, &emoji, columns, cell, ppp)
+            {
+                flush(&mut run, run_pos, run_fg, run_flags, &mut self.shapes);
+                next_column = usize::MAX;
+                self.shapes.push(Shape::image(
+                    texture,
+                    Rect::from_min_size(pos, egui::vec2(cell.x * columns as f32, cell.y)),
+                    Rect::from_min_max(Pos2::ZERO, egui::pos2(1.0, 1.0)),
+                    Color32::WHITE,
+                ));
                 continue;
             }
             if let Some(g) = (!c.flags.contains(Flags::HIDDEN) && c.zerowidth().is_none())
@@ -498,6 +526,62 @@ impl TerminalView {
             }
         }
         flush(&mut run, run_pos, run_fg, run_flags, &mut self.shapes);
+        self.draw_images(ui, session, rect, cell, ppp, history, offset);
+    }
+    /// Inline images over the text, each at its line of the scrollback, scaled into the
+    /// cells it covers with its proportions kept.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_images(
+        &mut self,
+        ui: &egui::Ui,
+        session: &Session,
+        rect: Rect,
+        cell: Vec2,
+        ppp: f32,
+        history: usize,
+        offset: usize,
+    ) {
+        let images = session.metadata.lock().images.clone();
+        self.images
+            .retain(|id, _| images.iter().any(|i| i.id == *id));
+        let top = history as i64 - offset as i64;
+        let rows = session.size().rows as i64;
+        for image in images {
+            let row = image.line - top;
+            if row >= rows || row + image.rows as i64 <= 0 {
+                continue;
+            }
+            let area = egui::vec2(cell.x * image.columns as f32, cell.y * image.rows as f32);
+            let scale = (area.x / image.width as f32).min(area.y / image.height as f32);
+            let size = egui::vec2(image.width as f32, image.height as f32) * scale;
+            let pixels = (
+                ((size.x * ppp).round() as usize).max(1),
+                ((size.y * ppp).round() as usize).max(1),
+            );
+            let entry = self.images.entry(image.id).or_insert((pixels, None));
+            if entry.0 != pixels || entry.1.is_none() {
+                if !crate::menu::icons_ready() {
+                    continue;
+                }
+                entry.0 = pixels;
+                entry.1 = crate::menu::decode_image(&image.data, pixels.0, pixels.1).map(|rgba| {
+                    ui.ctx().load_texture(
+                        format!("inline-image-{}", image.id),
+                        egui::ColorImage::from_rgba_premultiplied([pixels.0, pixels.1], &rgba),
+                        egui::TextureOptions::LINEAR,
+                    )
+                });
+            }
+            if let Some(texture) = &entry.1 {
+                let min = rect.min + egui::vec2(image.column as f32 * cell.x, row as f32 * cell.y);
+                self.shapes.push(Shape::image(
+                    texture.id(),
+                    Rect::from_min_size(min, size),
+                    Rect::from_min_max(Pos2::ZERO, egui::pos2(1.0, 1.0)),
+                    Color32::WHITE,
+                ));
+            }
+        }
     }
 }
 /// The color a program paints the whole screen with: the default background it set
@@ -542,6 +626,123 @@ fn screen_background(
         return first.unwrap_or(theme::p().background);
     }
     theme::p().background
+}
+type Cell = alacritty_terminal::term::cell::Cell;
+/// Emoji spanning cells, by their first cell's line and column: text and width.
+type JoinedEmoji = std::collections::HashMap<(i32, usize), (String, usize)>;
+
+fn cell_text(cell: &Cell) -> String {
+    let mut text = String::from(cell.c);
+    text.extend(cell.zerowidth().unwrap_or(&[]));
+    text
+}
+fn cell_columns(cell: &Cell) -> usize {
+    if cell.flags.contains(Flags::WIDE_CHAR) {
+        2
+    } else {
+        1
+    }
+}
+fn regional_indicator(c: char) -> bool {
+    matches!(c as u32, 0x1F1E6..=0x1F1FF)
+}
+
+/// Emoji that span cells: a flag is two regional-indicator letters in neighbouring
+/// cells, and a joined sequence (👩‍💻) keeps its joiner on one cell and the next emoji
+/// in the cell after. Returns each such emoji's text and width by its first cell, and
+/// the cells it swallows.
+fn join_emoji(cells: &[(Point, Cell)]) -> (JoinedEmoji, std::collections::HashSet<(i32, usize)>) {
+    let key = |p: &Point| (p.line.0, p.column.0);
+    let mut joined = std::collections::HashMap::new();
+    let mut swallowed = std::collections::HashSet::new();
+    let next = |from: usize, line: Line| {
+        cells[from + 1..]
+            .iter()
+            .enumerate()
+            .take_while(|(_, (p, _))| p.line == line)
+            .find(|(_, (_, c))| !c.flags.contains(Flags::WIDE_CHAR_SPACER))
+            .map(|(offset, _)| from + 1 + offset)
+    };
+    for (index, (point, cell)) in cells.iter().enumerate() {
+        if swallowed.contains(&key(point)) {
+            continue;
+        }
+        let mut text = cell_text(cell);
+        let mut columns = cell_columns(cell);
+        let mut last = index;
+        if regional_indicator(cell.c)
+            && cell.zerowidth().is_none()
+            && let Some(other) = next(last, point.line)
+            && regional_indicator(cells[other].1.c)
+        {
+            text.push(cells[other].1.c);
+            columns += cell_columns(&cells[other].1);
+            swallowed.insert(key(&cells[other].0));
+            last = other;
+        }
+        while text.ends_with('\u{200D}') {
+            let Some(other) = next(last, point.line) else {
+                break;
+            };
+            text.push_str(&cell_text(&cells[other].1));
+            columns += cell_columns(&cells[other].1);
+            swallowed.insert(key(&cells[other].0));
+            last = other;
+        }
+        if last != index {
+            joined.insert(key(point), (text, columns));
+        }
+    }
+    (joined, swallowed)
+}
+
+/// Whether text is an emoji the text engine can't colour: pictographs and flags, and
+/// anything carrying the emoji variation selector (U+FE0F).
+fn is_emoji(text: &str) -> bool {
+    text.chars()
+        .next()
+        .is_some_and(|c| matches!(c as u32, 0x1F000..=0x1FAFF))
+        || text.contains('\u{FE0F}')
+}
+
+/// The colour image of an emoji spanning `columns` cells, drawn once by Apple Color
+/// Emoji and kept, or `None` for anything else.
+fn emoji_texture(
+    ui: &egui::Ui,
+    text: &str,
+    columns: usize,
+    size: Vec2,
+    ppp: f32,
+) -> Option<egui::TextureId> {
+    // Before the native library loads (just after the first frame), don't remember a
+    // miss: the next rebuild draws it.
+    if !is_emoji(text) || !crate::menu::icons_ready() {
+        return None;
+    }
+    let width = (size.x * columns as f32 * ppp).round() as usize;
+    let height = (size.y * ppp).round() as usize;
+    type Cache = std::sync::Arc<
+        parking_lot::Mutex<
+            std::collections::HashMap<(String, usize, usize), Option<egui::TextureHandle>>,
+        >,
+    >;
+    let cache: Cache = ui.ctx().data_mut(|d| {
+        d.get_temp_mut_or_default::<Cache>(egui::Id::new("lyn-emoji"))
+            .clone()
+    });
+    let mut cache = cache.lock();
+    cache
+        .entry((text.to_owned(), width, height))
+        .or_insert_with(|| {
+            let pixels = crate::menu::render_emoji(text, width, height)?;
+            Some(ui.ctx().load_texture(
+                format!("emoji-{text}-{width}x{height}"),
+                egui::ColorImage::from_rgba_premultiplied([width, height], &pixels),
+                egui::TextureOptions::LINEAR,
+            ))
+        })
+        .as_ref()
+        .map(|texture| texture.id())
 }
 fn coords(pos: Pos2, rect: Rect, cell: Vec2, size: Size) -> (usize, usize) {
     let col = ((pos.x - rect.left()) / cell.x).floor().max(0.0) as usize;

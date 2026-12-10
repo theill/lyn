@@ -160,6 +160,8 @@ extern "C" fn save(
         show_history: history != 0,
         option_as_alt: alt != 0,
         appearance,
+        // Not in the Settings window yet: keep what config.toml says.
+        font_family: Settings::load().map(|s| s.font_family).unwrap_or_default(),
     };
     if settings.save().is_err() {
         return 0;

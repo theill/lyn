@@ -4,6 +4,19 @@ All notable changes to Lyn. Dates are when the change landed on `main`.
 
 ## Unreleased
 
+- Lyn › Check for Updates… finds a newer release on GitHub when you ask, and installs it on your OK: downloaded, checked against Lyn's Developer ID team and Gatekeeper, swapped in, restarted, shells kept. It reaches a private repository through the GitHub CLI.
+- Universal builds: `LYN_UNIVERSAL=1 ./scripts/bundle.sh` makes one app for Apple Silicon and Intel Macs.
+- A Homebrew cask (`packaging/homebrew/lyn.rb`) and `scripts/cask.sh` to point it at each release, ready for a tap once the repository is public.
+- Images in the terminal: iTerm2's inline image protocol (OSC 1337 File, as `imgcat` and many preview tools send). macOS decodes the image (PNG, JPEG, GIF, HEIC…), Lyn makes room for it at the cursor, and it scrolls with the text and comes back when the host replays a session. ⌘K clears images with the scrollback.
+- Colour emoji, drawn by Apple Color Emoji in place of the outline glyphs, including flags and joined sequences such as 👩‍💻 that span cells. Symbols such as ✓ stay text unless they ask for emoji presentation.
+- `font_family` in `config.toml` picks the terminal font by name ("JetBrains Mono", "SF Mono"), found in your, the system's and Terminal's font folders; Menlo otherwise.
+- More windows. Shell › New Window (⌘N) opens another window with its own tabs, and a tab's right-click menu can move it, running shells and all, to a new window. Every window and its tabs are saved and come back with the workspace.
+- Shell integration beyond zsh: Lyn reads the standard OSC 133 prompt and command marks and OSC 7 folder reports (fish 4 sends them by itself), and ships `lyn.bash` for bash. A pane whose shell doesn't send the command line is named after the program the kernel reports in the foreground.
+- Notifications when a pane needs you. Programs that ask for one (OSC 9, OSC 777 notify, OSC 99, as Claude Code and others send) and commands that run 10 seconds or more and finish out of sight become macOS notifications, and their tab gets a dot. Clicking a notification brings Lyn forward on that pane.
+- The Kitty keyboard protocol. Programs that ask for it (Claude Code, Neovim, Helix and others) get keys that legacy encodings merge, such as Shift-Return and Ctrl-I versus Tab, as CSI u sequences. When the shell's prompt comes back, Lyn turns the protocol off again, so a program that dies without doing so can't leave Ctrl-C broken.
+- Shells survive Lyn. A small `lyn-host` process, shipped beside Lyn and started on demand, runs each pane's shell, so quitting, crashing or updating Lyn no longer ends them. The next Lyn reattaches each pane and replays its last 4 MB of output; closing a pane still ends its shell, and a shell nobody reattaches to within 10 minutes is ended.
+- `LYN_DRIVE=<script>` plays keys, typed text, waits and screenshots against Lyn's own window, for checking interactions without a person at the keyboard. `scripts/smoke.sh` uses it, and a GitHub Actions workflow runs formatting, clippy, the tests, the native checks and the smoke test on every push.
+- The app code is split into modules (actions, chrome, dialogs, header, icons, journal, panes, search), so `app.rs` is half its former size.
 - New pane header buttons: split right and split below tint the half that becomes the new pane, zoom is four corner brackets that turn inward to restore, and all of them rest in a lighter grey that darkens on hover.
 - A tab's icon stack shows each pane's own icon: the focused pane in front, then the panes after it in layout order, wrapping round, the way ⌘⌥→ visits them. Before, the cards behind the front one were blank.
 - App icons are drawn whole on wide, rounded tiles the same shape as the terminal tile; the rest of the tile takes the icon's own background color.

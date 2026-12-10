@@ -1,11 +1,14 @@
 mod app;
 mod cell_graphics;
 mod documents;
+mod driver;
 mod layout;
 mod menu;
 mod native_settings;
+mod png;
 mod render;
 mod tab_style;
+mod updater;
 mod workspace;
 mod workspace_file;
 use eframe::egui;

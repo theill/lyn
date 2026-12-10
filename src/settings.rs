@@ -37,6 +37,9 @@ pub struct Settings {
     pub show_history: bool,
     pub option_as_alt: bool,
     pub appearance: Appearance,
+    /// The terminal font by family name, such as "JetBrains Mono" or "SF Mono"; empty
+    /// for Menlo. Found in the user's, the system's and Terminal's font folders.
+    pub font_family: String,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -47,6 +50,7 @@ impl Default for Settings {
             show_history: true,
             option_as_alt: false,
             appearance: Appearance::System,
+            font_family: String::new(),
         }
     }
 }

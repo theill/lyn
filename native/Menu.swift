@@ -1,5 +1,6 @@
 import AppKit
 import UniformTypeIdentifiers
+import UserNotifications
 
 // The macOS menu bar. AppKit only, so loading it at startup doesn't bring in SwiftUI.
 // Rust describes the menus (src/menu.rs); the actions stay in Rust's dispatcher.
@@ -326,4 +327,111 @@ private func findProgramIcon(name: String, path: String) -> NSImage? {
         }
     }
     return nil
+}
+
+/// Notifications for panes that need you: a program asked for one, or a long command
+/// finished while you were elsewhere. Clicking one brings Lyn forward on that pane.
+final class NotificationRelay: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = NotificationRelay()
+    /// The pane of the last notification clicked, for Rust to pick up; 0 when none.
+    var clickedPane: UInt64 = 0
+    var authorized: Bool?
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
+    }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        if let pane = response.notification.request.content.userInfo["pane"] as? String, let id = UInt64(pane) {
+            DispatchQueue.main.async {
+                self.clickedPane = id
+                NSApp.activate(ignoringOtherApps: true)
+            }
+        }
+        completionHandler()
+    }
+}
+
+@_cdecl("lyn_notify")
+public func notify(_ title: UnsafePointer<CChar>, _ body: UnsafePointer<CChar>, _ pane: UInt64) {
+    // Only a bundled app may post notifications; a bare binary would crash here.
+    guard Bundle.main.bundleIdentifier != nil else { return }
+    let title = String(cString: title), body = String(cString: body)
+    let center = UNUserNotificationCenter.current()
+    center.delegate = NotificationRelay.shared
+    let post = {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        content.userInfo = ["pane": String(pane)]
+        center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+    }
+    if NotificationRelay.shared.authorized == true {
+        post()
+        return
+    }
+    center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+        DispatchQueue.main.async { NotificationRelay.shared.authorized = granted }
+        if granted { post() }
+    }
+}
+
+@_cdecl("lyn_take_notification_click")
+public func takeNotificationClick() -> UInt64 {
+    precondition(Thread.isMainThread)
+    let pane = NotificationRelay.shared.clickedPane
+    NotificationRelay.shared.clickedPane = 0
+    return pane
+}
+
+/// Draws `text` (an emoji, or an emoji sequence) with Apple Color Emoji into `out` as
+/// `width`×`height` premultiplied RGBA pixels, centred, for the terminal to show in
+/// place of a glyph its own text engine can't colour. Returns 0 if nothing was drawn.
+@_cdecl("lyn_render_emoji")
+public func renderEmoji(_ text: UnsafePointer<CChar>, _ width: Int32, _ height: Int32,
+                        _ out: UnsafeMutablePointer<UInt8>) -> Int32 {
+    precondition(Thread.isMainThread)
+    let (w, h) = (Int(width), Int(height))
+    guard w > 0, h > 0,
+          let rep = NSBitmapImageRep(
+              bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8,
+              samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+              bytesPerRow: w * 4, bitsPerPixel: 32),
+          let context = NSGraphicsContext(bitmapImageRep: rep),
+          let font = NSFont(name: "Apple Color Emoji", size: CGFloat(min(h, w)) * 0.8)
+    else { return 0 }
+    let string = NSAttributedString(string: String(cString: text), attributes: [.font: font])
+    let size = string.size()
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = context
+    string.draw(at: NSPoint(x: (CGFloat(w) - size.width) / 2, y: (CGFloat(h) - size.height) / 2))
+    NSGraphicsContext.restoreGraphicsState()
+    guard let pixels = rep.bitmapData else { return 0 }
+    out.update(from: pixels, count: w * h * 4)
+    return 1
+}
+
+/// Decodes an image (PNG, JPEG, GIF, HEIC…) a program sent inline and draws it into
+/// `out` as `width`×`height` premultiplied RGBA pixels. Returns 0 if it can't be read.
+@_cdecl("lyn_decode_image")
+public func decodeImage(_ bytes: UnsafePointer<UInt8>, _ length: Int, _ width: Int32, _ height: Int32,
+                        _ out: UnsafeMutablePointer<UInt8>) -> Int32 {
+    precondition(Thread.isMainThread)
+    let (w, h) = (Int(width), Int(height))
+    guard w > 0, h > 0, let image = NSImage(data: Data(bytes: bytes, count: length)),
+          let rep = NSBitmapImageRep(
+              bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8,
+              samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+              bytesPerRow: w * 4, bitsPerPixel: 32),
+          let context = NSGraphicsContext(bitmapImageRep: rep)
+    else { return 0 }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = context
+    context.imageInterpolation = .high
+    image.draw(in: NSRect(x: 0, y: 0, width: w, height: h), from: .zero, operation: .copy, fraction: 1)
+    NSGraphicsContext.restoreGraphicsState()
+    guard let pixels = rep.bitmapData else { return 0 }
+    out.update(from: pixels, count: w * h * 4)
+    return 1
 }

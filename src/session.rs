@@ -67,6 +67,46 @@ pub struct Metadata {
     pub error: Option<String>,
     /// A program rang the bell (BEL) since the UI last looked.
     pub bell: bool,
+    /// Notifications programs asked for (OSC 9, OSC 777 notify, OSC 99) since the UI
+    /// last looked.
+    pub notices: Vec<Notice>,
+    /// A command that finished since the UI last looked, for telling you about long ones.
+    pub finished: Option<CommandRecord>,
+    /// Inline images (iTerm2's OSC 1337 File), anchored to lines of the scrollback.
+    pub images: Vec<PlacedImage>,
+    next_image: u64,
+}
+/// An image a program showed in the terminal, and the cells it covers.
+#[derive(Clone, Debug)]
+pub struct PlacedImage {
+    pub id: u64,
+    /// Its top line, counted from the start of the scrollback (history lines plus the
+    /// screen line), so it scrolls with the text around it.
+    pub line: i64,
+    pub column: usize,
+    pub columns: usize,
+    pub rows: usize,
+    /// The image's own size in pixels, and its encoded bytes (PNG, JPEG, GIF…).
+    pub width: u32,
+    pub height: u32,
+    pub data: Arc<Vec<u8>>,
+}
+/// At most this many images are kept per pane, oldest dropped first.
+const MAX_IMAGES: usize = 64;
+/// A notification a program asked the terminal to show.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Notice {
+    pub title: String,
+    pub body: String,
+}
+/// Text from a program's output, made safe and short enough for a notification.
+fn notice_text(text: &str, limit: usize) -> String {
+    text.chars()
+        .filter(|c| !c.is_control())
+        .take(limit)
+        .collect::<String>()
+        .trim()
+        .to_owned()
 }
 /// Bounded OSC observer. Parsing state survives arbitrary PTY read boundaries.
 #[derive(Default)]
@@ -76,6 +116,11 @@ pub struct ShellObserver {
     output: Vec<u8>,
     recording: bool,
     output_truncated: bool,
+    /// The shell's prompt came back since this was last cleared.
+    pub prompt_returned: bool,
+    /// Inline images that ended in the bytes last given to `advance`: where each ended
+    /// in them, its arguments and its decoded bytes.
+    pub images: Vec<(usize, String, Vec<u8>)>,
 }
 impl ShellObserver {
     pub fn advance(&mut self, bytes: &[u8], meta: &mut Metadata) {
@@ -107,12 +152,18 @@ impl ShellObserver {
                 (1, 0x1b) => {}
                 (1, _) => self.state = 0,
                 (2, 0x07) | (3, b'\\') => {
-                    self.finish(meta);
+                    self.finish(meta, index);
                     self.state = 0;
                 }
                 (2, 0x1b) => self.state = 3,
                 (2, _) => {
-                    if self.data.len() < 16_384 {
+                    // Inline images may be megabytes of base64; everything else is small.
+                    let limit = if self.data.starts_with(b"1337;File=") {
+                        48 << 20
+                    } else {
+                        16_384
+                    };
+                    if self.data.len() < limit {
                         self.data.push(byte);
                     } else {
                         self.state = 4;
@@ -131,10 +182,83 @@ impl ShellObserver {
             }
         }
     }
-    fn finish(&mut self, meta: &mut Metadata) {
-        let Ok(text) = std::str::from_utf8(&self.data) else {
+    fn finish(&mut self, meta: &mut Metadata, end: usize) {
+        let data = std::mem::take(&mut self.data);
+        if let Some(rest) = data.strip_prefix(b"1337;File=") {
+            if let Some(colon) = rest.iter().position(|&b| b == b':')
+                && let Some(bytes) = base64_decode(&rest[colon + 1..])
+            {
+                let args = String::from_utf8_lossy(&rest[..colon]).into_owned();
+                self.images.push((end, args, bytes));
+            }
+            return;
+        }
+        let Ok(text) = std::str::from_utf8(&data) else {
             return;
         };
+        // Notifications: iTerm2's OSC 9 (but not ConEmu's OSC 9;4 progress), Kitty's OSC 99
+        // and the OSC 777 notify that urxvt and Ghostty use.
+        let notice = if let Some(body) = text.strip_prefix("9;") {
+            (!body.starts_with("4;")).then(|| Notice {
+                title: String::new(),
+                body: notice_text(body, 300),
+            })
+        } else if let Some(rest) = text.strip_prefix("99;") {
+            rest.split_once(';').map(|(_, body)| Notice {
+                title: String::new(),
+                body: notice_text(body, 300),
+            })
+        } else if let Some(rest) = text.strip_prefix("777;notify;") {
+            let (title, body) = rest.split_once(';').unwrap_or((rest, ""));
+            Some(Notice {
+                title: notice_text(title, 120),
+                body: notice_text(body, 300),
+            })
+        } else {
+            None
+        };
+        if let Some(notice) = notice {
+            if (!notice.title.is_empty() || !notice.body.is_empty()) && meta.notices.len() < 8 {
+                meta.notices.push(notice);
+            }
+            return;
+        }
+        // The standard marks other shells and tools send: OSC 7 for the folder, and
+        // OSC 133 (FinalTerm) for prompt and command. Lyn's own zsh hooks (OSC 777) win
+        // where both arrive, so a command isn't recorded twice.
+        if let Some(url) = text.strip_prefix("7;") {
+            if !meta.integrated
+                && let Some(path) = file_url_path(url)
+            {
+                meta.revision = meta.revision.wrapping_add(1);
+                meta.cwd = path;
+            }
+            return;
+        }
+        if let Some(mark) = text.strip_prefix("133;") {
+            if meta.integrated {
+                return;
+            }
+            let mut parts = mark.split(';');
+            match parts.next() {
+                Some("C") => {
+                    // Kitty's extension carries the command line; otherwise the pane is
+                    // named after the program in the foreground.
+                    let command = parts
+                        .find_map(|p| p.strip_prefix("cmdline="))
+                        .map(percent_decode)
+                        .unwrap_or_default();
+                    meta.revision = meta.revision.wrapping_add(1);
+                    self.command_started(&command, meta);
+                }
+                Some("D") => {
+                    meta.revision = meta.revision.wrapping_add(1);
+                    self.command_done(parts.next().unwrap_or(""), meta);
+                }
+                _ => {}
+            }
+            return;
+        }
         let Some(payload) = text.strip_prefix("777;") else {
             return;
         };
@@ -147,39 +271,218 @@ impl ShellObserver {
                 meta.cwd = value.to_owned();
                 meta.integrated = true;
             }
-            "command" => {
-                self.output.clear();
-                self.output_truncated = false;
-                self.recording = true;
-                if meta.commands.len() == 500 {
-                    meta.commands.pop_front();
-                }
-                meta.commands.push_back(CommandRecord {
-                    command: value.to_owned(),
-                    cwd: meta.cwd.clone(),
-                    started: Instant::now(),
-                    duration: None,
-                    exit_code: None,
-                    output: Arc::default(),
-                    output_truncated: false,
-                });
-            }
-            "done" => {
-                self.recording = false;
-                if let Some(last) = meta.commands.back_mut().filter(|c| c.duration.is_none()) {
-                    last.duration = Some(last.started.elapsed());
-                    last.exit_code = value.parse().ok();
-                    last.output = Arc::new(std::mem::take(&mut self.output));
-                    last.output_truncated = self.output_truncated;
-                }
-            }
+            "command" => self.command_started(value, meta),
+            "done" => self.command_done(value, meta),
             _ => {}
         }
     }
+    fn command_started(&mut self, command: &str, meta: &mut Metadata) {
+        self.output.clear();
+        self.output_truncated = false;
+        self.recording = true;
+        if meta.commands.len() == 500 {
+            meta.commands.pop_front();
+        }
+        meta.commands.push_back(CommandRecord {
+            command: command.to_owned(),
+            cwd: meta.cwd.clone(),
+            started: Instant::now(),
+            duration: None,
+            exit_code: None,
+            output: Arc::default(),
+            output_truncated: false,
+        });
+    }
+    fn command_done(&mut self, exit_code: &str, meta: &mut Metadata) {
+        self.recording = false;
+        self.prompt_returned = true;
+        if let Some(last) = meta.commands.back_mut().filter(|c| c.duration.is_none()) {
+            last.duration = Some(last.started.elapsed());
+            last.exit_code = exit_code.parse().ok();
+            last.output = Arc::new(std::mem::take(&mut self.output));
+            last.output_truncated = self.output_truncated;
+            let finished = last.clone();
+            meta.finished = Some(finished);
+        }
+    }
+}
+/// Places an inline image at the cursor and returns how many rows to move down past it.
+fn place_image(
+    term: &Mutex<Term<Listener>>,
+    meta: &Mutex<Metadata>,
+    size: Size,
+    cell: CellPixels,
+    args: &str,
+    bytes: Vec<u8>,
+) -> usize {
+    let arg = |key: &str| {
+        args.split(';')
+            .find_map(|pair| pair.strip_prefix(key)?.strip_prefix('='))
+    };
+    if arg("inline") != Some("1") {
+        return 0;
+    }
+    let Some((width, height)) = image_dimensions(&bytes) else {
+        return 0;
+    };
+    // Before the first layout the cell size is unknown; assume Menlo at 14 points.
+    let (cell_w, cell_h) = if cell.width > 0 && cell.height > 0 {
+        (f64::from(cell.width), f64::from(cell.height))
+    } else {
+        (17.0, 34.0)
+    };
+    let (screen_w, screen_h) = (size.columns as f64 * cell_w, size.rows as f64 * cell_h);
+    let length = |value: Option<&str>, cell: f64, whole: f64| -> Option<f64> {
+        let value = value.filter(|v| *v != "auto")?;
+        if let Some(px) = value.strip_suffix("px") {
+            px.parse().ok()
+        } else if let Some(percent) = value.strip_suffix('%') {
+            percent.parse::<f64>().ok().map(|p| whole * p / 100.0)
+        } else {
+            value.parse::<f64>().ok().map(|n| n * cell)
+        }
+    };
+    let (natural_w, natural_h) = (f64::from(width), f64::from(height));
+    let keep_aspect = arg("preserveAspectRatio") != Some("0");
+    let (mut w, mut h) = match (
+        length(arg("width"), cell_w, screen_w),
+        length(arg("height"), cell_h, screen_h),
+    ) {
+        (Some(w), Some(h)) => (w, h),
+        (Some(w), None) => (
+            w,
+            if keep_aspect {
+                w * natural_h / natural_w
+            } else {
+                natural_h
+            },
+        ),
+        (None, Some(h)) => (
+            if keep_aspect {
+                h * natural_w / natural_h
+            } else {
+                natural_w
+            },
+            h,
+        ),
+        (None, None) => (natural_w, natural_h),
+    };
+    // Never wider than the terminal, never taller than the screen.
+    let fit = (screen_w / w).min(screen_h / h).min(1.0);
+    w *= fit;
+    h *= fit;
+    let columns = (w / cell_w).ceil().max(1.0) as usize;
+    let rows = (h / cell_h).ceil().max(1.0) as usize;
+    let (line, column) = {
+        let term = term.lock();
+        let grid = term.grid();
+        (
+            grid.history_size() as i64 + i64::from(grid.cursor.point.line.0),
+            grid.cursor.point.column.0,
+        )
+    };
+    let mut meta = meta.lock();
+    let id = meta.next_image;
+    meta.next_image += 1;
+    if meta.images.len() >= MAX_IMAGES {
+        meta.images.remove(0);
+    }
+    meta.images.push(PlacedImage {
+        id,
+        line,
+        column,
+        columns,
+        rows,
+        width,
+        height,
+        data: Arc::new(bytes),
+    });
+    rows
+}
+/// The pixel size of a PNG, GIF or JPEG, read from its header.
+fn image_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+    let be16 = |at: usize| Some(u16::from_be_bytes(bytes.get(at..at + 2)?.try_into().ok()?));
+    let be32 = |at: usize| Some(u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Some((be32(16)?, be32(20)?)).filter(|(w, h)| *w > 0 && *h > 0);
+    }
+    if bytes.starts_with(b"GIF8") {
+        let le16 = |at: usize| Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?));
+        return Some((u32::from(le16(6)?), u32::from(le16(8)?)));
+    }
+    if bytes.starts_with(&[0xff, 0xd8]) {
+        let mut at = 2;
+        while at + 9 < bytes.len() {
+            if bytes[at] != 0xff {
+                return None;
+            }
+            let marker = bytes[at + 1];
+            let length = usize::from(be16(at + 2)?);
+            // Start of frame (baseline, progressive…), but not DHT, JPG or DAC.
+            if matches!(marker, 0xc0..=0xcf) && !matches!(marker, 0xc4 | 0xc8 | 0xcc) {
+                return Some((u32::from(be16(at + 7)?), u32::from(be16(at + 5)?)));
+            }
+            at += 2 + length;
+        }
+    }
+    None
+}
+fn base64_decode(text: &[u8]) -> Option<Vec<u8>> {
+    let value = |c: u8| match c {
+        b'A'..=b'Z' => Some(c - b'A'),
+        b'a'..=b'z' => Some(c - b'a' + 26),
+        b'0'..=b'9' => Some(c - b'0' + 52),
+        b'+' | b'-' => Some(62),
+        b'/' | b'_' => Some(63),
+        _ => None,
+    };
+    let mut out = Vec::with_capacity(text.len() * 3 / 4);
+    let (mut buffer, mut bits) = (0u32, 0);
+    for &c in text {
+        if c == b'=' || c.is_ascii_whitespace() {
+            continue;
+        }
+        buffer = (buffer << 6) | u32::from(value(c)?);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buffer >> bits) as u8);
+        }
+    }
+    Some(out)
+}
+/// The local path in an OSC 7 `file://host/path` URL.
+fn file_url_path(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("file://")?;
+    let path = &rest[rest.find('/')?..];
+    let path = percent_decode(path);
+    path.starts_with('/').then_some(path)
+}
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && let Some(byte) = text
+                .get(i + 1..i + 3)
+                .and_then(|hex| u8::from_str_radix(hex, 16).ok())
+        {
+            out.push(byte);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 #[derive(Clone)]
 pub struct Listener {
     tx: SyncSender<Vec<u8>>,
+    /// Set while kept output from the host is replayed: its questions were answered
+    /// when it first ran, and its bells already rang.
+    replaying: Arc<AtomicBool>,
     meta: Arc<Mutex<Metadata>>,
     size: Arc<Mutex<Size>>,
     cell: Arc<Mutex<CellPixels>>,
@@ -187,6 +490,12 @@ pub struct Listener {
 }
 impl EventListener for Listener {
     fn send_event(&self, event: Event) {
+        if self.replaying.load(Ordering::Relaxed) {
+            if let Event::Title(title) = event {
+                self.meta.lock().title = title;
+            }
+            return;
+        }
         let response = match event {
             Event::Title(title) => {
                 self.meta.lock().title = title;
@@ -241,8 +550,10 @@ pub struct Session {
     pub exited: Arc<AtomicBool>,
     pub bytes_read: Arc<AtomicU64>,
     tx: Option<SyncSender<Vec<u8>>>,
-    master: Box<dyn MasterPty + Send>,
-    child: Option<Box<dyn Child + Send + Sync>>,
+    pty: Pty,
+    /// After attaching, the first resize also tells the foreground program to redraw,
+    /// even when the size didn't change.
+    winch_pending: AtomicBool,
     stop_reader: UnixStream,
     size: Arc<Mutex<Size>>,
     cell: Arc<Mutex<CellPixels>>,
@@ -267,6 +578,7 @@ impl Session {
         ctx: egui::Context,
         script: Option<&str>,
     ) -> Result<Self, String> {
+        let spec = command_spec(settings, script)?;
         let size = Size {
             columns: 100,
             rows: 30,
@@ -274,57 +586,139 @@ impl Session {
         let pair = native_pty_system()
             .openpty(pty_size(size, CellPixels::default()))
             .map_err(|e| e.to_string())?;
-        let mut command = CommandBuilder::new(&settings.shell);
-        command.arg("-l");
-        if let Some(script) = script {
-            command.args(["-c", script]);
-        }
+        let mut command = CommandBuilder::new(&spec.program);
+        command.args(&spec.args);
         command.cwd(cwd);
-        command.env("TERM", "xterm-256color");
-        command.env("COLORTERM", "truecolor");
-        command.env("TERM_PROGRAM", "Lyn");
-        command.env("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION"));
-        if script.is_none()
-            && Path::new(&settings.shell)
-                .file_name()
-                .is_some_and(|s| s == "zsh")
-        {
-            let dir = install_shell()?;
-            command.env("LYN_SHELL_DIR", &dir);
-            command.env(
-                "LYN_USER_ZDOTDIR",
-                std::env::var_os("ZDOTDIR").unwrap_or_default(),
-            );
-            command.env("ZDOTDIR", dir);
+        for (key, value) in &spec.env {
+            command.env(key, value);
         }
         let child = pair
             .slave
             .spawn_command(command)
             .map_err(|e| format!("Cannot start {}: {e}", settings.shell))?;
         drop(pair.slave);
-        let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
-        let mut writer = pair.master.take_writer().map_err(|e| e.to_string())?;
+        let reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
+        let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
         let raw_fd = pair
             .master
             .as_raw_fd()
             .ok_or("PTY has no file descriptor")?;
         // Own the descriptor used by poll, so closing the view cannot race fd reuse.
-        let fd = unsafe { libc::dup(raw_fd) };
-        if fd < 0 {
-            return Err(std::io::Error::last_os_error().to_string());
+        let poll_fd = duplicate(raw_fd)?;
+        Self::start(
+            settings,
+            &cwd.display().to_string(),
+            ctx,
+            size,
+            Pty::Local {
+                master: pair.master,
+                child: Some(child),
+            },
+            reader,
+            writer,
+            poll_fd,
+            0,
+        )
+    }
+    /// Starts the shell in `lyn-host`, so it outlives this window, under the pane's
+    /// `id`. Without a host it runs here, as before.
+    pub fn spawn_hosted(
+        settings: &Settings,
+        cwd: &Path,
+        ctx: egui::Context,
+        id: &str,
+    ) -> Result<Self, String> {
+        let spec = command_spec(settings, None)?;
+        let request = crate::host::Request::Spawn {
+            protocol: crate::host::PROTOCOL,
+            id: id.to_owned(),
+            program: spec.program,
+            args: spec.args,
+            cwd: cwd.display().to_string(),
+            env: spec.env,
+            rows: 30,
+            cols: 100,
+        };
+        match crate::host::spawn(request) {
+            Ok(attached) => {
+                Self::from_attached(settings, &cwd.display().to_string(), ctx, id, attached)
+            }
+            Err(error) => {
+                eprintln!("Lyn: running a shell without the host: {error}");
+                Self::spawn(settings, cwd, ctx)
+            }
         }
-        let poll_fd = unsafe { OwnedFd::from_raw_fd(fd) };
+    }
+    /// Reconnects to the shell the host kept for pane `id`, replaying its output.
+    pub fn attach(
+        settings: &Settings,
+        cwd: &str,
+        ctx: egui::Context,
+        id: &str,
+    ) -> Result<Self, String> {
+        let attached = crate::host::attach(id)?;
+        Self::from_attached(settings, cwd, ctx, id, attached)
+    }
+    fn from_attached(
+        settings: &Settings,
+        cwd: &str,
+        ctx: egui::Context,
+        id: &str,
+        attached: crate::host::Attached,
+    ) -> Result<Self, String> {
+        let size = Size {
+            columns: usize::from(attached.reply.cols.max(2)),
+            rows: usize::from(attached.reply.rows.max(1)),
+        };
+        let reader = attached.stream.try_clone().map_err(|e| e.to_string())?;
+        let poll_fd = OwnedFd::from(attached.stream.try_clone().map_err(|e| e.to_string())?);
+        let writer = std::fs::File::from(duplicate(attached.master.as_raw_fd())?);
+        let replay = attached.reply.replay;
+        let session = Self::start(
+            settings,
+            cwd,
+            ctx,
+            size,
+            Pty::Hosted {
+                id: id.to_owned(),
+                master: attached.master,
+                pid: attached.reply.pid,
+                control: attached.stream,
+                detached: AtomicBool::new(false),
+            },
+            Box::new(reader),
+            Box::new(writer),
+            poll_fd,
+            replay,
+        )?;
+        session.winch_pending.store(true, Ordering::Relaxed);
+        Ok(session)
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn start(
+        settings: &Settings,
+        cwd: &str,
+        ctx: egui::Context,
+        size: Size,
+        pty: Pty,
+        mut reader: Box<dyn Read + Send>,
+        mut writer: Box<dyn Write + Send>,
+        poll_fd: OwnedFd,
+        replay: u64,
+    ) -> Result<Self, String> {
         let (stop_reader, cancel) = UnixStream::pair().map_err(|e| e.to_string())?;
         // A stalled child cannot consume unbounded memory or block the UI thread.
         let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(128);
         let metadata = Arc::new(Mutex::new(Metadata {
-            cwd: cwd.display().to_string(),
+            cwd: cwd.to_owned(),
             ..Default::default()
         }));
         let shared_size = Arc::new(Mutex::new(size));
         let shared_cell = Arc::new(Mutex::new(CellPixels::default()));
+        let replaying = Arc::new(AtomicBool::new(replay > 0));
         let listener = Listener {
             tx: tx.clone(),
+            replaying: replaying.clone(),
             meta: metadata.clone(),
             size: shared_size.clone(),
             cell: shared_cell.clone(),
@@ -333,6 +727,9 @@ impl Session {
         let config = alacritty_terminal::term::Config {
             scrolling_history: settings.scrollback,
             osc52: alacritty_terminal::term::Osc52::Disabled,
+            // Programs such as Claude Code, Neovim and Helix ask for the Kitty keyboard
+            // protocol to tell keys apart that legacy encodings merge (Shift-Return, Ctrl-I).
+            kitty_keyboard: true,
             ..Default::default()
         };
         let terminal = Arc::new(Mutex::new(Term::new(config, &size, listener)));
@@ -359,6 +756,8 @@ impl Session {
             .map_err(|e| e.to_string())?;
         let term = terminal.clone();
         let meta = metadata.clone();
+        let image_size = shared_size.clone();
+        let image_cell = shared_cell.clone();
         let gen_counter = generation.clone();
         let done = exited.clone();
         let count = bytes_read.clone();
@@ -368,6 +767,7 @@ impl Session {
                 let mut parser: ansi::Processor = ansi::Processor::new();
                 let mut observer = ShellObserver::default();
                 let mut buffer = [0u8; 65536];
+                let mut replay_left = replay;
                 loop {
                     let timeout = parser
                         .sync_timeout()
@@ -412,11 +812,59 @@ impl Session {
                     match reader.read(&mut buffer) {
                         Ok(0) => break,
                         Ok(n) => {
-                            // Release the terminal lock between bounded chunks so rendering stays responsive.
-                            for chunk in buffer[..n].chunks(8192) {
-                                parser.advance(&mut *term.lock(), chunk);
+                            // Kept output first, with its questions and bells muted.
+                            let split = (replay_left.min(n as u64)) as usize;
+                            for part in [&buffer[..split], &buffer[split..n]] {
+                                if part.is_empty() {
+                                    continue;
+                                }
+                                observer.advance(part, &mut meta.lock());
+                                // Inline images take their place where they ended in the
+                                // stream; the text before them goes in first.
+                                let mut start = 0;
+                                for (end, args, bytes) in std::mem::take(&mut observer.images) {
+                                    for chunk in part[start..end.min(part.len())].chunks(8192) {
+                                        parser.advance(&mut *term.lock(), chunk);
+                                    }
+                                    start = end.min(part.len());
+                                    let room = place_image(
+                                        &term,
+                                        &meta,
+                                        *image_size.lock(),
+                                        *image_cell.lock(),
+                                        &args,
+                                        bytes,
+                                    );
+                                    if room > 0 {
+                                        parser.advance(
+                                            &mut *term.lock(),
+                                            "\r\n".repeat(room).as_bytes(),
+                                        );
+                                    }
+                                }
+                                // Release the terminal lock between bounded chunks so rendering stays responsive.
+                                for chunk in part[start..].chunks(8192) {
+                                    parser.advance(&mut *term.lock(), chunk);
+                                }
+                                if replay_left > 0 {
+                                    // Old notifications and commands, already told about.
+                                    let mut meta = meta.lock();
+                                    meta.notices.clear();
+                                    meta.finished = None;
+                                }
+                                // Back at the prompt, a program that turned on the Kitty
+                                // keyboard protocol and died without turning it off must
+                                // not leave Ctrl-C and friends encoded for the shell.
+                                if std::mem::take(&mut observer.prompt_returned) {
+                                    parser.advance(&mut *term.lock(), b"\x1b[<99u");
+                                }
+                                if replay_left > 0 {
+                                    replay_left -= part.len() as u64;
+                                    if replay_left == 0 {
+                                        replaying.store(false, Ordering::Relaxed);
+                                    }
+                                }
                             }
-                            observer.advance(&buffer[..n], &mut meta.lock());
                             count.fetch_add(n as u64, Ordering::Relaxed);
                             gen_counter.fetch_add(1, Ordering::Release);
                             ctx.request_repaint();
@@ -436,18 +884,32 @@ impl Session {
             exited,
             bytes_read,
             tx: Some(tx),
-            master: pair.master,
-            child: Some(child),
+            pty,
+            winch_pending: AtomicBool::new(false),
             stop_reader,
             size: shared_size,
             cell: shared_cell,
         })
     }
+    /// The pane id the host keeps this shell under, if it runs there.
+    pub fn host_id(&self) -> Option<&str> {
+        match &self.pty {
+            Pty::Hosted { id, .. } => Some(id),
+            Pty::Local { .. } => None,
+        }
+    }
+    /// Lets go of a hosted shell without ending it, for when Lyn quits: the next Lyn
+    /// attaches to it again.
+    pub fn detach(&self) {
+        if let Pty::Hosted { detached, .. } = &self.pty {
+            detached.store(true, Ordering::Relaxed);
+        }
+    }
     /// The shell's working folder as the kernel reports it. Unlike `metadata.cwd`, which
     /// comes from an escape sequence any program's output can forge, this can't be spoofed,
     /// so use it wherever the folder decides what runs.
     pub fn shell_cwd(&self) -> Option<PathBuf> {
-        let pid = self.child.as_ref()?.process_id()? as libc::c_int;
+        let pid = self.pty.pid()?;
         let mut info: libc::proc_vnodepathinfo = unsafe { std::mem::zeroed() };
         let size = std::mem::size_of::<libc::proc_vnodepathinfo>() as libc::c_int;
         let read = unsafe {
@@ -501,12 +963,17 @@ impl Session {
             rows: size.rows.clamp(1, 500),
         };
         let grid_changed = *self.size.lock() != size;
-        if !grid_changed && *self.cell.lock() == cell {
+        let redraw = self.winch_pending.swap(false, Ordering::Relaxed);
+        if !grid_changed && *self.cell.lock() == cell && !redraw {
             return Ok(());
         }
-        self.master
-            .resize(pty_size(size, cell))
-            .map_err(|e| e.to_string())?;
+        self.pty.resize(pty_size(size, cell))?;
+        if redraw && let Some(fd) = self.pty.raw_fd() {
+            let group = unsafe { libc::tcgetpgrp(fd) };
+            if group > 0 {
+                unsafe { libc::kill(-group, libc::SIGWINCH) };
+            }
+        }
         *self.cell.lock() = cell;
         if grid_changed {
             *self.size.lock() = size;
@@ -528,7 +995,7 @@ impl Session {
     /// The executable of the program in the foreground of this terminal, such as
     /// `/usr/bin/vim`, or the shell itself at the prompt.
     pub fn foreground_executable(&self) -> Option<PathBuf> {
-        let fd = self.master.as_raw_fd()?;
+        let fd = self.pty.raw_fd()?;
         // SAFETY: `fd` is our open PTY master; the buffer outlives the call.
         let group = unsafe { libc::tcgetpgrp(fd) };
         if group <= 0 {
@@ -554,22 +1021,127 @@ impl Drop for Session {
         if let Some(tx) = self.tx.take() {
             let _ = tx.try_send(Vec::new());
         }
-        // Hang up the foreground process group before reaping the shell.
-        if let Some(fd) = self.master.as_raw_fd() {
-            let group = unsafe { libc::tcgetpgrp(fd) };
-            if group > 0 {
-                unsafe {
-                    libc::kill(-group, libc::SIGHUP);
+        match &mut self.pty {
+            Pty::Local { master, child } => {
+                // Hang up the foreground process group before reaping the shell.
+                if let Some(fd) = master.as_raw_fd() {
+                    let group = unsafe { libc::tcgetpgrp(fd) };
+                    if group > 0 {
+                        unsafe {
+                            libc::kill(-group, libc::SIGHUP);
+                        }
+                    }
+                }
+                if let Some(mut child) = child.take() {
+                    thread::spawn(move || {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                    });
                 }
             }
-        }
-        if let Some(mut child) = self.child.take() {
-            thread::spawn(move || {
-                let _ = child.kill();
-                let _ = child.wait();
-            });
+            Pty::Hosted {
+                control, detached, ..
+            } => {
+                // Closing a pane ends its shell; quitting Lyn only lets go of it.
+                if !detached.load(Ordering::Relaxed) {
+                    let _ = control.write_all(b"kill\n");
+                }
+                let _ = control.shutdown(std::net::Shutdown::Both);
+            }
         }
     }
+}
+/// Where a pane's shell runs: in this process, or in `lyn-host` so it survives Lyn.
+enum Pty {
+    Local {
+        master: Box<dyn MasterPty + Send>,
+        child: Option<Box<dyn Child + Send + Sync>>,
+    },
+    Hosted {
+        id: String,
+        master: OwnedFd,
+        pid: i32,
+        control: UnixStream,
+        detached: AtomicBool,
+    },
+}
+impl Pty {
+    fn raw_fd(&self) -> Option<i32> {
+        match self {
+            Pty::Local { master, .. } => master.as_raw_fd(),
+            Pty::Hosted { master, .. } => Some(master.as_raw_fd()),
+        }
+    }
+    fn pid(&self) -> Option<i32> {
+        match self {
+            Pty::Local { child, .. } => Some(child.as_ref()?.process_id()? as i32),
+            Pty::Hosted { pid, .. } => (*pid > 0).then_some(*pid),
+        }
+    }
+    fn resize(&self, size: PtySize) -> Result<(), String> {
+        match self {
+            Pty::Local { master, .. } => master.resize(size).map_err(|e| e.to_string()),
+            Pty::Hosted { master, .. } => {
+                let window = libc::winsize {
+                    ws_row: size.rows,
+                    ws_col: size.cols,
+                    ws_xpixel: size.pixel_width,
+                    ws_ypixel: size.pixel_height,
+                };
+                if unsafe { libc::ioctl(master.as_raw_fd(), libc::TIOCSWINSZ, &window) } != 0 {
+                    return Err(std::io::Error::last_os_error().to_string());
+                }
+                Ok(())
+            }
+        }
+    }
+}
+fn duplicate(fd: i32) -> Result<OwnedFd, String> {
+    let copy = unsafe { libc::dup(fd) };
+    if copy < 0 {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    Ok(unsafe { OwnedFd::from_raw_fd(copy) })
+}
+/// What runs in a pane: the login shell, with Lyn's zsh integration when it's zsh.
+struct Spec {
+    program: String,
+    args: Vec<String>,
+    env: Vec<(String, String)>,
+}
+fn command_spec(settings: &Settings, script: Option<&str>) -> Result<Spec, String> {
+    let mut args = vec!["-l".to_owned()];
+    if let Some(script) = script {
+        args.extend(["-c".to_owned(), script.to_owned()]);
+    }
+    let mut env = vec![
+        ("TERM".to_owned(), "xterm-256color".to_owned()),
+        ("COLORTERM".to_owned(), "truecolor".to_owned()),
+        ("TERM_PROGRAM".to_owned(), "Lyn".to_owned()),
+        (
+            "TERM_PROGRAM_VERSION".to_owned(),
+            env!("CARGO_PKG_VERSION").to_owned(),
+        ),
+    ];
+    // Written for every shell: zsh uses them directly, bash users source lyn.bash.
+    let dir = install_shell()?;
+    if script.is_none()
+        && Path::new(&settings.shell)
+            .file_name()
+            .is_some_and(|s| s == "zsh")
+    {
+        env.push(("LYN_SHELL_DIR".to_owned(), dir.display().to_string()));
+        env.push((
+            "LYN_USER_ZDOTDIR".to_owned(),
+            std::env::var("ZDOTDIR").unwrap_or_default(),
+        ));
+        env.push(("ZDOTDIR".to_owned(), dir.display().to_string()));
+    }
+    Ok(Spec {
+        program: settings.shell.clone(),
+        args,
+        env,
+    })
 }
 fn pty_size(s: Size, cell: CellPixels) -> PtySize {
     PtySize {
@@ -587,6 +1159,7 @@ fn install_shell() -> Result<std::path::PathBuf, String> {
         (".zprofile", include_str!("../assets/shell/.zprofile")),
         (".zshrc", include_str!("../assets/shell/.zshrc")),
         (".zlogin", include_str!("../assets/shell/.zlogin")),
+        ("lyn.bash", include_str!("../assets/shell/lyn.bash")),
     ] {
         let path = dir.join(name);
         if std::fs::read_to_string(&path).ok().as_deref() != Some(content) {
@@ -653,6 +1226,82 @@ impl CommandRecord {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn inline_images_are_captured_with_their_size() {
+        // A 3×2 PNG header is enough for the size; the rest isn't read here.
+        let mut png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR".to_vec();
+        png.extend_from_slice(&3u32.to_be_bytes());
+        png.extend_from_slice(&2u32.to_be_bytes());
+        assert_eq!(image_dimensions(&png), Some((3, 2)));
+        assert_eq!(image_dimensions(b"GIF89a\x05\x00\x07\x00"), Some((5, 7)));
+        assert_eq!(image_dimensions(b"not an image"), None);
+        assert_eq!(base64_decode(b"THlu\nIQ==").unwrap(), b"Lyn!");
+        let mut observer = ShellObserver::default();
+        let mut meta = Metadata::default();
+        let stream = b"text\x1b]1337;File=inline=1;width=10:THluIQ==\x07more";
+        observer.advance(stream, &mut meta);
+        assert_eq!(observer.images.len(), 1);
+        let (end, args, bytes) = &observer.images[0];
+        assert_eq!(
+            &stream[..*end],
+            b"text\x1b]1337;File=inline=1;width=10:THluIQ==\x07"
+        );
+        assert_eq!(args, "inline=1;width=10");
+        assert_eq!(bytes, b"Lyn!");
+    }
+    #[test]
+    fn standard_marks_from_other_shells_feed_the_journal() {
+        let mut observer = ShellObserver::default();
+        let mut meta = Metadata::default();
+        observer.advance(
+            b"\x1b]7;file://mac.local/Users/me/My%20Project\x07\x1b]133;A\x07$ \x1b]133;B\x07\x1b]133;C;cmdline=cargo%20test\x07running\r\n\x1b]133;D;101\x07",
+            &mut meta,
+        );
+        assert_eq!(meta.cwd, "/Users/me/My Project");
+        assert_eq!(meta.commands[0].command, "cargo test");
+        assert_eq!(meta.commands[0].cwd, "/Users/me/My Project");
+        assert_eq!(meta.commands[0].exit_code, Some(101));
+        assert!(meta.finished.is_some() && observer.prompt_returned);
+        // Lyn's own hooks win once they've spoken.
+        let mut meta = Metadata::default();
+        observer.advance(
+            b"\x1b]777;cwd;/tmp\x07\x1b]7;file://h/elsewhere\x07\x1b]133;C\x07",
+            &mut meta,
+        );
+        assert_eq!(meta.cwd, "/tmp");
+        assert!(meta.commands.is_empty());
+    }
+    #[test]
+    fn notifications_programs_ask_for_are_collected() {
+        let mut observer = ShellObserver::default();
+        let mut meta = Metadata::default();
+        observer.advance(
+            b"\x1b]9;Build done\x07\x1b]777;notify;Claude Code;Waiting for you\x07\x1b]9;4;1;50\x07\x1b]99;i=1;Tests passed\x1b\\",
+            &mut meta,
+        );
+        assert_eq!(
+            meta.notices,
+            vec![
+                Notice {
+                    title: String::new(),
+                    body: "Build done".into()
+                },
+                Notice {
+                    title: "Claude Code".into(),
+                    body: "Waiting for you".into()
+                },
+                Notice {
+                    title: String::new(),
+                    body: "Tests passed".into()
+                },
+            ]
+        );
+        // Control characters can't reach the notification.
+        let mut meta = Metadata::default();
+        observer.advance(b"\x1b]9;a\x08b\x07", &mut meta);
+        assert_eq!(meta.notices[0].body, "ab");
+    }
+
     use super::*;
     #[test]
     fn shell_cwd_comes_from_the_kernel_not_from_printed_escape_sequences() {

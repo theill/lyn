@@ -1,14 +1,30 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ "${1:-}" != "--skip-build" ]]; then cargo build --release --bin lyn --locked; fi
+# LYN_UNIVERSAL=1 builds for Apple Silicon and Intel and merges them, for releases.
+BIN=target/release
+if [[ "${LYN_UNIVERSAL:-0}" == 1 ]]; then
+  BIN=target/universal
+  mkdir -p "$BIN"
+  for target in aarch64-apple-darwin x86_64-apple-darwin; do
+    if [[ "${1:-}" != "--skip-build" ]]; then cargo build --release --bin lyn --bin lyn-host --locked --target "$target"; fi
+  done
+  for file in lyn lyn-host libLynSettings.dylib libLynMenu.dylib; do
+    lipo -create "target/aarch64-apple-darwin/release/$file" "target/x86_64-apple-darwin/release/$file" -output "$BIN/$file"
+  done
+elif [[ "${1:-}" != "--skip-build" ]]; then
+  cargo build --release --bin lyn --bin lyn-host --locked
+fi
 APP="$PWD/dist/Lyn.app"
 mkdir -p "$APP/Contents/Frameworks" "$APP/Contents/MacOS" "$APP/Contents/Resources" dist/Lyn.iconset
 # Replace the executable inode so rebuilding does not modify a running Lyn process.
-cp target/release/lyn "$APP/Contents/MacOS/Lyn.new"
+cp "$BIN/lyn" "$APP/Contents/MacOS/Lyn.new"
 mv -f "$APP/Contents/MacOS/Lyn.new" "$APP/Contents/MacOS/Lyn"
+# The host that keeps shells running while Lyn restarts; Lyn starts it from beside itself.
+cp "$BIN/lyn-host" "$APP/Contents/MacOS/lyn-host.new"
+mv -f "$APP/Contents/MacOS/lyn-host.new" "$APP/Contents/MacOS/lyn-host"
 for library in libLynSettings.dylib libLynMenu.dylib; do
-  cp "target/release/$library" "$APP/Contents/Frameworks/$library.new"
+  cp "$BIN/$library" "$APP/Contents/Frameworks/$library.new"
   mv -f "$APP/Contents/Frameworks/$library.new" "$APP/Contents/Frameworks/$library"
 done
 cat > "$APP/Contents/Info.plist" <<'PLIST'
@@ -68,6 +84,7 @@ cp LICENSE "$APP/Contents/Resources/LICENSE"
 # LYN_SIGN_IDENTITY picks an identity ("-" forces ad-hoc); LYN_NOTARIZE=0 skips notarization.
 IDENTITY="${LYN_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)}"
 if [[ -n "$IDENTITY" && "$IDENTITY" != "-" ]]; then
+  codesign --force --timestamp --options runtime --entitlements scripts/Lyn.entitlements --sign "$IDENTITY" "$APP/Contents/MacOS/lyn-host"
   for library in "$APP"/Contents/Frameworks/*.dylib; do
     codesign --force --timestamp --options runtime --sign "$IDENTITY" "$library"
   done

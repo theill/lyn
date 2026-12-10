@@ -19,6 +19,14 @@ pub struct Workspace {
     pub version: u32,
     pub active: usize,
     pub tabs: Vec<SavedTab>,
+    /// Windows beyond the first, each with its own tabs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub windows: Vec<SavedWindow>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SavedWindow {
+    pub active: usize,
+    pub tabs: Vec<SavedTab>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SavedTab {
@@ -35,6 +43,9 @@ pub struct SavedTab {
 pub struct SavedPane {
     pub id: u64,
     pub cwd: String,
+    /// The id `lyn-host` keeps this pane's shell under, to reattach to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
 }
 
 impl Workspace {
@@ -249,6 +260,7 @@ mod tests {
     use crate::layout::Axis;
     fn sample() -> Workspace {
         Workspace {
+            windows: Vec::new(),
             version: 1,
             active: 1,
             tabs: vec![
@@ -260,10 +272,12 @@ mod tests {
                         SavedPane {
                             id: 1,
                             cwd: "/tmp/api".into(),
+                            session: None,
                         },
                         SavedPane {
                             id: 2,
                             cwd: "/tmp/ui".into(),
+                            session: None,
                         },
                     ],
                     layout: Layout::Split {
@@ -281,6 +295,7 @@ mod tests {
                     panes: vec![SavedPane {
                         id: 3,
                         cwd: "/tmp/ø space".into(),
+                        session: None,
                     }],
                     layout: Layout::Pane(3),
                     origin: None,
@@ -328,6 +343,7 @@ mod tests {
             version: 1,
             active: 0,
             tabs: vec![],
+            windows: Vec::new(),
         };
         store.observe(empty.clone());
         store.flush();
