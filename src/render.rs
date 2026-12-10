@@ -30,6 +30,10 @@ pub struct TerminalView {
     pixels_per_point: f32,
     /// The palette the cached shapes were painted with.
     dark: bool,
+    /// Whether the native library that draws emoji and decodes images had loaded when
+    /// the shapes were built. It loads just after the first frame, so a pane restored
+    /// at launch is built without it and must be built once more when it arrives.
+    native: bool,
     hyperlinks: Vec<(Rect, String)>,
     /// Inline images decoded for this pane, by image id, at the pixel size drawn.
     images: std::collections::HashMap<u64, ((usize, usize), Option<egui::TextureHandle>)>,
@@ -55,6 +59,7 @@ impl Default for TerminalView {
             atlas_fill: 0.0,
             pixels_per_point: 0.0,
             dark: theme::is_dark(),
+            native: false,
             hyperlinks: Vec::new(),
             images: std::collections::HashMap::new(),
             background: theme::p().background,
@@ -102,6 +107,7 @@ impl TerminalView {
             || atlas_fill < self.atlas_fill
             || ui.pixels_per_point() != self.pixels_per_point
             || theme::is_dark() != self.dark
+            || crate::menu::icons_ready() != self.native
         {
             self.rebuild(ui, session, content, cell, font.clone());
             self.generation = generation;
@@ -111,6 +117,12 @@ impl TerminalView {
             self.atlas_fill = ui.fonts(|f| f.font_atlas_fill_ratio());
             self.pixels_per_point = ui.pixels_per_point();
             self.dark = theme::is_dark();
+            self.native = crate::menu::icons_ready();
+        }
+        if !self.native {
+            // Nothing else may ask for a frame once the library has loaded.
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(100));
         }
         let painter = ui.painter().with_clip_rect(rect);
         painter.rect_filled(rect, 0.0, self.background);

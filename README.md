@@ -4,7 +4,9 @@
 
 Written in Rust, with a Metal renderer, native macOS windows, and a real PTY. Inspired by Ghostty's restraint and Warp's command workflow. No AI, accounts, telemetry, web views, or network service.
 
-![Lyn with three panes: a shell, vim with its own dark background, and git log](docs/lyn.png)
+![Lyn with three panes: git history, vim with its own dark background and a test run, under three named tabs](docs/lyn.png)
+
+[Watch a one-minute demo](docs/screenshots/lyn-demo.mp4): a workspace is built, Lyn quits, and it reopens with every shell still running.
 
 ## Design
 
@@ -16,6 +18,8 @@ Lyn keeps the window calm and puts what runs in it first.
 - **Layout that moves.** Splitting keeps untouched rows and columns even, closing a pane evens out the rest, and panes slide to their new places. Zoom any pane to fill the tab and restore it with ⌘⇧↩.
 
 ![The same window in dark appearance](docs/screenshots/lyn-dark.png)
+
+![Claude Code in one pane with its own icon in the tab and the header, an inline image and emoji in the other](docs/screenshots/agents.png)
 
 ## Install
 

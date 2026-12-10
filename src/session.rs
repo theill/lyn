@@ -741,9 +741,12 @@ impl Pump {
             }
             // Back at the prompt, a program that turned on the Kitty keyboard protocol
             // and died without turning it off must not leave Ctrl-C and friends
-            // encoded for the shell.
+            // encoded for the shell. Done on the terminal itself, not by writing the
+            // escape sequence into the output: this part can end in the middle of
+            // another sequence (an inline image spans many parts), which written
+            // bytes would cut short, spilling the rest of it on screen as text.
             if std::mem::take(&mut self.observer.prompt_returned) {
-                self.feed(b"\x1b[<99u");
+                ansi::Handler::pop_keyboard_modes(&mut *self.term.lock(), 99);
             }
             if self.replay_left > 0 {
                 self.replay_left -= part.len() as u64;

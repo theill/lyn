@@ -262,3 +262,25 @@ fn a_burst_of_output_arrives_whole_and_in_order() {
     assert_eq!(*rows.last().unwrap(), 29_999);
     assert!(rows.windows(2).all(|pair| pair[1] == pair[0] + 1));
 }
+
+#[test]
+fn a_long_sequence_started_at_the_prompt_is_not_cut_short() {
+    let settings = Settings {
+        shell: "/bin/bash".into(),
+        ..Default::default()
+    };
+    let s = Session::spawn(&settings, Path::new("/tmp"), Default::default()).unwrap();
+    // The prompt mark and the start of an inline image arrive in the same read; the
+    // image's 6,000 bytes of data then follow over several more.
+    s.write(
+        b"stty -echo; data=$(head -c 4500 /dev/zero | base64 | tr -d '\\n'); printf '\\033]133;D;0\\007\\033]133;A\\007\\033]1337;File=inline=1:%s\\007IMAGE-%s-END\\n' \"$data\" $((1+1))\r"
+            .to_vec(),
+    )
+    .unwrap();
+    wait_for(&s, "IMAGE-2-END");
+    assert!(
+        !screen(&s).contains("AAAAAAAA"),
+        "image data spilled on screen: {}",
+        screen(&s)
+    );
+}

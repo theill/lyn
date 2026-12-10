@@ -2,6 +2,11 @@
 
 All notable changes to Lyn. Dates are when the change landed on `main`.
 
+## 0.4.2 — 2026-12-10
+
+- Inline images survive a restart. Reopening Lyn replays each shell's output in large pieces, and the keyboard-mode reset Lyn applies when a prompt returns was written into the middle of an image that spanned several of them: the rest of the image's data then filled the pane as text. The reset is now applied to the terminal directly.
+- Images and emoji in panes restored at launch are drawn. Those panes were built before the library that draws them had loaded and were not built again until new output arrived.
+
 ## 0.4.1 — 2026-12-10
 
 - Twice as quick to answer programs. When a program asks the terminal something (where the cursor is, a colour, the window size), Lyn now answers from the thread that read the question, and reads a hosted shell's terminal itself instead of through `lyn-host`. The median answer went from 31–36 µs to about 20 µs, the least macOS allows for a round trip through a terminal.
