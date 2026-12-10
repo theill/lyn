@@ -147,7 +147,26 @@ public func installMenu(_ json: UnsafePointer<CChar>?, _ callback: @escaping Men
           let specs = try? JSONDecoder().decode([MenuSpec].self, from: data) else { return 0 }
     menuTarget.callback = callback
     NSApp.mainMenu = buildMainMenu(specs)
+    stayAwake()
     return 1
+}
+
+/// Held for as long as Lyn runs, so macOS doesn't put it in App Nap.
+private var awake: NSObjectProtocol?
+
+/// A terminal's work is the user's even when its window is covered: a build, a test
+/// run or an agent in a hidden pane must not be slowed down. Left alone, macOS drops
+/// every thread of an app hidden for about a minute to background priority (4, from
+/// 31 and up), and on a busy Mac Lyn's output thread then waits milliseconds for a
+/// processor. A user-initiated activity alone only lifts that to utility priority
+/// (20); marking it latency-critical keeps the threads where they were. Lyn sleeps in
+/// the kernel while its shells are quiet, so this costs no energy then, and the Mac
+/// may still go to sleep.
+private func stayAwake() {
+    guard awake == nil else { return }
+    awake = ProcessInfo.processInfo.beginActivity(
+        options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
+        reason: "Programs are running in the terminal")
 }
 
 /// Matches `Appearance::code`: 0 follows macOS, 1 is light, 2 is dark. Native panels

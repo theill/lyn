@@ -47,20 +47,26 @@ int main(void){
  if(tcgetattr(0,&saved)){perror("not a terminal");return 2;}atexit(restore);
  struct termios raw=saved;cfmakeraw(&raw);tcsetattr(0,TCSANOW,&raw);
  // Wait for the final configured grid, not the temporary pre-layout PTY dimensions.
+ // LYN_BENCH_GRID=COLSxROWS picks the grid every terminal must reach (default 106x31).
+ int want_cols=106,want_rows=31;const char*grid=getenv("LYN_BENCH_GRID");if(grid)sscanf(grid,"%dx%d",&want_cols,&want_rows);
  struct winsize initial;uint64_t deadline=now()+5000000000ULL;
- do { ioctl(0,TIOCGWINSZ,&initial);if(getenv("LYN_BENCH_ANY_GRID") || (initial.ws_col==106 && initial.ws_row==31))break;usleep(1000); } while(now()<deadline);
- if(!getenv("LYN_BENCH_ANY_GRID") && (initial.ws_col!=106 || initial.ws_row!=31)){emit("{\"event\":\"error\",\"message\":\"grid did not reach 106x31\"}");return 5;}
+ do { ioctl(0,TIOCGWINSZ,&initial);if(getenv("LYN_BENCH_ANY_GRID") || (initial.ws_col==want_cols && initial.ws_row==want_rows))break;usleep(1000); } while(now()<deadline);
+ if(!getenv("LYN_BENCH_ANY_GRID") && (initial.ws_col!=want_cols || initial.ws_row!=want_rows)){emit("{\"event\":\"error\",\"message\":\"grid did not reach the configured size\"}");return 5;}
  uint64_t dt; if(!query(&dt)){emit("{\"event\":\"error\",\"message\":\"first DSR timed out\"}");return 3;}
  struct winsize ws;ioctl(0,TIOCGWINSZ,&ws);char out[200];
  snprintf(out,sizeof(out),"{\"event\":\"ready\",\"rows\":%u,\"cols\":%u,\"pid\":%d}",ws.ws_row,ws.ws_col,getpid());emit(out);
  // Exercise presentation before idle memory. Still retain ranges: macOS
  // graphics accounting varies substantially across launches on this machine.
- for(int i=0;i<200;i++) {
+ // LYN_BENCH_QUICK skips the warm-up and settling pauses: for comparing builds while
+ // developing, never for published numbers.
+ int quick=getenv("LYN_BENCH_QUICK")!=NULL;
+ for(int i=0;i<(quick?20:200);i++) {
   write_all(i%2?"\rA":"\rB",2);
   if(!query(&dt)){emit("{\"event\":\"error\",\"message\":\"warmup DSR timed out\"}");return 6;}
   usleep(10000);
  }
- sleep(2);emit("{\"event\":\"idle\"}");sleep(1);
+ if(!quick)sleep(2);
+ emit("{\"event\":\"idle\"}");if(!quick)sleep(1);
  latency("idle");
  // Identical retained line count and text width in every app; avoid wrapping at 80+ columns.
  const char *line="0123456789 abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ\r\n";
@@ -68,7 +74,8 @@ int main(void){
  for(int i=0;i<20000;i++)write_all(line,strlen(line));
  if(!query(&dt)){emit("{\"event\":\"error\",\"message\":\"load fence timed out\"}");return 4;}
  snprintf(out,sizeof(out),"{\"event\":\"throughput\",\"bytes\":%zu,\"elapsed_ms\":%.3f}",20000*strlen(line),(now()-load_start)/1000000.);emit(out);
- sleep(2);emit("{\"event\":\"loaded\"}");latency("after_20k_lines");
+ if(!quick)sleep(2);
+ emit("{\"event\":\"loaded\"}");latency("after_20k_lines");
  const char *stress=getenv("LYN_BENCH_STRESS_LINES");
  if(stress) {
   unsigned long lines=strtoul(stress,NULL,10);if(lines>10000000)lines=10000000;

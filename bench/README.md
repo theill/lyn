@@ -13,7 +13,7 @@ LYN_BENCH_ROOT=/tmp/lyn-comparison python3 bench/run.py lyn lyn-v01 ghostty --st
 python3 bench/summarize.py /tmp/lyn-comparison/results --start 40 --trials 7
 ```
 
-Omit `--baseline` and `lyn-v01` if the previous build is unavailable. Preparation writes only in the specified benchmark folder, copies app/binary files, and compiles two small C probes. It does not download software or edit shell/application settings. Python 3 and Xcode Command Line Tools are required. The app runner expects Lyn's default settings (Menlo 14, journal visible, 20,000-line scrollback); it rejects mismatched grid dimensions. Use a folder without an existing `probe.sock`; the runner owns that socket path.
+Omit `--baseline` and `lyn-v01` if the previous build is unavailable. `LYN_BENCH_GRID=COLSxROWS` sets the grid Ghostty opens at and every probe waits for (default 106x31; Lyn 0.4's default window is 104x37). Run Lyn with an empty `HOME` so it neither restores nor reattaches your own workspace. Preparation writes only in the specified benchmark folder, copies app/binary files, and compiles two small C probes. It does not download software or edit shell/application settings. Python 3 and Xcode Command Line Tools are required. The app runner expects Lyn's default settings (Menlo 14, journal visible, 20,000-line scrollback); it rejects mismatched grid dimensions. Use a folder without an existing `probe.sock`; the runner owns that socket path.
 
 The test shell has a private `ZDOTDIR` and executes the same raw-PTY probe in both apps. Ghostty disables default configuration and shell integration, uses Menlo 14, and has a 64 MB scrollback budget. Lyn's normal integration wrapper is still present; the probe replaces zsh before command hooks execute. Thus this is not a benchmark of a populated command journal or a user's shell plugins.
 
@@ -33,7 +33,7 @@ Limits: warm filesystem/driver caches, direct executable launch rather than Find
 
 ## User-run Warp probe
 
-`manual.py` must be run by the user inside an already-open Warp session. Prepare it beside `run.py`, `memory`, and a `probe-manual` compiled from `probe.c`. It detects Warp among its process ancestors or accepts an explicit `--app-pid`. It runs one trial and saves `manual-results/warp-1.json`; `--trial 2` chooses another filename. Use a fresh app session for independent repetitions. Arbitrary grid dimensions are recorded and not forced. Application startup is deliberately unmeasured. No account, telemetry, network request, settings change, or app launch is performed by the script.
+`manual.py` must be run by the user inside an already-open Warp session. Prepare it beside `run.py`, `memory`, and a `probe-manual` compiled from `probe.c`. It detects Warp among its process ancestors or accepts an explicit `--app-pid`. It runs one trial and saves `manual-results/warp-1.json`; `--trial 2` chooses another filename. `--name rex` (or `lyn`, `ghostty`) measures another terminal; for terminals that keep shells in a background helper (Rex Server, `lyn-host`) it finds the app and records the helper's memory beside it. Use a fresh app session for independent repetitions. Arbitrary grid dimensions are recorded and not forced. Application startup is deliberately unmeasured. No account, telemetry, network request, settings change, or app launch is performed by the script.
 
 ## Optional bounded-history stress
 

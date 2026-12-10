@@ -8,6 +8,13 @@ fn main() {
         env!("CARGO_PKG_VERSION")
     );
     println!("5 runs; median; parser + bounded command capture; 120 × 40; 20,000 history lines\n");
+    growth();
+    if std::env::args().nth(1).as_deref() == Some("growth") {
+        // For a profiler: keep doing only the growth case.
+        loop {
+            growth();
+        }
+    }
     let cases = [
         (
             "plain",
@@ -60,4 +67,44 @@ fn main() {
             );
         }
     }
+}
+
+/// The first 20,000 lines into a fresh terminal, as `bench/probe.c` writes them: here the
+/// scrollback is still growing, which costs more per line than recycling a full one.
+fn growth() {
+    let line = "0123456789 abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ\r\n";
+    let data = line.repeat(20_000);
+    let mut samples = Vec::new();
+    for _ in 0..9 {
+        let mut term = Term::new(
+            alacritty_terminal::term::Config {
+                scrolling_history: 20_000,
+                ..Default::default()
+            },
+            &Size {
+                columns: 104,
+                rows: 37,
+            },
+            VoidListener,
+        );
+        let mut parser: ansi::Processor = ansi::Processor::new();
+        let mut observer = ShellObserver::default();
+        let mut metadata = Metadata::default();
+        let start = Instant::now();
+        // The kernel hands a terminal its output a few hundred bytes at a time.
+        for chunk in data.as_bytes().chunks(300) {
+            observer.advance(chunk, &mut metadata);
+            parser.advance(&mut term, chunk);
+        }
+        samples.push(start.elapsed().as_secs_f64());
+        std::hint::black_box(&term);
+    }
+    samples.sort_by(f64::total_cmp);
+    let seconds = samples[4];
+    println!(
+        "growth   first 20,000 lines {:8.1} MiB/s   {:8.2} ms   {:.1} MiB\n",
+        data.len() as f64 / 1048576.0 / seconds,
+        seconds * 1000.0,
+        data.len() as f64 / 1048576.0
+    );
 }

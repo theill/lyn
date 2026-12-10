@@ -1,4 +1,42 @@
-# Lyn 0.2 — measured progress and remaining gaps
+# Lyn performance — measured progress and remaining gaps
+
+## Lyn 0.4.1 against Rex 1.0.1 (December 10, 2026)
+
+Eight runs of the in-terminal probe (`bench/manual.py --runs 8`) in each terminal, taking turns one run at a time, both apps in the background: a tab opened in a running Rex with its command-line tool, and a separate Lyn 0.4.1 with an empty home folder whose shell runs in `lyn-host`. Rex has no launch options for font or grid, so startup is unmeasured and the grids differ (Rex 80 × 24, Lyn 104 × 37). The Mac was busy with other work throughout (load average about 24), which lengthens every number here. Medians of the eight runs, with the range where it matters:
+
+| In-terminal probe, 8 alternating runs | Lyn 0.4.1 | Rex 1.0.1 |
+| --- | ---: | ---: |
+| DSR response p50 / p95 / p99, idle | **24 / 35 / 46 µs** | 38 / 67 / 110 µs |
+| DSR response p50 / p95 / p99, after 20,000 lines | **23 / 34 / 45 µs** | 38 / 68 / 111 µs |
+| 1,320,000 bytes written → parser fence | 26.5 ms (20.9–30.5) | 29.2 ms (23.4–31.8) |
+
+Lyn answers a query in about 63% of the time Rex takes, with less than half the 99th-percentile delay. On output Lyn's median is 9% lower and it was faster in five of the eight pairs, but the ranges overlap: a small edge, not an established win. Memory is not compared. [Raw records](benchmarks/2026-12-10/rematch).
+
+What changed since 0.4.0, and what each was worth in back-to-back runs of the launch harness on the same busy Mac:
+
+- Answers to the terminal's questions are written by the thread that parsed the question, and a hosted shell's terminal is read by Lyn itself, with a copy sent to `lyn-host` for replay. Median DSR response: 31–44 µs before, 20–23 µs after. A bare C responder on this Mac measures 19 µs, so little is left.
+- Reads of a burst are paced. macOS hands over at most 1,024 bytes per read and takes one lock for the program's writes and the terminal's reads; reading the instant bytes arrive puts a read in the way of nearly every line a program prints. A bare C reader finished the workload in a median 26 ms reading eagerly and 18–20 ms waiting about 10 µs between reads; waiting 20 µs fills the kernel's buffer, puts the writer to sleep and takes 31 ms. Lyn's pause follows the size of the reads. Sustained output (500,000 lines): 41–52 MiB/s before, 52–64 MiB/s after.
+- Lyn holds a latency-critical activity, so macOS no longer drops its threads to background priority about a minute after its windows are hidden. Before this, a hidden Lyn on this busy Mac kept its 26 µs median but its p99 went from 46 µs to 2–3 ms and the 20,000 lines took 37–56 ms.
+
+The first Rex comparison earlier the same day (one run each, Lyn 0.4.0: 36 / 87 µs against Rex's 35 / 84 µs, 25.2 ms against 20.3 ms) is superseded by this one; its records are in [benchmarks/2026-12-10/manual](benchmarks/2026-12-10/manual).
+
+## Lyn 0.4 (December 10, 2026)
+
+Same machine (Apple M5 Max) and the same harness as the 0.2 run below, with one change: Lyn 0.4 has no status bar, so its default window holds a 104 × 37 grid, and both apps ran at 104 × 37 (`LYN_BENCH_GRID=104x37`). Seven launches each in seeded random order, Ghostty 1.4.0 from its official notarized disk image, Lyn from `target/release/lyn` with an empty home folder and its shell started directly (`LYN_NO_HOST=1`). Zero failed trials and zero response errors. Medians, with the range across trials:
+
+| Metric | Lyn 0.4 | Ghostty 1.4.0 |
+| --- | ---: | ---: |
+| Process launch → ready PTY | **140.6 ms** (125.2–163.8) | 194.8 ms (185.6–199.0) |
+| DSR response p50 / p95 / p99, idle | **31 / 49 / 60 µs** | 45 / 65 / 80 µs |
+| DSR response p50 / p95 / p99, after 20,000 lines | **31 / 51 / 61 µs** | 43 / 66 / 78 µs |
+| Warmed idle RSS | **103.2 MiB** | 121.1 MiB |
+| RSS after 20,000 lines | 155.0 MiB | **138.3 MiB** |
+| Physical footprint after 20,000 lines | 368.9 MiB | **226.9 MiB** |
+| PTY output → parser fence | 41.4 MiB/s (38.4–42.5) | 43.5 MiB/s (32.2–46.7) |
+
+Lyn reaches a ready shell about 28% sooner and answers DSR queries about 30% sooner. Ghostty keeps a much smaller footprint once scrollback is loaded. Throughput ranges overlap. Against Lyn 0.2, the median response fell from 42 to 31 µs and throughput rose from 27 to 41 MiB/s, though the grid differs (104 × 37 against 106 × 31). [Raw records and summary](benchmarks/2026-12-10/summary.json).
+
+## Lyn 0.2 (November 5, 2026)
 
 Measured November 5, 2026 on Apple M5 Max, 36 GiB RAM, macOS 27.2 (26B123), arm64, Rust 1.99.1. Lyn uses a release build with thin LTO. **Lyn has not established superiority over Ghostty and Warp.** The current build reaches a ready PTY sooner than Ghostty in this experiment, but Ghostty has substantially lower loaded memory and higher output throughput. Physical key-to-visible-pixel latency remains unmeasured.
 

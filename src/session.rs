@@ -18,7 +18,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
         mpsc::{self, SyncSender},
     },
     thread,
@@ -485,6 +485,12 @@ fn percent_decode(text: &str) -> String {
 #[derive(Clone)]
 pub struct Listener {
     tx: SyncSender<Vec<u8>>,
+    /// How many writes wait in `tx` or are being written.
+    queued: Arc<AtomicUsize>,
+    /// Answers to what the output asked, written by the output thread itself as soon
+    /// as the question is parsed.
+    answers: Arc<Mutex<Vec<u8>>>,
+
     /// Set while kept output from the host is replayed: its questions were answered
     /// when it first ran, and its bells already rang.
     replaying: Arc<AtomicBool>,
@@ -544,8 +550,212 @@ impl EventListener for Listener {
             _ => None,
         };
         if let Some(text) = response {
-            let _ = self.tx.try_send(text.into_bytes());
+            // A session's output threads only ever feed their own terminal.
+            if OUTPUT_THREAD.get() {
+                self.answers.lock().extend_from_slice(text.as_bytes());
+            } else {
+                let _ = queue(&self.tx, &self.queued, text.into_bytes());
+            }
         }
+    }
+}
+thread_local! {
+    /// Set in the threads that feed a terminal its output: only their answers may
+    /// skip the input thread.
+    static OUTPUT_THREAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// Marks this thread as one that feeds a terminal, and as work the user is waiting on.
+fn output_thread() {
+    OUTPUT_THREAD.set(true);
+    unsafe {
+        libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0);
+    }
+}
+/// Hands `bytes` to the input thread, counting it as waiting until it is written.
+fn queue(
+    tx: &SyncSender<Vec<u8>>,
+    queued: &AtomicUsize,
+    bytes: Vec<u8>,
+) -> Result<(), mpsc::TrySendError<Vec<u8>>> {
+    queued.fetch_add(1, Ordering::AcqRel);
+    tx.try_send(bytes).inspect_err(|_| {
+        queued.fetch_sub(1, Ordering::AcqRel);
+    })
+}
+/// The output thread's way to answer the terminal's questions (cursor position,
+/// colours, sizes) without waking another thread first.
+struct Answers {
+    pending: Arc<Mutex<Vec<u8>>>,
+    queued: Arc<AtomicUsize>,
+    tx: SyncSender<Vec<u8>>,
+    /// The terminal, for writing.
+    fd: OwnedFd,
+}
+impl Answers {
+    fn flush(&self) {
+        let bytes = {
+            let mut pending = self.pending.lock();
+            if pending.is_empty() {
+                return;
+            }
+            std::mem::take(&mut *pending)
+        };
+        let mut rest = &bytes[..];
+        // Straight to the terminal when it is short, nothing typed waits in line before
+        // it and the terminal takes input now. Anything else goes to the input thread,
+        // which may block: this thread must keep reading output.
+        if bytes.len() <= 64 && self.queued.load(Ordering::Acquire) == 0 && self.writable() {
+            let wrote =
+                unsafe { libc::write(self.fd.as_raw_fd(), bytes.as_ptr().cast(), bytes.len()) };
+            if wrote > 0 {
+                rest = &bytes[wrote as usize..];
+            }
+        }
+        if !rest.is_empty() {
+            let _ = queue(&self.tx, &self.queued, rest.to_vec());
+        }
+    }
+    fn writable(&self) -> bool {
+        let mut fds = [libc::pollfd {
+            fd: self.fd.as_raw_fd(),
+            events: libc::POLLOUT,
+            revents: 0,
+        }];
+        unsafe { libc::poll(fds.as_mut_ptr(), 1, 0) > 0 && fds[0].revents & libc::POLLOUT != 0 }
+    }
+}
+/// Where a session's output comes from.
+enum Input {
+    /// A terminal of this process, or the relayed stream of a host from before
+    /// protocol 2; `poll_fd` is the same thing, for waiting on.
+    Stream {
+        reader: Box<dyn Read + Send>,
+        poll_fd: OwnedFd,
+    },
+    /// A shell in the host: its kept output from `stream`, then the terminal itself.
+    /// Reading it here, not through the host, saves a hop on every byte; the host
+    /// gets a copy of what was read, to replay to the next Lyn.
+    Direct {
+        stream: UnixStream,
+        master: std::fs::File,
+        control: Arc<Mutex<UnixStream>>,
+    },
+}
+/// Sends the host the output gathered in `copy` (after its five header bytes).
+fn send_copy(control: &Mutex<UnixStream>, copy: &mut Vec<u8>) {
+    if copy.len() <= 5 {
+        return;
+    }
+    let length = (copy.len() - 5) as u32;
+    copy[1..5].copy_from_slice(&length.to_be_bytes());
+    let _ = control.lock().write_all(copy);
+    copy.truncate(5);
+}
+/// How long the output thread keeps reading a burst before it lets the screen catch up.
+const BURST: Duration = Duration::from_millis(4);
+/// The most one read of a terminal returns on macOS.
+const FULL_READ: usize = 1024;
+/// The longest pause between two reads of a burst; see `Pace`.
+const SLOWEST_PACE: Duration = Duration::from_micros(12);
+
+/// How long to leave the terminal alone between two reads of a burst.
+///
+/// The kernel keeps about a kilobyte of a program's output and takes one lock for the
+/// program's writes and for our reads. Reading the instant anything arrives means a
+/// read per line the program prints, each in the way of its next write; waiting ten
+/// microseconds lets several hundred bytes gather for one read, and the program
+/// prints about a third faster. Waiting too long fills the kernel's buffer and puts
+/// the program to sleep, which costs more than it saved. So the pause follows what
+/// the reads return: longer while they come back small, shorter as soon as one comes
+/// back full.
+struct Pace(Duration);
+impl Pace {
+    fn after(&mut self, read: usize) -> Duration {
+        if read >= FULL_READ {
+            self.0 = self.0.saturating_sub(Duration::from_micros(2));
+            return Duration::ZERO;
+        }
+        if read < FULL_READ * 5 / 8 {
+            self.0 = (self.0 + Duration::from_nanos(500)).min(SLOWEST_PACE);
+        }
+        self.0
+    }
+}
+
+/// Turns output into terminal state: the parser and everything it reports to.
+struct Pump {
+    parser: ansi::Processor,
+    observer: ShellObserver,
+    /// Kept output from the host still to come, fed with its questions and bells muted.
+    replay_left: u64,
+    replaying: Arc<AtomicBool>,
+    term: Arc<Mutex<Term<Listener>>>,
+    meta: Arc<Mutex<Metadata>>,
+    size: Arc<Mutex<Size>>,
+    cell: Arc<Mutex<CellPixels>>,
+    answers: Answers,
+}
+impl Pump {
+    /// Feeds the terminal and answers what the output asked right away.
+    fn feed(&mut self, bytes: &[u8]) {
+        self.parser.advance(&mut *self.term.lock(), bytes);
+        self.answers.flush();
+    }
+    fn process(&mut self, bytes: &[u8]) {
+        // Kept output first, with its questions and bells muted.
+        let split = (self.replay_left.min(bytes.len() as u64)) as usize;
+        for part in [&bytes[..split], &bytes[split..]] {
+            if part.is_empty() {
+                continue;
+            }
+            self.observer.advance(part, &mut self.meta.lock());
+            // Inline images take their place where they ended in the stream; the text
+            // before them goes in first.
+            let mut start = 0;
+            for (end, args, image) in std::mem::take(&mut self.observer.images) {
+                // Release the terminal lock between bounded chunks so rendering stays responsive.
+                for chunk in part[start..end.min(part.len())].chunks(8192) {
+                    self.feed(chunk);
+                }
+                start = end.min(part.len());
+                let room = place_image(
+                    &self.term,
+                    &self.meta,
+                    *self.size.lock(),
+                    *self.cell.lock(),
+                    &args,
+                    image,
+                );
+                if room > 0 {
+                    self.feed("\r\n".repeat(room).as_bytes());
+                }
+            }
+            for chunk in part[start..].chunks(8192) {
+                self.feed(chunk);
+            }
+            if self.replay_left > 0 {
+                // Old notifications and commands, already told about.
+                let mut meta = self.meta.lock();
+                meta.notices.clear();
+                meta.finished = None;
+            }
+            // Back at the prompt, a program that turned on the Kitty keyboard protocol
+            // and died without turning it off must not leave Ctrl-C and friends
+            // encoded for the shell.
+            if std::mem::take(&mut self.observer.prompt_returned) {
+                self.feed(b"\x1b[<99u");
+            }
+            if self.replay_left > 0 {
+                self.replay_left -= part.len() as u64;
+                if self.replay_left == 0 {
+                    self.replaying.store(false, Ordering::Relaxed);
+                }
+            }
+        }
+    }
+    /// When a synchronized update that never ended must be shown anyway.
+    fn sync_deadline(&self) -> Option<Instant> {
+        self.parser.sync_timeout().sync_timeout()
     }
 }
 pub struct Session {
@@ -554,12 +764,16 @@ pub struct Session {
     pub generation: Arc<AtomicU64>,
     pub exited: Arc<AtomicBool>,
     pub bytes_read: Arc<AtomicU64>,
+    /// How many writes wait for the input thread; see `Answers`.
+    queued: Arc<AtomicUsize>,
     tx: Option<SyncSender<Vec<u8>>>,
     pty: Pty,
     /// After attaching, the first resize also tells the foreground program to redraw,
     /// even when the size didn't change.
     winch_pending: AtomicBool,
     stop_reader: UnixStream,
+    /// The thread that reads the output, to wait for when the session ends.
+    output: Option<thread::JoinHandle<()>>,
     size: Arc<Mutex<Size>>,
     cell: Arc<Mutex<CellPixels>>,
 }
@@ -610,6 +824,7 @@ impl Session {
             .ok_or("PTY has no file descriptor")?;
         // Own the descriptor used by poll, so closing the view cannot race fd reuse.
         let poll_fd = duplicate(raw_fd)?;
+        let answer_fd = duplicate(raw_fd)?;
         Self::start(
             settings,
             &cwd.display().to_string(),
@@ -619,9 +834,9 @@ impl Session {
                 master: pair.master,
                 child: Some(child),
             },
-            reader,
+            Input::Stream { reader, poll_fd },
             writer,
-            poll_fd,
+            answer_fd,
             0,
         )
     }
@@ -675,9 +890,22 @@ impl Session {
             columns: usize::from(attached.reply.cols.max(2)),
             rows: usize::from(attached.reply.rows.max(1)),
         };
-        let reader = attached.stream.try_clone().map_err(|e| e.to_string())?;
-        let poll_fd = OwnedFd::from(attached.stream.try_clone().map_err(|e| e.to_string())?);
+        let stream = attached.stream.try_clone().map_err(|e| e.to_string())?;
+        let control = Arc::new(Mutex::new(attached.stream));
+        let input = if attached.direct {
+            Input::Direct {
+                stream,
+                master: std::fs::File::from(duplicate(attached.master.as_raw_fd())?),
+                control: control.clone(),
+            }
+        } else {
+            Input::Stream {
+                poll_fd: OwnedFd::from(stream.try_clone().map_err(|e| e.to_string())?),
+                reader: Box::new(stream),
+            }
+        };
         let writer = std::fs::File::from(duplicate(attached.master.as_raw_fd())?);
+        let answer_fd = duplicate(attached.master.as_raw_fd())?;
         let replay = attached.reply.replay;
         let session = Self::start(
             settings,
@@ -688,12 +916,13 @@ impl Session {
                 id: id.to_owned(),
                 master: attached.master,
                 pid: attached.reply.pid,
-                control: attached.stream,
+                control,
+                direct: attached.direct,
                 detached: AtomicBool::new(false),
             },
-            Box::new(reader),
+            input,
             Box::new(writer),
-            poll_fd,
+            answer_fd,
             replay,
         )?;
         session.winch_pending.store(true, Ordering::Relaxed);
@@ -706,9 +935,9 @@ impl Session {
         ctx: egui::Context,
         size: Size,
         pty: Pty,
-        mut reader: Box<dyn Read + Send>,
+        mut input: Input,
         mut writer: Box<dyn Write + Send>,
-        poll_fd: OwnedFd,
+        answer_fd: OwnedFd,
         replay: u64,
     ) -> Result<Self, String> {
         let (stop_reader, cancel) = UnixStream::pair().map_err(|e| e.to_string())?;
@@ -721,8 +950,17 @@ impl Session {
         let shared_size = Arc::new(Mutex::new(size));
         let shared_cell = Arc::new(Mutex::new(CellPixels::default()));
         let replaying = Arc::new(AtomicBool::new(replay > 0));
+        let queued = Arc::new(AtomicUsize::new(0));
+        let answers = Answers {
+            pending: Arc::default(),
+            queued: queued.clone(),
+            tx: tx.clone(),
+            fd: answer_fd,
+        };
         let listener = Listener {
             tx: tx.clone(),
+            queued: queued.clone(),
+            answers: answers.pending.clone(),
             replaying: replaying.clone(),
             meta: metadata.clone(),
             size: shared_size.clone(),
@@ -744,6 +982,7 @@ impl Session {
         let stop = exited.clone();
         let write_meta = metadata.clone();
         let write_ctx = ctx.clone();
+        let written = queued.clone();
         thread::Builder::new()
             .name("lyn-input".into())
             .spawn(move || {
@@ -751,7 +990,9 @@ impl Session {
                     if stop.load(Ordering::Relaxed) {
                         break;
                     }
-                    if let Err(e) = writer.write_all(&bytes) {
+                    let result = writer.write_all(&bytes);
+                    written.fetch_sub(1, Ordering::AcqRel);
+                    if let Err(e) = result {
                         write_meta.lock().error = Some(format!("PTY input: {e}"));
                         write_ctx.request_repaint();
                         break;
@@ -759,45 +1000,60 @@ impl Session {
                 }
             })
             .map_err(|e| e.to_string())?;
-        let term = terminal.clone();
-        let meta = metadata.clone();
-        let image_size = shared_size.clone();
-        let image_cell = shared_cell.clone();
+        let mut pump = Pump {
+            parser: ansi::Processor::new(),
+            observer: ShellObserver::default(),
+            replay_left: replay,
+            replaying,
+            term: terminal.clone(),
+            meta: metadata.clone(),
+            size: shared_size.clone(),
+            cell: shared_cell.clone(),
+            answers,
+        };
         let gen_counter = generation.clone();
         let done = exited.clone();
         let count = bytes_read.clone();
-        thread::Builder::new()
+        let output = thread::Builder::new()
             .name("lyn-output".into())
             .spawn(move || {
-                let mut parser: ansi::Processor = ansi::Processor::new();
-                let mut observer = ShellObserver::default();
+                output_thread();
                 let mut buffer = [0u8; 65536];
-                let mut replay_left = replay;
-                loop {
-                    let timeout = parser
-                        .sync_timeout()
-                        .sync_timeout()
-                        .map(|deadline| {
-                            deadline
-                                .saturating_duration_since(Instant::now())
-                                .as_millis()
-                                .min(i32::MAX as u128) as i32
-                        })
-                        .unwrap_or(-1);
+                // Kept output still to read from the host before the terminal itself.
+                let mut kept_left = replay;
+                // Output read from a hosted shell's terminal, gathered for the host.
+                let mut copy = vec![crate::host::FRAME_OUTPUT, 0, 0, 0, 0];
+                let mut pace = Pace(Duration::from_micros(8));
+                let mut ended = false;
+                while !ended {
+                    // Only synchronized updates have a deadline.
+                    let timeout = pump.sync_deadline().map_or(-1, |deadline| {
+                        deadline
+                            .saturating_duration_since(Instant::now())
+                            .as_millis()
+                            .min(i32::MAX as u128) as i32
+                    });
+                    // Kept output comes from the host; live output from the terminal
+                    // itself, while the host's connection only tells when it is gone.
+                    let (data_fd, host_fd) = match &input {
+                        Input::Stream { poll_fd, .. } => (poll_fd.as_raw_fd(), -1),
+                        Input::Direct { stream, .. } if kept_left > 0 => (stream.as_raw_fd(), -1),
+                        Input::Direct { stream, master, .. } => {
+                            (master.as_raw_fd(), stream.as_raw_fd())
+                        }
+                    };
+                    let waiting = |fd| libc::pollfd {
+                        fd,
+                        events: libc::POLLIN,
+                        revents: 0,
+                    };
                     let mut fds = [
-                        libc::pollfd {
-                            fd: poll_fd.as_raw_fd(),
-                            events: libc::POLLIN,
-                            revents: 0,
-                        },
-                        libc::pollfd {
-                            fd: cancel.as_raw_fd(),
-                            events: libc::POLLIN,
-                            revents: 0,
-                        },
+                        waiting(data_fd),
+                        waiting(cancel.as_raw_fd()),
+                        waiting(host_fd),
                     ];
-                    // Blocks indefinitely when idle; only synchronized updates have a deadline.
-                    let ready = unsafe { libc::poll(fds.as_mut_ptr(), 2, timeout) };
+                    // Blocks indefinitely when idle.
+                    let ready = unsafe { libc::poll(fds.as_mut_ptr(), 3, timeout) };
                     if ready < 0 {
                         if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted
                         {
@@ -805,78 +1061,89 @@ impl Session {
                         }
                         break;
                     }
-                    if fds[1].revents != 0 {
+                    // The pane closed, or the host went away or gave the shell to another Lyn.
+                    if fds[1].revents != 0 || fds[2].revents != 0 {
                         break;
                     }
                     if ready == 0 {
-                        parser.stop_sync(&mut *term.lock());
+                        pump.parser.stop_sync(&mut *pump.term.lock());
                         gen_counter.fetch_add(1, Ordering::Release);
                         ctx.request_repaint();
                         continue;
                     }
-                    match reader.read(&mut buffer) {
-                        Ok(0) => break,
-                        Ok(n) => {
-                            // Kept output first, with its questions and bells muted.
-                            let split = (replay_left.min(n as u64)) as usize;
-                            for part in [&buffer[..split], &buffer[split..n]] {
-                                if part.is_empty() {
-                                    continue;
-                                }
-                                observer.advance(part, &mut meta.lock());
-                                // Inline images take their place where they ended in the
-                                // stream; the text before them goes in first.
-                                let mut start = 0;
-                                for (end, args, bytes) in std::mem::take(&mut observer.images) {
-                                    for chunk in part[start..end.min(part.len())].chunks(8192) {
-                                        parser.advance(&mut *term.lock(), chunk);
-                                    }
-                                    start = end.min(part.len());
-                                    let room = place_image(
-                                        &term,
-                                        &meta,
-                                        *image_size.lock(),
-                                        *image_cell.lock(),
-                                        &args,
-                                        bytes,
-                                    );
-                                    if room > 0 {
-                                        parser.advance(
-                                            &mut *term.lock(),
-                                            "\r\n".repeat(room).as_bytes(),
-                                        );
-                                    }
-                                }
-                                // Release the terminal lock between bounded chunks so rendering stays responsive.
-                                for chunk in part[start..].chunks(8192) {
-                                    parser.advance(&mut *term.lock(), chunk);
-                                }
-                                if replay_left > 0 {
-                                    // Old notifications and commands, already told about.
-                                    let mut meta = meta.lock();
-                                    meta.notices.clear();
-                                    meta.finished = None;
-                                }
-                                // Back at the prompt, a program that turned on the Kitty
-                                // keyboard protocol and died without turning it off must
-                                // not leave Ctrl-C and friends encoded for the shell.
-                                if std::mem::take(&mut observer.prompt_returned) {
-                                    parser.advance(&mut *term.lock(), b"\x1b[<99u");
-                                }
-                                if replay_left > 0 {
-                                    replay_left -= part.len() as u64;
-                                    if replay_left == 0 {
-                                        replaying.store(false, Ordering::Relaxed);
-                                    }
-                                }
+                    // Read while more is waiting, so a burst of output wakes the screen
+                    // once and not once per read.
+                    let burst = Instant::now();
+                    loop {
+                        let reading_kept = kept_left > 0;
+                        let read = match &mut input {
+                            Input::Stream { reader, .. } => reader.read(&mut buffer),
+                            Input::Direct { stream, .. } if reading_kept => {
+                                let most = buffer.len().min(kept_left as usize);
+                                stream.read(&mut buffer[..most])
                             }
-                            count.fetch_add(n as u64, Ordering::Relaxed);
-                            gen_counter.fetch_add(1, Ordering::Release);
-                            ctx.request_repaint();
+                            Input::Direct { master, .. } => master.read(&mut buffer),
+                        };
+                        let n = match read {
+                            Ok(0) => {
+                                ended = true;
+                                break;
+                            }
+                            Ok(n) => n,
+                            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                            Err(_) => {
+                                ended = true;
+                                break;
+                            }
+                        };
+                        let read_at = Instant::now();
+                        let bytes = &buffer[..n];
+                        kept_left = kept_left.saturating_sub(n as u64);
+                        count.fetch_add(n as u64, Ordering::Relaxed);
+                        // Questions in the output are answered in here, before anything else.
+                        pump.process(bytes);
+                        let terminal = match &input {
+                            Input::Direct { control, .. } if !reading_kept => {
+                                copy.extend_from_slice(bytes);
+                                if copy.len() >= 32768 {
+                                    send_copy(control, &mut copy);
+                                }
+                                true
+                            }
+                            // Kept output arrives over a socket, as fast as it is read.
+                            Input::Direct { .. } => false,
+                            Input::Stream { .. } => true,
+                        };
+                        // Kept output just ended (live output waits somewhere else), the
+                        // screen is due a look, or the pane closed.
+                        if reading_kept != (kept_left > 0)
+                            || burst.elapsed() > BURST
+                            || done.load(Ordering::Relaxed)
+                        {
+                            break;
                         }
-                        Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                        Err(_) => break,
+                        // A terminal is left alone for a moment between reads (see
+                        // `Pace`); feeding the bytes above was part of that moment.
+                        if terminal {
+                            let wait = pace.after(n);
+                            while read_at.elapsed() < wait {
+                                std::hint::spin_loop();
+                            }
+                        }
+                        if !crate::host::readable(data_fd, 0) {
+                            break;
+                        }
                     }
+                    if let Input::Direct { control, .. } = &input {
+                        send_copy(control, &mut copy);
+                    }
+                    gen_counter.fetch_add(1, Ordering::Release);
+                    ctx.request_repaint();
+                }
+                // The shell ended and this Lyn saw it first: letting go of the host's
+                // connection tells the host, which then forgets the shell.
+                if ended && let Input::Direct { stream, .. } = &input {
+                    let _ = stream.shutdown(std::net::Shutdown::Both);
                 }
                 done.store(true, Ordering::Release);
                 ctx.request_repaint();
@@ -888,10 +1155,12 @@ impl Session {
             generation,
             exited,
             bytes_read,
+            queued,
             tx: Some(tx),
             pty,
             winch_pending: AtomicBool::new(false),
             stop_reader,
+            output: Some(output),
             size: shared_size,
             cell: shared_cell,
         })
@@ -945,16 +1214,13 @@ impl Session {
         if self.exited.load(Ordering::Acquire) {
             return Err("This shell has exited. Open a new tab with ⌘T.".into());
         }
-        self.tx
-            .as_ref()
-            .ok_or("Shell closed")?
-            .try_send(bytes)
-            .map_err(|e| match e {
-                mpsc::TrySendError::Full(_) => {
-                    "Input queue is full; wait for the running process.".into()
-                }
-                mpsc::TrySendError::Disconnected(_) => "Shell input is closed.".into(),
-            })
+        let tx = self.tx.as_ref().ok_or("Shell closed")?;
+        queue(tx, &self.queued, bytes).map_err(|e| match e {
+            mpsc::TrySendError::Full(_) => {
+                "Input queue is full; wait for the running process.".into()
+            }
+            mpsc::TrySendError::Disconnected(_) => "Shell input is closed.".into(),
+        })
     }
     pub fn resize(&mut self, size: Size) -> Result<(), String> {
         let cell = *self.cell.lock();
@@ -1026,6 +1292,12 @@ impl Drop for Session {
         if let Some(tx) = self.tx.take() {
             let _ = tx.try_send(Vec::new());
         }
+        // A hosted shell's terminal has one reader at a time. Letting go of the host
+        // below makes the host read it again, so this session's reader stops first;
+        // it notices within one read.
+        if let (Pty::Hosted { direct: true, .. }, Some(output)) = (&self.pty, self.output.take()) {
+            let _ = output.join();
+        }
         match &mut self.pty {
             Pty::Local { master, child } => {
                 // Hang up the foreground process group before reaping the shell.
@@ -1045,13 +1317,28 @@ impl Drop for Session {
                 }
             }
             Pty::Hosted {
-                control, detached, ..
+                control,
+                direct,
+                detached,
+                ..
             } => {
-                // Closing a pane ends its shell; quitting Lyn only lets go of it.
+                // Closing a pane ends its shell; quitting Lyn only lets go of it. The
+                // output thread may be mid-way through sending the host a copy: wait
+                // for it briefly, so the request doesn't land inside that copy.
+                let held = control.try_lock_for(Duration::from_millis(250));
+                // A socket takes writes from any thread; only their order needs the lock.
+                let mut stream: &UnixStream = match &held {
+                    Some(stream) => stream,
+                    None => unsafe { &*control.data_ptr() },
+                };
                 if !detached.load(Ordering::Relaxed) {
-                    let _ = control.write_all(b"kill\n");
+                    let _ = if *direct {
+                        stream.write_all(&[crate::host::FRAME_KILL])
+                    } else {
+                        stream.write_all(b"kill\n")
+                    };
                 }
-                let _ = control.shutdown(std::net::Shutdown::Both);
+                let _ = stream.shutdown(std::net::Shutdown::Both);
             }
         }
     }
@@ -1066,7 +1353,11 @@ enum Pty {
         id: String,
         master: OwnedFd,
         pid: i32,
-        control: UnixStream,
+        /// The host's connection, for ending the shell; shared with the output
+        /// thread, which sends the host copies of what it read when `direct`.
+        control: Arc<Mutex<UnixStream>>,
+        /// Whether this Lyn reads the terminal itself (protocol 2) or the host relays.
+        direct: bool,
         detached: AtomicBool,
     },
 }
@@ -1231,6 +1522,26 @@ impl CommandRecord {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn reads_of_a_burst_are_paced_by_what_they_return() {
+        let mut pace = Pace(Duration::from_micros(8));
+        // Small reads: the program prints slower than we read, so wait a little longer.
+        for _ in 0..100 {
+            pace.after(200);
+        }
+        assert_eq!(pace.after(200), SLOWEST_PACE);
+        // A read in the comfortable middle changes nothing.
+        assert_eq!(pace.after(800), SLOWEST_PACE);
+        // A full read: the kernel's buffer is filling, so read again at once and
+        // wait less from now on.
+        assert_eq!(pace.after(FULL_READ), Duration::ZERO);
+        assert!(pace.after(800) < SLOWEST_PACE);
+        for _ in 0..100 {
+            pace.after(FULL_READ);
+        }
+        assert_eq!(pace.after(800), Duration::ZERO);
+    }
+
     #[test]
     fn inline_images_are_captured_with_their_size() {
         // A 3×2 PNG header is enough for the size; the rest isn't read here.

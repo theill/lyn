@@ -231,3 +231,34 @@ fn the_bell_reaches_the_ui() {
         thread::sleep(Duration::from_millis(10));
     }
 }
+
+#[test]
+fn a_burst_of_output_arrives_whole_and_in_order() {
+    let settings = Settings {
+        shell: "/bin/bash".into(),
+        ..Default::default()
+    };
+    let s = Session::spawn(&settings, Path::new("/tmp"), Default::default()).unwrap();
+    // 30,000 short lines, read in paced bursts while the program keeps printing.
+    s.write(
+        b"i=0; while [ $i -lt 30000 ]; do echo \"row $i.\"; i=$((i+1)); done; echo BURST-$((1+1))-END\r"
+            .to_vec(),
+    )
+    .unwrap();
+    // The command line echoes too: wait for what only its output holds.
+    wait_for(&s, "BURST-2-END");
+    let term = s.terminal.lock();
+    let mut rows = Vec::new();
+    for line in (-(term.history_size() as i32)..term.screen_lines() as i32).map(Line) {
+        let text: String = (0..term.columns())
+            .map(|column| term.grid()[Point::new(line, Column(column))].c)
+            .collect();
+        if let Some(row) = text.trim().strip_prefix("row ") {
+            rows.push(row.trim_end_matches('.').parse::<u32>().unwrap());
+        }
+    }
+    // Scrollback keeps the newest 20,000 lines: every one of them, in order.
+    assert!(rows.len() > 19_000, "{} rows kept", rows.len());
+    assert_eq!(*rows.last().unwrap(), 29_999);
+    assert!(rows.windows(2).all(|pair| pair[1] == pair[0] + 1));
+}

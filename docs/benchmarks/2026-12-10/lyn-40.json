@@ -1,0 +1,105 @@
+{
+  "terminal": "lyn",
+  "trial": 40,
+  "command": [
+    "/private/tmp/claude-501/s/006598122002/scratchpad/bench/lyn",
+    "--directory",
+    "/tmp"
+  ],
+  "events": [
+    {
+      "event": "ready",
+      "rows": 37,
+      "cols": 104,
+      "pid": 18242,
+      "parent_ms": 149.430458
+    },
+    {
+      "event": "idle",
+      "parent_ms": 4560.671625,
+      "memory": {
+        "main": {
+          "pid": 18241,
+          "rss_bytes": 108609536,
+          "footprint_bytes": 95683736,
+          "cpu_time_raw": 7843244
+        },
+        "tree": [
+          {
+            "pid": 18241,
+            "rss_bytes": 108609536,
+            "footprint_bytes": 95683736,
+            "cpu_time_raw": 7843244
+          },
+          {
+            "pid": 18242,
+            "rss_bytes": 1900544,
+            "footprint_bytes": 1360280,
+            "cpu_time_raw": 437941
+          }
+        ],
+        "tree_footprint_bytes": 97044016
+      }
+    },
+    {
+      "event": "latency",
+      "phase": "idle",
+      "count": 1000,
+      "errors": 0,
+      "p50_us": 31.0,
+      "p95_us": 52.0,
+      "p99_us": 70.0,
+      "parent_ms": 6877.506
+    },
+    {
+      "event": "throughput",
+      "bytes": 1320000,
+      "elapsed_ms": 31.071,
+      "parent_ms": 6908.587833
+    },
+    {
+      "event": "loaded",
+      "parent_ms": 8913.631125,
+      "memory": {
+        "main": {
+          "pid": 18241,
+          "rss_bytes": 162742272,
+          "footprint_bytes": 393495728,
+          "cpu_time_raw": 11955846
+        },
+        "tree": [
+          {
+            "pid": 18241,
+            "rss_bytes": 162742272,
+            "footprint_bytes": 393495728,
+            "cpu_time_raw": 11955846
+          },
+          {
+            "pid": 18242,
+            "rss_bytes": 1900544,
+            "footprint_bytes": 1360280,
+            "cpu_time_raw": 1632083
+          }
+        ],
+        "tree_footprint_bytes": 394856008
+      }
+    },
+    {
+      "event": "latency",
+      "phase": "after_20k_lines",
+      "count": 1000,
+      "errors": 0,
+      "p50_us": 26.0,
+      "p95_us": 45.0,
+      "p99_us": 53.0,
+      "parent_ms": 10219.27525
+    },
+    {
+      "event": "done",
+      "parent_ms": 10219.350083
+    }
+  ],
+  "started_at": 1796902600.540986,
+  "pid": 18241,
+  "startup_ready_ms": 149.430458
+}

@@ -2,6 +2,14 @@
 
 All notable changes to Lyn. Dates are when the change landed on `main`.
 
+## 0.4.1 — 2026-12-10
+
+- Twice as quick to answer programs. When a program asks the terminal something (where the cursor is, a colour, the window size), Lyn now answers from the thread that read the question, and reads a hosted shell's terminal itself instead of through `lyn-host`. The median answer went from 31–36 µs to about 20 µs, the least macOS allows for a round trip through a terminal.
+- Faster output. Lyn left a terminal no time between reads, so a program printing many short lines got a read in the way of nearly every line. It now reads in paced bursts that follow how full the kernel's small buffer is, and repaints once per burst: 15–25% more output per second in back-to-back runs.
+- A hidden Lyn stays quick. macOS drops an app's threads to background priority about a minute after its windows are covered; on a busy Mac that stalled Lyn's output for milliseconds at a time. Lyn now tells macOS its work is the user's, so builds and agents in hidden panes run at full speed.
+- `lyn-host` keeps the copy of the output that Lyn sends it while a Lyn is attached, and reads the terminal itself only while none is. Shells started by an older host stay reachable: a new Lyn finds them there and new panes start in the new host, so updating still ends nothing.
+- `bench/manual.py --name rex` measures Rex (or any terminal) from inside one of its tabs, `--runs 5` repeats and reports medians, and `LYN_BENCH_GRID` sets the grid for the launch benchmark. `lyn-bench` gained the first-20,000-lines case.
+
 ## 0.4.0 — 2026-12-10
 
 - Security: `lyn-host` serves only your own Lyn: same user, and macOS must confirm the connecting process is signed by Lyn's team with Lyn's bundle id (development builds check the Lyn beside the host instead), so no other program can start shells that would run with Lyn's macOS privacy permissions. Inline images are capped at 16 MB each and 64 MB per pane, and the emoji cache is bounded. Updates must meet a code-signing requirement for Lyn's team and bundle id.

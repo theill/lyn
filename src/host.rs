@@ -33,8 +33,16 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Bumped when the conversation between Lyn and the host changes.
-pub const PROTOCOL: u32 = 1;
+/// Bumped when the conversation between Lyn and the host changes. Since 2, Lyn reads
+/// the terminal itself while attached and sends the host a copy of what it read; a
+/// host from before that relays the output instead, and listens on its own socket.
+pub const PROTOCOL: u32 = 2;
+const RELAY_PROTOCOL: u32 = 1;
+/// A copy of output Lyn read from the terminal: this byte, its length as four
+/// big-endian bytes, then the bytes.
+pub const FRAME_OUTPUT: u8 = b'O';
+/// Ends the shell.
+pub const FRAME_KILL: u8 = b'K';
 /// How long a shell outlives a Lyn that doesn't come back for it.
 pub const GRACE: Duration = Duration::from_secs(600);
 /// How much of each shell's output the host keeps for replay.
@@ -44,8 +52,18 @@ const REPLAY: usize = 4 << 20;
 /// socket address allows (104 bytes on macOS), in the private temporary folder under
 /// a name derived from the support folder, so separate homes never share a host.
 pub fn socket_path() -> PathBuf {
+    socket_named("host2")
+}
+
+/// Where a host from before protocol 2 listens. A Lyn that replaced an older one
+/// finds the shells that older host still keeps there.
+fn relay_socket_path() -> PathBuf {
+    socket_named("host")
+}
+
+fn socket_named(name: &str) -> PathBuf {
     let dir = Settings::directory();
-    let path = dir.join("host.sock");
+    let path = dir.join(format!("{name}.sock"));
     if path.as_os_str().len() < 100 {
         return path;
     }
@@ -53,7 +71,7 @@ pub fn socket_path() -> PathBuf {
     for byte in dir.as_os_str().as_encoded_bytes() {
         hash = (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3);
     }
-    std::env::temp_dir().join(format!("lyn-host-{hash:016x}.sock"))
+    std::env::temp_dir().join(format!("lyn-{name}-{hash:016x}.sock"))
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
@@ -89,8 +107,12 @@ pub struct Reply {
 
 /// A pane's connection to its shell in the host.
 pub struct Attached {
-    /// Kept output, then live output; `kill` written to it ends the shell.
+    /// Kept output comes first. After it, when `direct`, Lyn reads the terminal from
+    /// `master` and writes frames here; otherwise live output follows and the line
+    /// `kill` ends the shell.
     pub stream: UnixStream,
+    /// False for a host from before protocol 2, which relays the output.
+    pub direct: bool,
     /// A duplicate of the PTY's master: write input to it, resize it, ask it for the
     /// foreground process group.
     pub master: OwnedFd,
@@ -99,22 +121,44 @@ pub struct Attached {
 
 /// Starts a shell in the host.
 pub fn spawn(request: Request) -> Result<Attached, String> {
-    exchange(&request)
+    turned_on()?;
+    exchange(connect()?, &request, true)
 }
 
 /// Reconnects to a shell the host is still keeping.
 pub fn attach(id: &str) -> Result<Attached, String> {
-    exchange(&Request::Attach {
-        protocol: PROTOCOL,
+    turned_on()?;
+    let current = UnixStream::connect(socket_path())
+        .map_err(|e| e.to_string())
+        .and_then(|stream| {
+            let request = Request::Attach {
+                protocol: PROTOCOL,
+                id: id.to_owned(),
+            };
+            exchange(stream, &request, true)
+        });
+    if current.is_ok() {
+        return current;
+    }
+    // The shell may live in the host of the Lyn this one replaced.
+    let Ok(stream) = UnixStream::connect(relay_socket_path()) else {
+        return current;
+    };
+    let request = Request::Attach {
+        protocol: RELAY_PROTOCOL,
         id: id.to_owned(),
-    })
+    };
+    exchange(stream, &request, false).or(current)
 }
 
-fn exchange(request: &Request) -> Result<Attached, String> {
+fn turned_on() -> Result<(), String> {
     if std::env::var_os("LYN_NO_HOST").is_some() {
         return Err("the host is turned off (LYN_NO_HOST)".into());
     }
-    let mut stream = connect()?;
+    Ok(())
+}
+
+fn exchange(mut stream: UnixStream, request: &Request, direct: bool) -> Result<Attached, String> {
     let mut line = serde_json::to_vec(request).map_err(|e| e.to_string())?;
     line.push(b'\n');
     stream.write_all(&line).map_err(|e| e.to_string())?;
@@ -133,6 +177,7 @@ fn exchange(request: &Request) -> Result<Attached, String> {
     let master = master.ok_or("the host sent no terminal")?;
     Ok(Attached {
         stream,
+        direct,
         master,
         reply,
     })
@@ -184,12 +229,43 @@ struct Shell {
     /// Kept output, and the attached connection with its number, under one lock so a
     /// new connection gets the kept output and then exactly the bytes after it.
     output: parking_lot::Mutex<Output>,
+    /// Signalled when the attached Lyn lets go, so the host reads the terminal again.
+    resume: parking_lot::Condvar,
 }
 
 struct Output {
     kept: VecDeque<u8>,
+    /// The attached Lyn. While there is one, it reads the terminal and the host
+    /// only keeps the copies it sends.
     client: Option<(u64, UnixStream)>,
     detached_since: Option<Instant>,
+}
+
+impl Output {
+    fn keep(&mut self, bytes: &[u8]) {
+        self.kept.extend(bytes);
+        let excess = self.kept.len().saturating_sub(REPLAY);
+        self.kept.drain(..excess);
+    }
+}
+
+/// Waits until `fd` has something to read (or has ended); `timeout` as for `poll`.
+pub(crate) fn readable(fd: i32, timeout: i32) -> bool {
+    loop {
+        let mut fds = [libc::pollfd {
+            fd,
+            events: libc::POLLIN,
+            revents: 0,
+        }];
+        let ready = unsafe { libc::poll(fds.as_mut_ptr(), 1, timeout) };
+        if ready < 0 {
+            if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
+                continue;
+            }
+            return false;
+        }
+        return ready > 0;
+    }
 }
 
 impl Shell {
@@ -327,31 +403,55 @@ fn handle(stream: UnixStream, shells: &Shells, number: u64) -> Result<(), String
         let (front, back) = output.kept.as_slices();
         writer.write_all(front).map_err(|e| e.to_string())?;
         writer.write_all(back).map_err(|e| e.to_string())?;
-        let _ = writer.set_write_timeout(Some(Duration::from_secs(5)));
-        // A newer window takes over from an older one still attached.
+        // A newer window takes over from an older one still attached. From here the
+        // attached Lyn reads the terminal; the host's own reader waits.
         if let Some((_, old)) = output.client.replace((number, writer)) {
             let _ = old.shutdown(std::net::Shutdown::Both);
         }
         output.detached_since = None;
     }
-    // Lyn writes `kill` to end the shell; the connection closing just detaches.
-    let mut command = String::new();
+    // Lyn sends copies of the output it read, or asks for the shell to end; the
+    // connection closing just detaches.
+    let mut copy = Vec::new();
     loop {
-        command.clear();
-        match reader.read_line(&mut command) {
-            Ok(0) | Err(_) => break,
-            Ok(_) if command.trim() == "kill" => {
+        let mut tag = [0u8; 1];
+        if reader.read_exact(&mut tag).is_err() {
+            break;
+        }
+        match tag[0] {
+            FRAME_OUTPUT => {
+                let mut length = [0u8; 4];
+                if reader.read_exact(&mut length).is_err() {
+                    break;
+                }
+                let length = u32::from_be_bytes(length) as usize;
+                if length > REPLAY {
+                    break;
+                }
+                copy.resize(length, 0);
+                if reader.read_exact(&mut copy).is_err() {
+                    break;
+                }
+                let mut output = shell.output.lock();
+                // Copies from a Lyn another one took over from would land out of order.
+                if output.client.as_ref().is_some_and(|(n, _)| *n == number) {
+                    output.keep(&copy);
+                }
+            }
+            FRAME_KILL => {
                 shell.hang_up();
                 shells.lock().remove(&id);
                 break;
             }
-            Ok(_) => {}
+            _ => break,
         }
     }
     let mut output = shell.output.lock();
     if output.client.as_ref().is_some_and(|(n, _)| *n == number) {
         output.client = None;
         output.detached_since = Some(Instant::now());
+        // The host reads the terminal again; if the shell has ended, it finds out.
+        shell.resume.notify_all();
     }
     Ok(())
 }
@@ -466,7 +566,13 @@ mod signing {
 
     fn requirement(text: &str) -> Option<Owned> {
         let string = Owned(unsafe {
-            CFStringCreateWithBytes(std::ptr::null(), text.as_ptr(), text.len() as isize, UTF8, 0)
+            CFStringCreateWithBytes(
+                std::ptr::null(),
+                text.as_ptr(),
+                text.len() as isize,
+                UTF8,
+                0,
+            )
         });
         if string.0.is_null() {
             return None;
@@ -609,6 +715,7 @@ fn start(
             client: None,
             detached_since: Some(Instant::now()),
         }),
+        resume: parking_lot::Condvar::new(),
     });
     shells.lock().insert(id.to_owned(), shell.clone());
     thread::spawn(move || {
@@ -620,22 +727,24 @@ fn start(
     thread::spawn(move || {
         let mut buffer = [0u8; 65536];
         loop {
+            // With no Lyn attached, the host reads the terminal so the shell never
+            // stalls on a full terminal, and keeps what it read for the next Lyn.
+            if !readable(fd, -1) {
+                break;
+            }
+            let mut output = reading.output.lock();
+            while output.client.is_some() {
+                reading.resume.wait(&mut output);
+            }
+            // The Lyn that just let go may have read what was there.
+            if !readable(fd, 0) {
+                continue;
+            }
+            // Read with the lock held: an attaching Lyn then gets exactly the bytes
+            // read so far as kept output, and reads every later one itself.
             match reader.read(&mut buffer) {
                 Ok(0) => break,
-                Ok(n) => {
-                    let mut output = reading.output.lock();
-                    output.kept.extend(&buffer[..n]);
-                    let excess = output.kept.len().saturating_sub(REPLAY);
-                    output.kept.drain(..excess);
-                    let failed = output
-                        .client
-                        .as_mut()
-                        .is_some_and(|(_, client)| client.write_all(&buffer[..n]).is_err());
-                    if failed {
-                        output.client = None;
-                        output.detached_since = Some(Instant::now());
-                    }
-                }
+                Ok(n) => output.keep(&buffer[..n]),
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
                 Err(_) => break,
             }

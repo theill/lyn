@@ -198,6 +198,9 @@ See [PERFORMANCE.md](docs/PERFORMANCE.md) for methodology, measurements, and bou
 - Immutable completed transcripts are shared; the journal is refreshed by revision instead of copied every frame.
 - Memory-mapped system fonts shared for the process lifetime; no duplicated font-file buffers.
 - Keyboard dispatch before UI layout and immediate, coalesced output redraw requests.
+- A program's questions to the terminal are answered by the thread that read them, with no hand-off to another thread.
+- Reads of a burst of output are paced to how full the kernel's small buffer is, so the printing program is not interrupted at every line.
+- Lyn keeps its thread priority when its windows are hidden, so work in covered panes is not slowed.
 - Metal presentation with a single queued frame, release LTO, and a stripped executable.
 
 ```sh
@@ -210,7 +213,7 @@ Tests cover parser behavior, input routing, scrollback bounds, real PTY executio
 
 ## Honest limits
 
-This is a working 0.4 release. A reproducible comparison against Lyn 0.1 and Ghostty 1.4 is recorded in [PERFORMANCE.md](docs/PERFORMANCE.md), including startup readiness, PTY response times, RSS, and physical footprint. Superiority over both Ghostty and Warp has **not** been established. Warp was measured only once, in an exploratory memory/PTY probe at a different grid size. Warp startup and real key-to-visible-pixel latency remain unmeasured.
+This is a working 0.4 release. A reproducible comparison against Lyn 0.1 and Ghostty 1.4 is recorded in [PERFORMANCE.md](docs/PERFORMANCE.md), including startup readiness, PTY response times, RSS, and physical footprint. Against Ghostty, Lyn starts and answers sooner while Ghostty uses less memory under load. Against Rex 1.0.1, Lyn 0.4.1 answers terminal queries in about two thirds of the time and is slightly ahead on output, measured on a busy Mac with the two taking turns. Superiority over Ghostty and Warp overall has **not** been established. Warp was measured only once, in an exploratory memory/PTY probe at a different grid size. Warp startup and real key-to-visible-pixel latency remain unmeasured.
 
 Still missing: Kitty graphics protocol and Sixel (Lyn shows images through iTerm2's inline image protocol), comprehensive complex-script shaping, full terminal-content accessibility, and exhaustive keyboard/mouse compatibility coverage. IME commit/preedit plumbing exists, but needs native input-method validation.
 

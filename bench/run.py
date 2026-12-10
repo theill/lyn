@@ -2,6 +2,8 @@
 """Native process + PTY benchmark. Never labels a DSR response as displayed input."""
 import argparse,json,os,pathlib,random,signal,socket,subprocess,time
 ROOT=pathlib.Path(os.environ.get('LYN_BENCH_ROOT','/tmp/lyn-benchmark-20261105'))
+# LYN_BENCH_GRID=COLSxROWS: the grid Ghostty is opened at and every probe waits for.
+GRID=tuple(int(n) for n in os.environ.get('LYN_BENCH_GRID','106x31').split('x'))
 def memory(pid):
     # All descendants, including helpers; report main and tree separately.
     rows=subprocess.check_output(['ps','-A','-o','pid=,ppid='],text=True).splitlines()
@@ -20,7 +22,7 @@ def command(name):
     if name=='lyn':return [str(ROOT/'lyn'),'--directory','/tmp']
     if name=='ghostty':return [str(ROOT/'apps/Ghostty.app/Contents/MacOS/ghostty'),
         '--config-default-files=false','--shell-integration=none','--command=/bin/zsh',
-        '--font-family=Menlo','--font-size=14','--window-width=106','--window-height=31',
+        '--font-family=Menlo','--font-size=14',f'--window-width={GRID[0]}',f'--window-height={GRID[1]}',
         '--scrollback-limit=64000000','--window-save-state=never','--quit-after-last-window-closed=true',
         '--confirm-close-surface=false','--working-directory=/tmp']
     raise ValueError(name)
