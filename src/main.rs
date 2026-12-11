@@ -5,6 +5,8 @@ mod driver;
 mod layout;
 mod menu;
 mod native_settings;
+#[cfg(debug_assertions)]
+mod offscreen;
 mod png;
 mod render;
 mod tab_style;
@@ -43,8 +45,15 @@ fn main() -> eframe::Result {
             }
         }
     }
+    #[allow(unused_mut)]
+    let mut viewport = egui::ViewportBuilder::default();
+    // Debug builds: LYN_OFFSCREEN=1 opens the window off every display, for recording demos.
+    #[cfg(debug_assertions)]
+    if let Some(position) = offscreen::position() {
+        viewport = viewport.with_position(position);
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: viewport
             .with_title("Lyn")
             .with_app_id("dk.lyn.terminal")
             // Preserve the bundled Lyn.icns in the Dock and Command-Tab.
