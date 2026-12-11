@@ -25,6 +25,7 @@ mod header;
 mod icons;
 mod journal;
 mod panes;
+mod project_icon;
 mod search;
 mod text;
 mod windows;
@@ -107,6 +108,8 @@ pub struct LynApp {
     driver: Option<crate::driver::Driver>,
     /// Real program icons by program name, looked up once each.
     icons: HashMap<String, Option<CachedIcon>>,
+    /// Per-project and per-dev-server site icons, discovered locally or fetched asynchronously.
+    project_icons: project_icon::ProjectIcons,
     /// Each tab's icon stack as drawn, so cards can move between places.
     stacks: HashMap<u64, Stack>,
     palette: bool,
@@ -165,6 +168,7 @@ impl LynApp {
             focused_window: None,
             driver: crate::driver::Driver::from_env(),
             icons: HashMap::new(),
+            project_icons: project_icon::ProjectIcons::default(),
             stacks: HashMap::new(),
             palette: false,
             tab_editor: false,
@@ -1743,6 +1747,143 @@ mod tests {
                 String::from_utf8_lossy(&out.stderr)
             );
         }
+    }
+
+    #[test]
+    fn project_icon_detects_dev_servers_localhost_and_local_files() {
+        // Dev servers vs regular tools
+        for cmd in [
+            "bin/dev",
+            "./bin/dev",
+            "rails s",
+            "bundle exec rails server -p 3000",
+            "npm run dev",
+            "bun dev",
+            "npx vite",
+            "next dev",
+            "python3 manage.py runserver",
+            "python3 -m http.server 8000",
+            "uv run uvicorn main:app --reload",
+            "hugo server -D",
+            "mix phx.server",
+            "foreman start",
+            "make dev",
+        ] {
+            assert!(project_icon::is_dev_server(cmd), "expected dev server: {cmd}");
+        }
+        for cmd in [
+            "claude",
+            "nvim src/main.rs",
+            "git status",
+            "cargo test",
+            "python3 script.py",
+            "rails console",
+            "bundle install",
+            "npm install",
+        ] {
+            assert!(!project_icon::is_dev_server(cmd), "unexpected dev server: {cmd}");
+        }
+
+        // Localhost extraction including ANSI-colored banners
+        assert_eq!(
+            project_icon::detect_localhost_origin(b"Listening on http://127.0.0.1:3000"),
+            Some("http://127.0.0.1:3000".into())
+        );
+        assert_eq!(
+            project_icon::detect_localhost_origin(
+                b"  \x1b[32mLocal:\x1b[0m   \x1b[36mhttp://localhost:\x1b[1m5173\x1b[22m/\x1b[39m"
+            ),
+            Some("http://localhost:5173".into())
+        );
+        assert_eq!(project_icon::detect_localhost_origin(b"no urls here"), None);
+
+        // Local discovery priority + URL extraction
+        let dir = std::env::temp_dir().join(format!("lyn-proj-icon-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("public")).unwrap();
+        std::fs::write(dir.join("public/favicon.ico"), b"\x00\x00\x01\x00placeholder").unwrap();
+        assert_eq!(
+            project_icon::find_local_icon(&dir),
+            Some(dir.join("public/favicon.ico"))
+        );
+        // High-res apple-touch-icon wins over favicon.ico.
+        std::fs::write(dir.join("public/apple-touch-icon.png"), b"\x89PNG\r\n\x1a\nxxxx").unwrap();
+        assert_eq!(
+            project_icon::find_local_icon(&dir),
+            Some(dir.join("public/apple-touch-icon.png"))
+        );
+        // Explicit .lyn/icon.png override wins over everything.
+        std::fs::create_dir_all(dir.join(".lyn")).unwrap();
+        std::fs::write(dir.join(".lyn/icon.png"), b"\x89PNG\r\n\x1a\nxxxx").unwrap();
+        assert_eq!(
+            project_icon::find_local_icon(&dir),
+            Some(dir.join(".lyn/icon.png"))
+        );
+
+        // Domain discovery skips github.com and honors CNAME / homepage / .lyn-icon.
+        std::fs::write(
+            dir.join("package.json"),
+            r#"{"homepage":"https://github.com/user/repo"}"#,
+        )
+        .unwrap();
+        assert_eq!(project_icon::find_project_url(&dir), None);
+        std::fs::write(dir.join("CNAME"), "knipsmig.dk\n").unwrap();
+        assert_eq!(
+            project_icon::find_project_url(&dir),
+            Some("https://knipsmig.dk".into())
+        );
+        std::fs::write(dir.join(".lyn-icon"), "https://odiary.app/apple-touch-icon.png\n").unwrap();
+        assert_eq!(
+            project_icon::find_project_url(&dir),
+            Some("https://odiary.app/apple-touch-icon.png".into())
+        );
+
+        // Backdrop classification for full-bleed vs transparent cutout icons
+        let side = 64;
+        let full_red: Vec<u8> = [200u8, 40, 40, 255].repeat(side * side);
+        let (bg, uv) = project_icon::classify_project_icon(&full_red, side);
+        assert_eq!(bg, egui::Color32::from_rgb(200, 40, 40));
+        assert_eq!(uv.min, egui::pos2(0.0, 0.0));
+
+        let mut white_cutout = vec![0u8; side * side * 4];
+        for y in 24..40 {
+            for x in 24..40 {
+                let i = (y * side + x) * 4;
+                white_cutout[i..i + 4].copy_from_slice(&[255, 255, 255, 255]);
+            }
+        }
+        let (bg, _) = project_icon::classify_project_icon(&white_cutout, side);
+        assert_eq!(bg, egui::Color32::from_rgb(30, 34, 42));
+
+        // Shaped teal cutout (like a camera silhouette touching inner edges but with
+        // transparent top corners): must NOT be mistaken for a squircle, and sits on white.
+        let mut teal_camera = vec![0u8; side * side * 4];
+        for y in 10..56 {
+            for x in 8..56 {
+                let in_top_corner = y < 18 && !(20..44).contains(&x);
+                if !in_top_corner {
+                    let i = (y * side + x) * 4;
+                    teal_camera[i..i + 4].copy_from_slice(&[33, 158, 188, 255]);
+                }
+            }
+        }
+        let (bg, uv) = project_icon::classify_project_icon(&teal_camera, side);
+        assert_eq!(bg, egui::Color32::from_rgb(248, 250, 252));
+        assert_eq!(uv.min, egui::pos2(0.0, 0.0));
+
+        // Real macOS squircle (opaque inner square with transparent 10% outer margin).
+        let mut squircle = vec![0u8; side * side * 4];
+        for y in 8..56 {
+            for x in 8..56 {
+                let i = (y * side + x) * 4;
+                squircle[i..i + 4].copy_from_slice(&[34, 48, 66, 255]);
+            }
+        }
+        let (bg, uv) = project_icon::classify_project_icon(&squircle, side);
+        assert_eq!(bg, egui::Color32::from_rgb(34, 48, 66));
+        assert_eq!(uv, ICON_BODY_UV);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

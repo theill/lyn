@@ -73,7 +73,13 @@ impl LynApp {
                         r.max.y -= PANE_RADIUS - 1.0;
                         let focused = tab.active == i;
                         let program = pane_label(pane, &shell);
-                        let icon = icon_texture(&mut self.icons, ui.ctx(), pane, &program);
+                        let icon = icon_texture(
+                            &mut self.icons,
+                            &mut self.project_icons,
+                            ui.ctx(),
+                            pane,
+                            &program,
+                        );
                         let ink = if focused { colors.text } else { colors.muted };
                         program_icon(
                             &ui.painter().with_clip_rect(card),

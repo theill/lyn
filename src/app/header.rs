@@ -156,6 +156,7 @@ impl LynApp {
                                                     cards.push(Card {
                                                         icon: icon_texture(
                                                             &mut self.icons,
+                                                            &mut self.project_icons,
                                                             ui.ctx(),
                                                             card,
                                                             &label,

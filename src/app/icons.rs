@@ -10,6 +10,12 @@ pub(super) struct PaneLabel {
     pub(super) detail: String,
     /// The program whose real icon to show; `None` at the shell prompt.
     pub(super) program: Option<String>,
+    /// The pane's current working directory, used for project/site icon lookup.
+    pub(super) cwd: String,
+    /// Whether the running command is a project dev server (prefers the project's icon).
+    pub(super) dev_server: bool,
+    /// Live `http://localhost:<port>` origin observed in a running dev server's output.
+    pub(super) localhost: Option<String>,
 }
 /// Icons are rasterised at this many pixels a side and drawn at 18 points.
 pub(super) const ICON_PIXELS: usize = 64;
@@ -23,6 +29,7 @@ pub(super) struct Icon {
     pub(super) uv: egui::Rect,
 }
 /// Cached texture handle and metadata for a resolved program icon.
+#[derive(Clone)]
 pub(super) struct CachedIcon {
     pub(super) texture: egui::TextureHandle,
     pub(super) background: egui::Color32,
@@ -43,21 +50,37 @@ pub(super) fn icon_background(pixels: &[u8], side: usize) -> egui::Color32 {
         .map(|(r, g, b, _)| egui::Color32::from_rgb(r, g, b))
         .unwrap_or(egui::Color32::from_gray(40))
 }
-/// The real icon of the program in `pane`, looked up once per program name (see
-/// `menu::program_icon`) and kept, including when it has none.
+/// The icon to draw for `pane`:
+/// - At the shell prompt: the project's own site/app icon (or `>_` outside projects).
+/// - Running a dev server (`rails s`, `bin/dev`, `npm run dev`, `vite`, …): the project's
+///   site icon first, falling back to the runtime's icon.
+/// - Running any other command: the program's real/built-in icon first, falling back to
+///   the project's icon for unknown local scripts, then `>_`.
 pub(super) fn icon_texture(
     icons: &mut HashMap<String, Option<CachedIcon>>,
+    project_icons: &mut project_icon::ProjectIcons,
     ctx: &egui::Context,
     pane: &Pane,
     label: &PaneLabel,
 ) -> Option<Icon> {
-    let program = label.program.as_ref()?;
     // Before the native library loads, ask again next frame instead of remembering
     // that this program has no icon.
     if !crate::menu::icons_ready() {
         return None;
     }
-    icons
+
+    let Some(program) = label.program.as_ref() else {
+        return project_icons.icon_for(ctx, &label.cwd, None);
+    };
+
+    if label.dev_server
+        && let Some(project) =
+            project_icons.icon_for(ctx, &label.cwd, label.localhost.as_deref())
+    {
+        return Some(project);
+    }
+
+    let found = icons
         .entry(program.clone())
         .or_insert_with(|| {
             let path = pane
@@ -92,7 +115,9 @@ pub(super) fn icon_texture(
             texture: cached.texture.id(),
             background: cached.background,
             uv: cached.uv,
-        })
+        });
+
+    found.or_else(|| project_icons.icon_for(ctx, &label.cwd, None))
 }
 /// The program a command line runs: `FOO=1 sudo /usr/bin/vim x` is `vim`,
 /// `bundle exec rails s` is `rails`, and `uv run pytest` is `pytest`.
@@ -173,41 +198,56 @@ pub(super) fn program(command: &str) -> Option<&str> {
 }
 pub(super) fn pane_label(pane: &Pane, shell: &str) -> PaneLabel {
     let meta = pane.session.metadata.lock();
+    let cwd = meta.cwd.clone();
     if pane.git_repo.is_some() {
         return PaneLabel {
             name: "git".into(),
-            detail: folder(&meta.cwd),
+            detail: folder(&cwd),
             program: Some("git".into()),
+            cwd,
+            dev_server: false,
+            localhost: None,
         };
     }
-    let running = meta
-        .commands
-        .back()
-        .filter(|c| c.duration.is_none())
-        .and_then(|c| {
-            program(&c.command).map(str::to_owned).or_else(|| {
-                // A shell that marks commands without their text (OSC 133 from fish,
-                // say): the kernel knows which program is in the foreground.
-                pane.session
-                    .foreground_executable()
-                    .and_then(|path| path.file_name().map(|n| n.to_string_lossy().into_owned()))
-                    .filter(|name| name != shell)
-            })
-        });
+    let active_cmd = meta.commands.back().filter(|c| c.duration.is_none());
+    let running = active_cmd.and_then(|c| {
+        program(&c.command).map(str::to_owned).or_else(|| {
+            // A shell that marks commands without their text (OSC 133 from fish,
+            // say): the kernel knows which program is in the foreground.
+            pane.session
+                .foreground_executable()
+                .and_then(|path| path.file_name().map(|n| n.to_string_lossy().into_owned()))
+                .filter(|name| name != shell)
+        })
+    });
     match running {
-        Some(name) => PaneLabel {
-            name: if name == "claude" {
-                "Claude Code".into()
+        Some(name) => {
+            let dev_server = active_cmd.is_some_and(|c| project_icon::is_dev_server(&c.command));
+            let localhost = if dev_server {
+                active_cmd.and_then(|c| project_icon::detect_localhost_origin(&c.output))
             } else {
-                name.clone()
-            },
-            detail: String::new(),
-            program: Some(name),
-        },
+                None
+            };
+            PaneLabel {
+                name: if name == "claude" {
+                    "Claude Code".into()
+                } else {
+                    name.clone()
+                },
+                detail: String::new(),
+                program: Some(name),
+                cwd,
+                dev_server,
+                localhost,
+            }
+        }
         None => PaneLabel {
             name: shell.into(),
-            detail: short_path(&meta.cwd),
+            detail: short_path(&cwd),
             program: None,
+            cwd,
+            dev_server: false,
+            localhost: None,
         },
     }
 }
