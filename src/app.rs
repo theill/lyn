@@ -113,6 +113,8 @@ pub struct LynApp {
     search_worker: lyn::search::SearchWorker,
     error: Option<String>,
     confirm_quit: bool,
+    /// "Quit Lyn?" was answered with Quit: the window may close now.
+    quit_confirmed: bool,
     /// Lyn › Check for Updates… in progress, and what it found.
     update: Update,
     pending_paste: Option<String>,
@@ -165,6 +167,7 @@ impl LynApp {
             search_worker: lyn::search::SearchWorker::new(cc.egui_ctx.clone()),
             error,
             confirm_quit: false,
+            quit_confirmed: false,
             update: Update::Idle,
             pending_paste: None,
             ime: String::new(),
@@ -1289,7 +1292,9 @@ impl LynApp {
                 if let Some(store) = &self.workspace {
                     store.flush();
                 }
-                self.tabs.clear();
+                // Keep the tabs: on_exit saves the workspace once more, and an empty
+                // tab list there would replace the one just saved.
+                self.quit_confirmed = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
             if answer.is_some() {
@@ -1457,6 +1462,7 @@ impl eframe::App for LynApp {
         }
         if ctx.input(|i| i.viewport().close_requested())
             && !self.tabs.is_empty()
+            && !self.quit_confirmed
             && !matches!(self.update, Update::Restarting)
         {
             let busy = self.tabs.iter().flat_map(|t| &t.panes).any(|p| {
