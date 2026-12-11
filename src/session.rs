@@ -763,6 +763,8 @@ impl Pump {
 }
 pub struct Session {
     pub terminal: Arc<Mutex<Term<Listener>>>,
+    /// The scrollback this terminal started with; Settings changes it for new ones only.
+    scrollback: usize,
     pub metadata: Arc<Mutex<Metadata>>,
     pub generation: Arc<AtomicU64>,
     pub exited: Arc<AtomicBool>,
@@ -970,14 +972,7 @@ impl Session {
             cell: shared_cell.clone(),
             ctx: ctx.clone(),
         };
-        let config = alacritty_terminal::term::Config {
-            scrolling_history: settings.scrollback,
-            osc52: alacritty_terminal::term::Osc52::Disabled,
-            // Programs such as Claude Code, Neovim and Helix ask for the Kitty keyboard
-            // protocol to tell keys apart that legacy encodings merge (Shift-Return, Ctrl-I).
-            kitty_keyboard: true,
-            ..Default::default()
-        };
+        let config = term_config(settings);
         let terminal = Arc::new(Mutex::new(Term::new(config, &size, listener)));
         let generation = Arc::new(AtomicU64::new(1));
         let exited = Arc::new(AtomicBool::new(false));
@@ -1153,6 +1148,7 @@ impl Session {
             })
             .map_err(|e| e.to_string())?;
         Ok(Self {
+            scrollback: settings.scrollback,
             terminal,
             metadata,
             generation,
@@ -1284,6 +1280,13 @@ impl Session {
         buffer.truncate(length as usize);
         Some(PathBuf::from(String::from_utf8_lossy(&buffer).into_owned()))
     }
+    /// Takes a changed cursor style from Settings; a program that resets its cursor gets it.
+    pub fn apply_settings(&self, settings: &Settings) {
+        let mut config = term_config(settings);
+        // Scrollback applies to new terminals only, as Settings says.
+        config.scrolling_history = self.scrollback;
+        self.terminal.lock().set_options(config);
+    }
     pub fn has_exited(&self) -> bool {
         self.exited.load(Ordering::Acquire)
     }
@@ -1408,6 +1411,28 @@ struct Spec {
     args: Vec<String>,
     env: Vec<(String, String)>,
 }
+/// The terminal's options from Settings: scrollback, the default cursor and the protocols Lyn
+/// turns on.
+pub fn term_config(settings: &Settings) -> alacritty_terminal::term::Config {
+    use crate::settings::CursorStyle;
+    alacritty_terminal::term::Config {
+        scrolling_history: settings.scrollback,
+        osc52: alacritty_terminal::term::Osc52::Disabled,
+        // Programs such as Claude Code, Neovim and Helix ask for the Kitty keyboard
+        // protocol to tell keys apart that legacy encodings merge (Shift-Return, Ctrl-I).
+        kitty_keyboard: true,
+        default_cursor_style: ansi::CursorStyle {
+            shape: match settings.cursor_style {
+                CursorStyle::Block => ansi::CursorShape::Block,
+                CursorStyle::Bar => ansi::CursorShape::Beam,
+                CursorStyle::Underline => ansi::CursorShape::Underline,
+            },
+            blinking: settings.cursor_blink,
+        },
+        ..Default::default()
+    }
+}
+
 fn command_spec(settings: &Settings, script: Option<&str>) -> Result<Spec, String> {
     let mut args = vec!["-l".to_owned()];
     if let Some(script) = script {

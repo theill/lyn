@@ -1,19 +1,20 @@
 //! Lazy native UI bridge. SwiftUI loads only when Settings or Commands first opens.
 use crate::tab_style::TabStyle;
 use eframe::egui;
-use lyn::settings::{Appearance, Settings};
+use lyn::settings::Settings;
 use parking_lot::Mutex;
 use std::{
     ffi::{CStr, CString, c_char, c_void},
     sync::OnceLock,
 };
 
-type Save = extern "C" fn(f64, u64, *const c_char, i32, i32, i32) -> i32;
-type Show = unsafe extern "C" fn(f64, u64, *const c_char, i32, i32, i32, Save);
-type Sync = unsafe extern "C" fn(f64, u64, *const c_char, i32, i32, i32);
+// Settings cross as config.toml's fields in JSON (lyn::settings::Settings).
+type Save = extern "C" fn(*const c_char) -> i32;
+type Act = extern "C" fn(i32);
+type Show = unsafe extern "C" fn(*const c_char, Save, Act);
+type Sync = unsafe extern "C" fn(*const c_char);
 type Palette = unsafe extern "C" fn(*const c_char, extern "C" fn(i32));
 type TabEditor = unsafe extern "C" fn(*const c_char, extern "C" fn(u64, *const c_char, i32));
-type OnRestart = unsafe extern "C" fn(extern "C" fn());
 pub struct TabEdit {
     pub id: u64,
     pub style: Option<TabStyle>,
@@ -30,6 +31,8 @@ struct Bridge {
     tab_edit: Option<TabEdit>,
     /// Settings › Language › Restart Lyn was pressed.
     restart: bool,
+    /// Settings › General › Check for Updates was pressed.
+    check_updates: bool,
     ctx: Option<egui::Context>,
 }
 static BRIDGE: Mutex<Bridge> = Mutex::new(Bridge {
@@ -37,6 +40,7 @@ static BRIDGE: Mutex<Bridge> = Mutex::new(Bridge {
     palette_event: None,
     tab_edit: None,
     restart: false,
+    check_updates: false,
     ctx: None,
 });
 static LIBRARY: OnceLock<Result<Library, String>> = OnceLock::new();
@@ -83,10 +87,7 @@ fn library() -> Result<&'static Library, String> {
                 if show.is_null() || sync.is_null() || palette.is_null() || tab_editor.is_null() {
                     return Err("Native Settings is missing its interface".into());
                 }
-                let on_restart = libc::dlsym(handle, c"lyn_settings_on_restart".as_ptr());
-                if !on_restart.is_null() {
-                    std::mem::transmute::<*mut c_void, OnRestart>(on_restart)(restart_requested);
-                }
+
                 Ok(Library {
                     tab_editor: std::mem::transmute::<*mut c_void, TabEditor>(tab_editor),
                     palette: std::mem::transmute::<*mut c_void, Palette>(palette),
@@ -99,23 +100,17 @@ fn library() -> Result<&'static Library, String> {
         .map_err(Clone::clone)
 }
 
+fn to_json(settings: &Settings) -> Result<CString, String> {
+    let text = serde_json::to_string(settings).map_err(|e| e.to_string())?;
+    CString::new(text).map_err(|_| "Settings contain a null byte".into())
+}
+
 pub fn show(settings: &Settings, ctx: &egui::Context) -> Result<(), String> {
     let library = library()?;
-    let shell =
-        CString::new(settings.shell.as_str()).map_err(|_| "Shell path contains a null byte")?;
+    let json = to_json(settings)?;
     BRIDGE.lock().ctx = Some(ctx.clone());
     // SAFETY: Called by the main-thread UI; Swift copies the string before returning.
-    unsafe {
-        (library.show)(
-            settings.font_size as f64,
-            settings.scrollback as u64,
-            shell.as_ptr(),
-            i32::from(settings.show_history),
-            i32::from(settings.option_as_alt),
-            settings.appearance.code(),
-            save,
-        );
-    }
+    unsafe { (library.show)(json.as_ptr(), save, act) }
     Ok(())
 }
 
@@ -123,54 +118,45 @@ pub fn sync(settings: &Settings) {
     let Some(Ok(library)) = LIBRARY.get() else {
         return;
     };
-    let Ok(shell) = CString::new(settings.shell.as_str()) else {
+    let Ok(json) = to_json(settings) else {
         return;
     };
     // SAFETY: Same main-thread, synchronous string-copy contract as show().
-    unsafe {
-        (library.sync)(
-            settings.font_size as f64,
-            settings.scrollback as u64,
-            shell.as_ptr(),
-            i32::from(settings.show_history),
-            i32::from(settings.option_as_alt),
-            settings.appearance.code(),
-        );
-    }
+    unsafe { (library.sync)(json.as_ptr()) }
 }
 
-extern "C" fn save(
-    size: f64,
-    lines: u64,
-    shell: *const c_char,
-    history: i32,
-    alt: i32,
-    appearance: i32,
-) -> i32 {
-    let Some(appearance) = Appearance::from_code(appearance) else {
-        return 0;
-    };
-    if shell.is_null()
-        || !size.is_finite()
-        || !(10.0..=28.0).contains(&size)
-        || !(100..=100_000).contains(&lines)
-    {
+extern "C" fn save(json: *const c_char) -> i32 {
+    if json.is_null() {
         return 0;
     }
     // SAFETY: Swift's withCString keeps this valid for the entire synchronous callback.
-    let Ok(shell) = (unsafe { CStr::from_ptr(shell) }).to_str() else {
+    let Ok(json) = (unsafe { CStr::from_ptr(json) }).to_str() else {
         return 0;
     };
-    let settings = Settings {
-        font_size: size as f32,
-        scrollback: lines as usize,
-        shell: shell.into(),
-        show_history: history != 0,
-        option_as_alt: alt != 0,
-        appearance,
-        // Not in the Settings window yet: keep what config.toml says.
-        font_family: Settings::load().map(|s| s.font_family).unwrap_or_default(),
+    // Fields Swift doesn't know (a newer config.toml) keep their saved values.
+    let saved = Settings::load().unwrap_or_default();
+    let Ok(serde_json::Value::Object(mut fields)) = serde_json::to_value(&saved) else {
+        return 0;
     };
+    let Ok(serde_json::Value::Object(changes)) = serde_json::from_str::<serde_json::Value>(json)
+    else {
+        return 0;
+    };
+    fields.extend(changes);
+    let Ok(mut settings) = serde_json::from_value::<Settings>(serde_json::Value::Object(fields))
+    else {
+        return 0;
+    };
+    if settings.shell.trim().is_empty()
+        || !settings.font_size.is_finite()
+        || !(10.0..=28.0).contains(&settings.font_size)
+        || !(100..=100_000).contains(&settings.scrollback)
+    {
+        return 0;
+    }
+    settings = settings.clamped();
+    // Lyn writes the update time itself; Settings only shows it.
+    settings.last_update_check = saved.last_update_check;
     if settings.save().is_err() {
         return 0;
     }
@@ -209,12 +195,22 @@ extern "C" fn palette_event(id: i32) {
     }
 }
 
-extern "C" fn restart_requested() {
+/// A button in Settings: 1 is Restart Lyn (Language), 2 is Check for Updates (General).
+extern "C" fn act(action: i32) {
     let mut bridge = BRIDGE.lock();
-    bridge.restart = true;
+    match action {
+        1 => bridge.restart = true,
+        2 => bridge.check_updates = true,
+        _ => return,
+    }
     if let Some(ctx) = &bridge.ctx {
         ctx.request_repaint();
     }
+}
+
+/// Whether Settings asked for an update check since the last call.
+pub fn take_check_updates() -> bool {
+    std::mem::take(&mut BRIDGE.lock().check_updates)
 }
 
 /// Whether Settings asked Lyn to restart (to switch language) since the last call.

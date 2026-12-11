@@ -435,6 +435,14 @@ final class NotificationRelay: NSObject, UNUserNotificationCenterDelegate {
     }
 }
 
+/// Settings › Notifications › Play a sound; Rust sets it before each notification.
+private var notificationSound = true
+
+@_cdecl("lyn_notify_sound")
+public func setNotificationSound(_ on: Int32) {
+    notificationSound = on != 0
+}
+
 @_cdecl("lyn_notify")
 public func notify(_ title: UnsafePointer<CChar>, _ body: UnsafePointer<CChar>, _ pane: UInt64) {
     // Only a bundled app may post notifications; a bare binary would crash here.
@@ -446,7 +454,7 @@ public func notify(_ title: UnsafePointer<CChar>, _ body: UnsafePointer<CChar>, 
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = .default
+        content.sound = notificationSound ? .default : nil
         content.userInfo = ["pane": String(pane)]
         center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }

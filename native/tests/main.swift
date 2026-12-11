@@ -1,52 +1,53 @@
 import Foundation
 
-// No files or user preferences are touched: persistence is replaced by this C callback.
+// No files or user preferences are touched: persistence is replaced by this closure.
 var shouldSave = true
 var calls = 0
-var capturedShell = ""
-var capturedAppearance: Int32 = -1
-func captureSave(_ size: Double, _ lines: UInt64, _ shell: UnsafePointer<CChar>?, _ history: Int32, _ alt: Int32, _ look: Int32) -> Int32 {
-    calls += 1
-    capturedAppearance = look
-    capturedShell = shell.map { String(cString: $0) } ?? ""
-    return shouldSave ? 1 : 0
-}
+var captured = SettingsState()
 let model = SettingsModel()
-model.save = captureSave
-model.sync(14, 23456, "/bin/zsh", false, false)
-assert(calls == 0 && model.scrollback == 23456, "Opening Settings must not write or normalize a custom value")
+model.save = { json in
+    calls += 1
+    if let state = SettingsState.decode(json) { captured = state }
+    return shouldSave
+}
+var opened = SettingsState()
+opened.scrollback = 23456
+opened.showHistory = false
+model.sync(opened)
+assert(calls == 0 && model.state.scrollback == 23456, "Opening Settings must not write or normalize a custom value")
 model.shellDraft = "/does/not/exist"
 model.applyShell()
-assert(calls == 0 && model.shell == "/bin/zsh" && model.error != nil, "Invalid shells must not reach persistence")
+assert(calls == 0 && model.state.shell == "/bin/zsh" && model.error != nil, "Invalid shells must not reach persistence")
 model.shellDraft = "/bin"
 model.applyShell()
 assert(calls == 0, "Directories must not be accepted as shells")
 model.shellDraft = "  /bin/sh  "
 model.applyShell()
-assert(calls == 1 && capturedShell == "/bin/sh" && model.shell == "/bin/sh" && model.error == nil)
-model.fontBinding().wrappedValue = 18
-assert(model.fontSize == 18 && calls == 2)
+assert(calls == 1 && captured.shell == "/bin/sh" && model.state.shell == "/bin/sh" && model.error == nil)
+model.binding(\.fontSize).wrappedValue = 18
+assert(model.state.fontSize == 18 && calls == 2)
 shouldSave = false
-model.fontBinding().wrappedValue = 20
-assert(model.fontSize == 18 && model.error != nil, "Failed saves must roll back the visible value")
-model.historyBinding().wrappedValue = true
-model.altBinding().wrappedValue = true
-model.scrollbackBinding().wrappedValue = 50000
-assert(!model.showHistory && !model.optionAsAlt && model.scrollback == 23456)
+model.binding(\.fontSize).wrappedValue = 20
+assert(model.state.fontSize == 18 && model.error != nil, "Failed saves must roll back the visible value")
+model.binding(\.showHistory).wrappedValue = true
+model.binding(\.optionAsAlt).wrappedValue = true
+model.binding(\.scrollback).wrappedValue = 50000
+model.binding(\.cursorStyle).wrappedValue = "bar"
+assert(!model.state.showHistory && !model.state.optionAsAlt && model.state.scrollback == 23456 && model.state.cursorStyle == "block")
 model.shellDraft = "/bin/zsh"
 model.applyShell()
-assert(model.shell == "/bin/sh" && model.error != nil, "Shell save failures must preserve the active shell")
+assert(model.state.shell == "/bin/sh" && model.error != nil, "Shell save failures must preserve the active shell")
 shouldSave = true
-model.altBinding().wrappedValue = true
-assert(model.optionAsAlt && model.error == nil, "A successful retry clears the error")
-model.appearanceBinding().wrappedValue = .dark
-assert(model.appearance == .dark && capturedAppearance == 2, "Appearance saves with Rust's code for Dark")
-shouldSave = false
-model.appearanceBinding().wrappedValue = .light
-assert(model.appearance == .dark, "A failed save keeps the previous appearance")
-shouldSave = true
-model.sync(14, 20000, "/bin/zsh", true, false, 9)
-assert(model.appearance == .system, "Unknown appearance codes fall back to System")
+model.binding(\.optionAsAlt).wrappedValue = true
+assert(model.state.optionAsAlt && model.error == nil, "A successful retry clears the error")
+model.binding(\.appearance).wrappedValue = "dark"
+assert(captured.appearance == "dark", "Appearance saves with Rust's name for Dark")
+let json = captured.encoded() ?? ""
+assert(json.contains("\"font_size\"") && json.contains("\"cursor_style\"") && json.contains("\"last_update_check\""),
+       "Settings cross with config.toml's field names")
+let fromRust = SettingsState.decode(#"{"font_size":13.0,"scrollback":1000,"shell":"/bin/zsh","show_history":true,"option_as_alt":false,"appearance":"light","font_family":"","line_height":1.2,"cursor_style":"bar","cursor_blink":true,"program_cursor":false,"notify_finished":true,"notify_after":30,"notify_programs":true,"bounce_dock":false,"notification_sound":false,"last_update_check":0}"#)
+assert(fromRust?.cursorStyle == "bar" && fromRust?.lineHeight == 1.2 && fromRust?.notifyAfter == 30 && fromRust?.bounceDock == false,
+       "Rust's JSON decodes into SettingsState")
 print("Native Settings: validation, persistence, rollback, retry, and custom-value checks passed")
 
 let palette = PaletteModel()

@@ -4,6 +4,10 @@ All notable changes to Lyn. Dates are when the change landed on `main`.
 
 ## Unreleased
 
+- Settings has a new look and two new pages. Each page is a set of grouped cards under headings, with tiles in Lyn's tab colours in the sidebar. General shows Lyn's version and build with Check for Updates and when Lyn last asked, the language picker and a button that opens the program icons folder. Notifications turns notifications for finished commands on or off and sets how long a command must run (10 seconds by default), and turns program notifications, the Dock bounce and the sound on or off.
+- Settings › Appearance picks the terminal font from the monospaced fonts Lyn can load and sets the line height (100–200 %), with a preview drawn as a Lyn pane.
+- Settings › Terminal sets the cursor: block, bar or underline, steady or blinking, and whether programs such as vim may change it. A program that resets its cursor gets your choice back.
+- Settings and Lyn exchange config.toml's fields as JSON, so a new setting needs one field on each side; a test checks that the two lists match.
 - Lyn speaks twelve languages: English, Danish, Japanese, German, French, Spanish, Korean, Italian, Dutch, Swedish, Norwegian and Brazilian Portuguese. Menus, dialogs, Settings, the command palette, the journal, error messages, notifications and the permission prompts follow the language macOS picks for Lyn, including a per-app choice under System Settings › General › Language & Region; `-AppleLanguages '(ja)'` or `LYN_LANGUAGE=ja` tries one out. The translations are in `i18n/<language>.json`, keyed by the English text, so a string a language doesn't have yet shows in English; `scripts/i18n.py check` lists what each language is missing.
 
 ## 0.4.2 — 2026-12-10

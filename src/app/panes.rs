@@ -231,7 +231,7 @@ impl LynApp {
                                 if pane.view.show(
                                     ui,
                                     &mut pane.session,
-                                    self.settings.font_size,
+                                    &self.settings,
                                     tab.active == i,
                                 ) {
                                     tab.active = i;

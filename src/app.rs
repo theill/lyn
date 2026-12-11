@@ -151,6 +151,7 @@ impl LynApp {
                 settings.font_family
             );
         }
+        crate::menu::set_notification_sound(settings.notification_sound);
         let mut app = Self {
             settings,
             workspace: None,
@@ -1232,16 +1233,23 @@ impl LynApp {
                 }
                 let program = pane_label(pane, &shell).name;
                 for notice in notices {
+                    // The dot shows either way; Settings decides about macOS notifications.
+                    pane.bell = true;
+                    if !self.settings.notify_programs {
+                        continue;
+                    }
                     let title = if notice.title.is_empty() {
                         program.clone()
                     } else {
                         notice.title
                     };
                     notifications.push((title, notice.body, pane.id));
-                    pane.bell = true;
                 }
                 if let Some(command) = finished
-                    && command.duration.is_some_and(|d| d >= LONG_COMMAND)
+                    && self.settings.notify_finished
+                    && command
+                        .duration
+                        .is_some_and(|d| d >= Duration::from_secs(self.settings.notify_after))
                 {
                     let ok = command.exit_code.is_none_or(|code| code == 0);
                     notifications.push((
@@ -1281,7 +1289,7 @@ impl LynApp {
         }
         if focused {
             self.bell_bounced = false;
-        } else if attention && !self.bell_bounced {
+        } else if attention && !self.bell_bounced && self.settings.bounce_dock {
             self.bell_bounced = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
                 egui::UserAttentionType::Informational,
@@ -1475,7 +1483,23 @@ impl eframe::App for LynApp {
             if settings.font_family != self.settings.font_family {
                 theme::set_terminal_font(ctx, &settings.font_family);
             }
+            if (settings.cursor_style, settings.cursor_blink)
+                != (self.settings.cursor_style, self.settings.cursor_blink)
+            {
+                for pane in self
+                    .tabs
+                    .iter()
+                    .chain(self.windows.iter().flat_map(|w| &w.state.tabs))
+                    .flat_map(|t| &t.panes)
+                {
+                    pane.session.apply_settings(&settings);
+                }
+            }
+            crate::menu::set_notification_sound(settings.notification_sound);
             self.settings = settings;
+        }
+        if crate::native_settings::take_check_updates() {
+            self.act(Action::CheckForUpdates, ctx);
         }
         if crate::native_settings::take_restart() {
             // Quit the usual way ("Quit Lyn?" still asks while a command runs); on_exit
@@ -1588,8 +1612,17 @@ impl LynApp {
         match &self.update {
             Update::Idle | Update::Restarting => {}
             Update::Checking(rx) => match rx.try_recv() {
-                Ok(Ok(Some(release))) => self.update = Update::Available(release),
-                Ok(Ok(None)) => self.update = Update::UpToDate,
+                Ok(Ok(found)) => {
+                    // Settings › General shows when Lyn last heard from GitHub.
+                    self.settings.last_update_check = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map_or(0, |d| d.as_secs());
+                    self.save();
+                    self.update = match found {
+                        Some(release) => Update::Available(release),
+                        None => Update::UpToDate,
+                    };
+                }
                 Ok(Err(error)) => self.update = Update::Failed(error),
                 Err(TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(100)),
                 Err(TryRecvError::Disconnected) => self.update = Update::Idle,
@@ -1674,10 +1707,6 @@ impl LynApp {
         }
     }
 }
-
-/// A command that takes at least this long earns a notification when it finishes out
-/// of sight.
-const LONG_COMMAND: Duration = Duration::from_secs(10);
 
 /// A name for a pane's shell in the host, unique across Lyn's runs.
 fn host_id(pane: u64) -> String {

@@ -18,8 +18,13 @@ pub struct TerminalView {
     generation: u64,
     rect: Rect,
     font_size: f32,
+    line_height: f32,
     shapes: Vec<Shape>,
     cursor: Option<(Rect, CursorShape)>,
+    /// Whether the program asked for a blinking cursor (or Settings did, by default).
+    cursor_blinking: bool,
+    /// When the output last changed: a blinking cursor stays lit for a moment after it.
+    blink_epoch: std::time::Instant,
     pub mode: TermMode,
     pub scroll_offset: usize,
     scroll_remainder: f32,
@@ -48,8 +53,11 @@ impl Default for TerminalView {
             generation: 0,
             rect: Rect::NOTHING,
             font_size: 0.0,
+            line_height: 0.0,
             shapes: Vec::new(),
             cursor: None,
+            cursor_blinking: false,
+            blink_epoch: std::time::Instant::now(),
             mode: TermMode::empty(),
             scroll_offset: 0,
             scroll_remainder: 0.0,
@@ -71,16 +79,18 @@ impl TerminalView {
         &mut self,
         ui: &mut egui::Ui,
         session: &mut Session,
-        font_size: f32,
+        settings: &lyn::settings::Settings,
         active: bool,
     ) -> bool {
+        let font_size = settings.font_size;
         let rect = ui.available_rect_before_wrap();
         let response = ui.allocate_rect(rect, Sense::click_and_drag());
         let font = FontId::monospace(font_size);
         let cell_width = ui.fonts_mut(|f| f.glyph_width(&font, 'M'));
         // Rows are the font's own line height, like other terminals, so characters
         // drawn to fill a cell (braille art, logos) meet the rows above and below.
-        let row_height = ui.fonts_mut(|f| f.row_height(&font));
+        // Settings › Line height spaces the rows out; the text sits in the middle of each.
+        let row_height = ui.fonts_mut(|f| f.row_height(&font)) * settings.line_height;
         let cell = egui::vec2(cell_width, row_height.ceil());
         let content = rect.shrink2(egui::vec2(18.0, 12.0));
         let size = Size {
@@ -103,6 +113,7 @@ impl TerminalView {
         if generation != self.generation
             || content != self.rect
             || font_size != self.font_size
+            || settings.line_height != self.line_height
             || atlas_size != self.atlas_size
             || atlas_fill < self.atlas_fill
             || ui.pixels_per_point() != self.pixels_per_point
@@ -110,7 +121,11 @@ impl TerminalView {
             || crate::menu::icons_ready() != self.native
         {
             self.rebuild(ui, session, content, cell, font.clone());
+            if generation != self.generation {
+                self.blink_epoch = std::time::Instant::now();
+            }
             self.generation = generation;
+            self.line_height = settings.line_height;
             self.rect = content;
             self.font_size = font_size;
             self.atlas_size = ui.fonts(|f| f.font_image_size());
@@ -142,7 +157,26 @@ impl TerminalView {
             .cursor
             .filter(|_| self.scroll_offset == 0 && !session.has_exited())
         {
-            if active {
+            // A hidden cursor stays hidden; otherwise Settings may overrule the program.
+            let (shape, blinking) = if shape == CursorShape::Hidden || settings.program_cursor {
+                (shape, self.cursor_blinking)
+            } else {
+                let shape = match settings.cursor_style {
+                    lyn::settings::CursorStyle::Block => CursorShape::Block,
+                    lyn::settings::CursorStyle::Bar => CursorShape::Beam,
+                    lyn::settings::CursorStyle::Underline => CursorShape::Underline,
+                };
+                (shape, settings.cursor_blink)
+            };
+            let lit = !(active && blinking) || {
+                const HALF: u128 = 530;
+                let elapsed = self.blink_epoch.elapsed().as_millis();
+                let next = HALF - elapsed % HALF;
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(next as u64));
+                (elapsed / HALF).is_multiple_of(2)
+            };
+            if active && lit {
                 match shape {
                     CursorShape::Beam => {
                         painter.rect_filled(
@@ -166,7 +200,7 @@ impl TerminalView {
                         painter.rect_filled(r, 1.0, theme::p().accent.gamma_multiply(0.42));
                     }
                 }
-            } else {
+            } else if !active {
                 painter.rect_stroke(
                     r,
                     0.0,
@@ -176,7 +210,10 @@ impl TerminalView {
             }
         }
         if self.scroll_offset > 0 {
-            let text = format!("↑ {} lines  ·  Esc to return", self.scroll_offset);
+            let text = lyn::i18n::tf(
+                "↑ {count} lines  ·  Esc to return",
+                &[("count", &self.scroll_offset.to_string())],
+            );
             let galley = painter.layout_no_wrap(text, FontId::proportional(11.0), theme::p().text);
             let r = Rect::from_min_size(
                 rect.right_bottom() - galley.size() - Vec2::new(24.0, 18.0),
@@ -344,9 +381,11 @@ impl TerminalView {
     }
     fn rebuild(&mut self, ui: &egui::Ui, session: &Session, rect: Rect, cell: Vec2, font: FontId) {
         // Snapshot only the viewport; release the parser lock before font layout / painting.
+        let blinking;
         let (cells, selection, cursor, offset, mode, colors, history) = {
             let term = session.terminal.lock();
             let history = term.grid().history_size();
+            blinking = term.cursor_style().blinking;
             let content = term.renderable_content();
             (
                 content
@@ -362,6 +401,7 @@ impl TerminalView {
             )
         };
         self.mode = mode;
+        self.cursor_blinking = blinking;
         self.scroll_offset = offset;
         self.shapes.clear();
         self.hyperlinks.clear();
@@ -818,7 +858,7 @@ mod tests {
                 },
                 |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
-                        view.show(ui, session, 14.0, true);
+                        view.show(ui, session, &lyn::settings::Settings::default(), true);
                     });
                 },
             );
@@ -873,7 +913,7 @@ mod tests {
                 },
                 |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
-                        view.show(ui, &mut session, 14.0, true);
+                        view.show(ui, &mut session, &lyn::settings::Settings::default(), true);
                     });
                 },
             );

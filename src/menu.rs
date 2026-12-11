@@ -247,7 +247,10 @@ struct Library {
     take_click: TakeClick,
     render_emoji: RenderEmoji,
     decode_image: DecodeImage,
+    /// Whether notifications play their sound (Settings › Notifications).
+    notify_sound: Option<unsafe extern "C" fn(i32)>,
 }
+static NOTIFY_SOUND: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 static LIBRARY: OnceLock<Library> = OnceLock::new();
 static ACTIONS: OnceLock<Vec<Action>> = OnceLock::new();
 struct Queue {
@@ -315,7 +318,14 @@ pub fn install(ctx: &egui::Context) -> Result<(), String> {
     if unsafe { install(json.as_ptr(), menu_event) } == 0 {
         return Err("The menu layout was rejected".into());
     }
+    // SAFETY: Optional symbol from our own library; checked for null before use.
+    let notify_sound = unsafe {
+        let symbol = libc::dlsym(handle, c"lyn_notify_sound".as_ptr());
+        (!symbol.is_null())
+            .then(|| std::mem::transmute::<*mut c_void, unsafe extern "C" fn(i32)>(symbol))
+    };
     let _ = LIBRARY.set(Library {
+        notify_sound,
         set_appearance,
         title_bar_double_click,
         program_icon,
@@ -409,6 +419,11 @@ pub fn program_icon(name: &str, path: &str, size: usize) -> Option<ProgramIconDa
     }
 }
 
+/// Whether the notifications Lyn posts from now on play a sound.
+pub fn set_notification_sound(on: bool) {
+    NOTIFY_SOUND.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Posts a macOS notification for `pane`; clicking it brings Lyn forward on that pane.
 pub fn notify(title: &str, body: &str, pane: u64) {
     let Some(library) = LIBRARY.get() else {
@@ -417,8 +432,14 @@ pub fn notify(title: &str, body: &str, pane: u64) {
     let (Ok(title), Ok(body)) = (CString::new(title), CString::new(body)) else {
         return;
     };
+    let sound = NOTIFY_SOUND.load(std::sync::atomic::Ordering::Relaxed);
     // SAFETY: Main thread; Swift copies both strings before returning.
-    unsafe { (library.notify)(title.as_ptr(), body.as_ptr(), pane) }
+    unsafe {
+        if let Some(set_sound) = library.notify_sound {
+            set_sound(i32::from(sound));
+        }
+        (library.notify)(title.as_ptr(), body.as_ptr(), pane)
+    }
 }
 
 /// `text` drawn in colour by Apple Color Emoji, `width`×`height` premultiplied RGBA.
