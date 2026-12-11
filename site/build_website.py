@@ -10,7 +10,7 @@ Pages are plain static files: no cookies, no analytics, no external fonts or CDN
 command. At the end the build runs
   - site/build_favicon.py (favicon.ico + icon-192.png from assets/icon.png),
   - site/build_llms.py (llms.txt + llms-full.txt from sitemap.xml and the built pages; facts in llms_site.json),
-  - site/site_lang_router.py once there is more than one language,
+  - site/site_lang_router.py (_worker.js: language redirects, /en/… → /),
   - seo_check() (title 15-70, description 100-160, Open Graph, one <h1>),
   - the shared Lokal footer (master in ~/code/workbench/lokal-footer; never edit site/lokal_footer.py here).
 
@@ -698,7 +698,7 @@ def page(t, title, description, body, path, assets, body_class="", noindex=False
     home_url = t["prefix"]
     here_url = url_for(lang, path or "/")
     alternates = ""
-    if path and len(LANGS) > 1:
+    if path:
         alternates = "".join(f'<link rel="alternate" hreflang="{c}" href="{SITE}{url_for(c, path)}">\n' for c in LANGS)
         alternates += f'<link rel="alternate" hreflang="x-default" href="{SITE}{url_for("en", path)}">\n'
     nav = "".join(f'<a href="{home_url}{href}">{label}</a>' for href, label in t["nav"])
@@ -957,10 +957,8 @@ def main():
     write(OUT / "robots.txt", f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n")
     entries = ""
     for path in PAGES:
-        links = ""
-        if len(LANGS) > 1:
-            links = "".join(f'<xhtml:link rel="alternate" hreflang="{c}" href="{SITE}{url_for(c, path)}"/>' for c in LANGS)
-            links += f'<xhtml:link rel="alternate" hreflang="x-default" href="{SITE}{url_for("en", path)}"/>'
+        links = "".join(f'<xhtml:link rel="alternate" hreflang="{c}" href="{SITE}{url_for(c, path)}"/>' for c in LANGS)
+        links += f'<xhtml:link rel="alternate" hreflang="x-default" href="{SITE}{url_for("en", path)}"/>'
         for lang in LANGS:
             entries += f"  <url><loc>{SITE}{url_for(lang, path)}</loc><lastmod>{LASTMOD}</lastmod>{links}</url>\n"
     write(OUT / "sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
@@ -969,9 +967,8 @@ def main():
 
     subprocess.run([sys.executable, str(HERE / "build_favicon.py"), str(ICON), str(OUT)], check=True)
     subprocess.run([sys.executable, str(HERE / "build_llms.py"), str(OUT)], check=True)
-    if len(LANGS) > 1:
-        # Worker: entry pages → the browser's language, /en/... → the root.
-        subprocess.run([sys.executable, str(HERE / "site_lang_router.py"), str(OUT), "--langs", ",".join(LANGS)], check=True)
+    # Worker: entry pages → the browser's language (once there are others), /en/... → the root.
+    subprocess.run([sys.executable, str(HERE / "site_lang_router.py"), str(OUT), "--langs", ",".join(LANGS)], check=True)
 
     seo_check()
     files = [p for p in OUT.rglob("*") if p.is_file()]

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  <url><loc>https://lyn.theill.com/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://lyn.theill.com/support</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://lyn.theill.com/privacy</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://lyn.theill.com/</loc><lastmod>2026-12-11</lastmod><xhtml:link rel="alternate" hreflang="en" href="https://lyn.theill.com/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://lyn.theill.com/"/></url>
+  <url><loc>https://lyn.theill.com/support</loc><lastmod>2026-12-11</lastmod><xhtml:link rel="alternate" hreflang="en" href="https://lyn.theill.com/support"/><xhtml:link rel="alternate" hreflang="x-default" href="https://lyn.theill.com/support"/></url>
+  <url><loc>https://lyn.theill.com/privacy</loc><lastmod>2026-12-11</lastmod><xhtml:link rel="alternate" hreflang="en" href="https://lyn.theill.com/privacy"/><xhtml:link rel="alternate" hreflang="x-default" href="https://lyn.theill.com/privacy"/></url>
 </urlset>
