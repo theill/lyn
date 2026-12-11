@@ -6,6 +6,7 @@ fn main() {
     println!("cargo:rerun-if-changed=native/CommandPalette.swift");
     println!("cargo:rerun-if-changed=native/TabEditor.swift");
     println!("cargo:rerun-if-changed=native/Menu.swift");
+    println!("cargo:rerun-if-changed=native/ProgramIcons.swift");
     // The Developer ID team release builds are signed by; lyn-host then accepts only
     // processes signed by it. Empty for development builds.
     println!("cargo:rerun-if-env-changed=LYN_TEAM_ID");
@@ -62,6 +63,6 @@ fn main() {
     println!("cargo:rustc-env=LYN_SETTINGS_LIBRARY={}", library.display());
     // The menu bar loads at startup, so it is AppKit only and kept out of the SwiftUI library.
     let menu = out.join("libLynMenu.dylib");
-    compile(&menu, &["native/Menu.swift"], "LynMenu");
+    compile(&menu, &["native/Menu.swift", "native/ProgramIcons.swift"], "LynMenu");
     println!("cargo:rustc-env=LYN_MENU_LIBRARY={}", menu.display());
 }

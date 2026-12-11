@@ -2,6 +2,12 @@ import AppKit
 import UniformTypeIdentifiers
 import UserNotifications
 
+/// `english` in Lyn's interface language, from the bundle's Localizable.strings (made from
+/// i18n/<language>.json by scripts/bundle.sh). Its twin for the SwiftUI windows is in Settings.swift.
+func L(_ english: String) -> String {
+    Bundle.main.localizedString(forKey: english, value: english, table: nil)
+}
+
 // The macOS menu bar. AppKit only, so loading it at startup doesn't bring in SwiftUI.
 // Rust describes the menus (src/menu.rs); the actions stay in Rust's dispatcher.
 
@@ -267,7 +273,7 @@ private func present(_ panel: NSSavePanel, _ done: @escaping (URL) -> Void) {
 public func openWorkspacePanel(_ folder: UnsafePointer<CChar>?) {
     precondition(Thread.isMainThread)
     let panel = NSOpenPanel()
-    panel.message = "Choose a Lyn workspace to open its tabs."
+    panel.message = L("Choose a Lyn workspace to open its tabs.")
     panel.allowedContentTypes = [workspaceType]
     panel.allowsMultipleSelection = true
     panel.canChooseDirectories = false
@@ -281,7 +287,7 @@ public func saveWorkspacePanel(_ folder: UnsafePointer<CChar>?, _ name: UnsafePo
                                _ callback: @escaping PathCallback) {
     precondition(Thread.isMainThread)
     let panel = NSSavePanel()
-    panel.message = "Double-click the saved file to open these tabs again."
+    panel.message = L("Double-click the saved file to open these tabs again.")
     panel.allowedContentTypes = [workspaceType]
     panel.canCreateDirectories = true
     panel.isExtensionHidden = false
@@ -291,36 +297,88 @@ public func saveWorkspacePanel(_ folder: UnsafePointer<CChar>?, _ name: UnsafePo
 }
 
 /// The real icon of a program running in a pane, drawn into `out` as `size`×`size`
-/// premultiplied RGBA pixels. Looked up in order: the app bundle the executable lives
-/// in, an icon the user put in ~/Library/Application Support/Lyn/icons/<name>.png, and
-/// an installed app named after the program (claude → Claude.app). Returns 0 when there
-/// is none, and Lyn shows its plain terminal tile.
+/// premultiplied RGBA pixels. Looked up in order:
+///   1. User icon in ~/Library/Application Support/Lyn/icons/<name>.{png,icns,jpg}
+///   2. The app bundle the executable lives in
+///   3. An installed macOS app matching the program name or a known CLI→app alias
+///   4. Lyn's built-in vector icon catalog (126 icons covering 350+ CLIs & versioned names)
+/// Returns 1 for an opaque image/app icon (Rust samples its background), 2 for a built-in
+/// transparent vector badge (its curated tile RGB is written to `outBg`), or 0 when none.
 @_cdecl("lyn_program_icon")
 public func programIcon(
     _ name: UnsafePointer<CChar>, _ path: UnsafePointer<CChar>, _ size: Int32,
-    _ out: UnsafeMutablePointer<UInt8>
+    _ out: UnsafeMutablePointer<UInt8>, _ outBg: UnsafeMutablePointer<UInt8>
 ) -> Int32 {
     precondition(Thread.isMainThread)
     let side = Int(size)
-    guard side > 0, let image = findProgramIcon(name: String(cString: name), path: String(cString: path)),
-          let rep = NSBitmapImageRep(
-              bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,
-              samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
-              bytesPerRow: side * 4, bitsPerPixel: 32),
-          let context = NSGraphicsContext(bitmapImageRep: rep)
-    else { return 0 }
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = context
-    context.imageInterpolation = .high
-    image.draw(in: NSRect(x: 0, y: 0, width: side, height: side), from: .zero,
-               operation: .sourceOver, fraction: 1)
-    NSGraphicsContext.restoreGraphicsState()
-    guard let pixels = rep.bitmapData else { return 0 }
-    out.update(from: pixels, count: side * side * 4)
-    return 1
+    guard side > 0 else { return 0 }
+    let progName = String(cString: name)
+    let progPath = String(cString: path)
+
+    if let image = findProgramIcon(name: progName, path: progPath),
+       let rep = NSBitmapImageRep(
+           bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,
+           samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+           bytesPerRow: side * 4, bitsPerPixel: 32),
+       let context = NSGraphicsContext(bitmapImageRep: rep)
+    {
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        context.imageInterpolation = .high
+        image.draw(in: NSRect(x: 0, y: 0, width: side, height: side), from: .zero,
+                   operation: .sourceOver, fraction: 1)
+        NSGraphicsContext.restoreGraphicsState()
+        if let pixels = rep.bitmapData {
+            out.update(from: pixels, count: side * side * 4)
+            return 1
+        }
+    }
+
+    if renderBuiltInProgramIcon(name: progName, size: side, out: out, outBg: outBg) {
+        return 2
+    }
+    return 0
 }
 
+private let cliAppAliases: [String: [String]] = [
+    "claude": ["claude.app"],
+    "code": ["visual studio code.app"],
+    "code-insiders": ["visual studio code - insiders.app"],
+    "subl": ["sublime text.app"],
+    "cursor": ["cursor.app"],
+    "zed": ["zed.app"],
+    "docker": ["docker.app", "orbstack.app"],
+    "docker-compose": ["docker.app", "orbstack.app"],
+    "psql": ["postgres.app"],
+    "postgres": ["postgres.app"],
+    "tailscale": ["tailscale.app"],
+    "xcodebuild": ["xcode.app"],
+    "xcrun": ["xcode.app"],
+    "op": ["1password.app"],
+    "blender": ["blender.app"],
+]
+
 private func findProgramIcon(name: String, path: String) -> NSImage? {
+    let cleanName = name.hasPrefix("-") ? String(name.drop(while: { $0 == "-" })) : name
+    let lower = cleanName.lowercased()
+
+    // 1. User overrides in ~/Library/Application Support/Lyn/icons/ always win.
+    if !cleanName.isEmpty, !cleanName.contains("/") {
+        let icons = URL(fileURLWithPath: NSHomeDirectory())
+            .appendingPathComponent("Library/Application Support/Lyn/icons")
+        let stripped = stripVersionSuffix(lower)
+        let candidates = stripped == lower ? [cleanName, lower] : [cleanName, lower, stripped]
+        var seen = Set<String>()
+        for candidate in candidates where seen.insert(candidate).inserted {
+            for ext in ["png", "icns", "jpg"] {
+                if let image = NSImage(contentsOf: icons.appendingPathComponent("\(candidate).\(ext)")) {
+                    return image
+                }
+            }
+        }
+    }
+
+    // 2. App bundle containing the foreground executable.
     var url = URL(fileURLWithPath: path).resolvingSymlinksInPath()
     while !path.isEmpty && url.path != "/" {
         if url.pathExtension == "app", let bundle = Bundle(url: url),
@@ -330,19 +388,25 @@ private func findProgramIcon(name: String, path: String) -> NSImage? {
         }
         url.deleteLastPathComponent()
     }
-    guard !name.isEmpty, !name.contains("/") else { return nil }
-    let icons = URL(fileURLWithPath: NSHomeDirectory())
-        .appendingPathComponent("Library/Application Support/Lyn/icons")
-    for ext in ["png", "icns", "jpg"] {
-        if let image = NSImage(contentsOf: icons.appendingPathComponent("\(name).\(ext)")) {
-            return image
-        }
+
+    // 3. Installed macOS app matching `<name>.app` or a known CLI→app alias.
+    guard !lower.isEmpty, !lower.contains("/") else { return nil }
+    var wantedApps = ["\(lower).app"]
+    if let extra = cliAppAliases[lower] {
+        wantedApps.append(contentsOf: extra)
     }
-    let wanted = "\(name.lowercased()).app"
-    for folder in ["/Applications", NSHomeDirectory() + "/Applications"] {
+    let folders = [
+        "/Applications",
+        NSHomeDirectory() + "/Applications",
+        "/System/Applications",
+        "/Applications/Utilities",
+    ]
+    for folder in folders {
         guard let items = try? FileManager.default.contentsOfDirectory(atPath: folder) else { continue }
-        if let match = items.first(where: { $0.lowercased() == wanted }) {
-            return NSWorkspace.shared.icon(forFile: folder + "/" + match)
+        for wanted in wantedApps {
+            if let match = items.first(where: { $0.lowercased() == wanted }) {
+                return NSWorkspace.shared.icon(forFile: folder + "/" + match)
+            }
         }
     }
     return nil

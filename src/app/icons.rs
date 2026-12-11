@@ -13,12 +13,20 @@ pub(super) struct PaneLabel {
 }
 /// Icons are rasterised at this many pixels a side and drawn at 18 points.
 pub(super) const ICON_PIXELS: usize = 64;
-/// A program's real icon, ready to draw: its texture, and the color around its artwork,
-/// which fills the rest of the wide tile so the whole icon shows uncropped.
+/// A program's real icon, ready to draw: its texture, the color around its artwork
+/// (which fills the rest of the wide tile so the whole icon shows uncropped), and the
+/// UV region to sample (cropped inside macOS margins for app icons, full for vector badges).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Icon {
     pub(super) texture: egui::TextureId,
     pub(super) background: egui::Color32,
+    pub(super) uv: egui::Rect,
+}
+/// Cached texture handle and metadata for a resolved program icon.
+pub(super) struct CachedIcon {
+    pub(super) texture: egui::TextureHandle,
+    pub(super) background: egui::Color32,
+    pub(super) uv: egui::Rect,
 }
 /// The color an icon's artwork sits on, read from just inside the left and top edges of
 /// its body (macOS icons keep about a tenth of their size as margin).
@@ -38,7 +46,7 @@ pub(super) fn icon_background(pixels: &[u8], side: usize) -> egui::Color32 {
 /// The real icon of the program in `pane`, looked up once per program name (see
 /// `menu::program_icon`) and kept, including when it has none.
 pub(super) fn icon_texture(
-    icons: &mut HashMap<String, Option<(egui::TextureHandle, egui::Color32)>>,
+    icons: &mut HashMap<String, Option<CachedIcon>>,
     ctx: &egui::Context,
     pane: &Pane,
     label: &PaneLabel,
@@ -57,36 +65,110 @@ pub(super) fn icon_texture(
                 .foreground_executable()
                 .map(|p| p.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            let pixels = crate::menu::program_icon(program, &path, ICON_PIXELS)?;
-            let background = icon_background(&pixels, ICON_PIXELS);
-            Some((
-                ctx.load_texture(
+            let (pixels, background, uv) = match crate::menu::program_icon(program, &path, ICON_PIXELS)? {
+                crate::menu::ProgramIconData::Image(pixels) => {
+                    let bg = icon_background(&pixels, ICON_PIXELS);
+                    (pixels, bg, ICON_BODY_UV)
+                }
+                crate::menu::ProgramIconData::Badge { pixels, background } => (
+                    pixels,
+                    egui::Color32::from_rgb(background[0], background[1], background[2]),
+                    egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                ),
+            };
+            Some(CachedIcon {
+                texture: ctx.load_texture(
                     format!("program-icon-{program}"),
                     egui::ColorImage::from_rgba_premultiplied([ICON_PIXELS; 2], &pixels),
                     egui::TextureOptions::LINEAR,
                 ),
                 background,
-            ))
+                uv,
+            })
         })
         .as_ref()
-        .map(|(texture, background)| Icon {
-            texture: texture.id(),
-            background: *background,
+        .map(|cached| Icon {
+            texture: cached.texture.id(),
+            background: cached.background,
+            uv: cached.uv,
         })
 }
-/// The program a command line runs: `FOO=1 sudo /usr/bin/vim x` is `vim`.
+/// The program a command line runs: `FOO=1 sudo /usr/bin/vim x` is `vim`,
+/// `bundle exec rails s` is `rails`, and `uv run pytest` is `pytest`.
 pub(super) fn program(command: &str) -> Option<&str> {
-    command
-        .split_whitespace()
-        .find(|word| {
-            !word.contains('=')
-                && !matches!(
-                    *word,
-                    "sudo" | "exec" | "env" | "command" | "time" | "nohup"
-                )
-        })
-        .map(|word| word.rsplit('/').next().unwrap_or(word))
-        .filter(|word| !word.is_empty())
+    let tokens: Vec<&str> = command.split_whitespace().collect();
+    let mut i = 0;
+    while i < tokens.len() {
+        let word = tokens[i];
+        if word.contains('=') {
+            i += 1;
+            continue;
+        }
+        let base = word.rsplit('/').next().unwrap_or(word);
+        if matches!(
+            base,
+            "sudo"
+                | "doas"
+                | "exec"
+                | "env"
+                | "command"
+                | "time"
+                | "nohup"
+                | "nice"
+                | "caffeinate"
+                | "rlwrap"
+        ) {
+            i += 1;
+            // Skip wrapper flags like `sudo -E` or `env -u FOO` before the real command.
+            while i < tokens.len() && tokens[i].starts_with('-') {
+                let flag = tokens[i];
+                i += 1;
+                if flag == "--" {
+                    break;
+                }
+                if matches!(flag, "-u" | "-g" | "-C" | "-n" | "-t" | "-s") && i < tokens.len() {
+                    i += 1;
+                }
+            }
+            continue;
+        }
+        break;
+    }
+    let first = *tokens.get(i)?;
+    let name = first.rsplit('/').next().unwrap_or(first);
+    if name.is_empty() {
+        return None;
+    }
+    // Unwrap runner subcommands (`bundle exec rails`, `uv run pytest`, `npx vite`, etc.)
+    // when a concrete target program follows; otherwise keep the runner itself.
+    let target_start = match (name, tokens.get(i + 1).copied()) {
+        ("bundle" | "bundler" | "rbenv" | "mise", Some("exec"))
+        | ("uv" | "poetry" | "pipx" | "pipenv" | "pdm" | "hatch", Some("run"))
+        | ("rvm", Some("do")) => Some(i + 2),
+        ("npx" | "pnpx" | "bunx" | "uvx", Some(_)) => Some(i + 1),
+        _ => None,
+    };
+    if let Some(mut j) = target_start {
+        while j < tokens.len() {
+            let tok = tokens[j];
+            if tok == "--" {
+                j += 1;
+                break;
+            }
+            if tok.starts_with('-') {
+                j += 1;
+                continue;
+            }
+            break;
+        }
+        if let Some(sub) = tokens.get(j) {
+            let sub_name = sub.rsplit('/').next().unwrap_or(sub);
+            if !sub_name.is_empty() && !sub_name.starts_with('-') {
+                return Some(sub_name);
+            }
+        }
+    }
+    Some(name)
 }
 pub(super) fn pane_label(pane: &Pane, shell: &str) -> PaneLabel {
     let meta = pane.session.metadata.lock();
@@ -94,7 +176,7 @@ pub(super) fn pane_label(pane: &Pane, shell: &str) -> PaneLabel {
         return PaneLabel {
             name: "git".into(),
             detail: folder(&meta.cwd),
-            program: None,
+            program: Some("git".into()),
         };
     }
     let running = meta
@@ -335,7 +417,7 @@ pub(super) fn program_icon(
                 top: fade(egui::Color32::from_gray((255.0 * dim) as u8)),
                 bottom: fade(egui::Color32::from_gray((236.0 * dim) as u8)),
                 feather: 0.4,
-                texture: Some((icon.texture, ICON_BODY_UV)),
+                texture: Some((icon.texture, icon.uv)),
             }
             .paint(painter);
         }

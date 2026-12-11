@@ -103,7 +103,7 @@ pub struct LynApp {
     /// A `LYN_DRIVE` script playing against this window, if one was given.
     driver: Option<crate::driver::Driver>,
     /// Real program icons by program name, looked up once each.
-    icons: HashMap<String, Option<(egui::TextureHandle, egui::Color32)>>,
+    icons: HashMap<String, Option<CachedIcon>>,
     /// Each tab's icon stack as drawn, so cards can move between places.
     stacks: HashMap<u64, Stack>,
     palette: bool,
@@ -1670,6 +1670,16 @@ mod tests {
     fn program_skips_environment_and_wrappers_and_drops_the_path() {
         assert_eq!(program("claude --resume"), Some("claude"));
         assert_eq!(program("FOO=1 sudo /usr/bin/vim x.txt"), Some("vim"));
+        assert_eq!(program("sudo -E -u root /usr/bin/python3 app.py"), Some("python3"));
+        assert_eq!(program("env -u FOO BAR=1 ruby server.rb"), Some("ruby"));
+        assert_eq!(program("bundle exec rails s"), Some("rails"));
+        assert_eq!(program("bundle install"), Some("bundle"));
+        assert_eq!(program("uv run pytest -q"), Some("pytest"));
+        assert_eq!(program("uv sync"), Some("uv"));
+        assert_eq!(program("npx -y vite --port 3000"), Some("vite"));
+        assert_eq!(program("rvm use 3.3"), Some("rvm"));
+        assert_eq!(program("rvm do ruby app.rb"), Some("ruby"));
+        assert_eq!(program("mise exec -- python3.12 main.py"), Some("python3.12"));
         assert_eq!(program("   "), None);
     }
     #[test]

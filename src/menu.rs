@@ -1,6 +1,7 @@
 //! The macOS menu bar. native/Menu.swift builds it from the layout below and sends
 //! chosen items back here; the actions run through the app's dispatcher. The library
 //! links AppKit only, and loads after the first frame so startup isn't delayed.
+use lyn::i18n::t;
 use crate::{app::Action, layout::Direction};
 use eframe::egui;
 use lyn::settings::Appearance;
@@ -208,7 +209,7 @@ fn layout() -> (serde_json::Value, Vec<Action>) {
                         role,
                     } => {
                         actions.push(action);
-                        serde_json::json!({"title": title, "action": actions.len() - 1,
+                        serde_json::json!({"title": t(title), "action": actions.len() - 1,
                             "key": key, "modifiers": mods, "role": role})
                     }
                     Item::Native {
@@ -216,13 +217,13 @@ fn layout() -> (serde_json::Value, Vec<Action>) {
                         selector,
                         key,
                         mods,
-                    } => serde_json::json!({"title": title, "selector": selector,
+                    } => serde_json::json!({"title": t(title), "selector": selector,
                         "key": key, "modifiers": mods}),
                     Item::Separator => serde_json::json!({"role": "separator"}),
-                    Item::Services => serde_json::json!({"title": "Services", "role": "services"}),
+                    Item::Services => serde_json::json!({"title": t("Services"), "role": "services"}),
                 })
                 .collect();
-            serde_json::json!({"title": menu.title, "role": menu.role, "items": items})
+            serde_json::json!({"title": t(menu.title), "role": menu.role, "items": items})
         })
         .collect();
     (serde_json::Value::Array(menus), actions)
@@ -231,7 +232,8 @@ fn layout() -> (serde_json::Value, Vec<Action>) {
 type Install = unsafe extern "C" fn(*const c_char, extern "C" fn(i32, *const c_char)) -> i32;
 type SetAppearance = unsafe extern "C" fn(i32);
 type TitleBarDoubleClick = unsafe extern "C" fn();
-type ProgramIcon = unsafe extern "C" fn(*const c_char, *const c_char, i32, *mut u8) -> i32;
+type ProgramIcon =
+    unsafe extern "C" fn(*const c_char, *const c_char, i32, *mut u8, *mut u8) -> i32;
 type Notify = unsafe extern "C" fn(*const c_char, *const c_char, u64);
 type TakeClick = unsafe extern "C" fn() -> u64;
 type RenderEmoji = unsafe extern "C" fn(*const c_char, i32, i32, *mut u8) -> i32;
@@ -367,22 +369,40 @@ pub fn icons_ready() -> bool {
     LIBRARY.get().is_some()
 }
 
+/// A resolved program icon ready for texture upload.
+pub enum ProgramIconData {
+    /// An opaque macOS `.app` or user image icon: sample its background and crop margins.
+    Image(Vec<u8>),
+    /// A built-in transparent vector badge with its curated tile background RGB.
+    Badge { pixels: Vec<u8>, background: [u8; 3] },
+}
+
 /// The real icon of the program `name` (its executable at `path`, if known) as
 /// `size`×`size` premultiplied RGBA pixels, or `None` when it has none.
-pub fn program_icon(name: &str, path: &str, size: usize) -> Option<Vec<u8>> {
+pub fn program_icon(name: &str, path: &str, size: usize) -> Option<ProgramIconData> {
     let library = LIBRARY.get()?;
     let (name, path) = (CString::new(name).ok()?, CString::new(path).ok()?);
     let mut pixels = vec![0u8; size * size * 4];
-    // SAFETY: Main thread; Swift writes exactly size × size × 4 bytes into `pixels`.
-    let found = unsafe {
+    let mut bg = [0u8; 3];
+    // SAFETY: Main thread; Swift writes exactly size × size × 4 bytes into `pixels`
+    // and (when returning 2) 3 RGB bytes into `bg`.
+    let kind = unsafe {
         (library.program_icon)(
             name.as_ptr(),
             path.as_ptr(),
             size as i32,
             pixels.as_mut_ptr(),
+            bg.as_mut_ptr(),
         )
     };
-    (found != 0).then_some(pixels)
+    match kind {
+        1 => Some(ProgramIconData::Image(pixels)),
+        2 => Some(ProgramIconData::Badge {
+            pixels,
+            background: bg,
+        }),
+        _ => None,
+    }
 }
 
 /// Posts a macOS notification for `pane`; clicking it brings Lyn forward on that pane.
