@@ -6,12 +6,45 @@
 - Price: free. Open source under the MIT license, source at https://github.com/theill/lyn
 - Privacy: no account, no telemetry, no analytics. The only network request is the update check the user starts from the Lyn menu, which asks GitHub for the newest release.
 - Built with: Rust, a Metal renderer, native macOS windows and a real PTY. Shells run in a small helper (lyn-host), so they survive quitting, crashing or updating Lyn.
-- Website languages: English
+- Website languages: English, Danish, Japanese, German, French, Spanish, Korean, Italian, Dutch, Swedish, Norwegian Bokmål, Brazilian Portuguese
 - Full text of every page: https://lyn.theill.com/llms-full.txt
 
 ## Pages
 - [Lyn – a quiet, quick, open-source terminal for the Mac](https://lyn.theill.com/): Lyn is a free, open-source terminal for macOS, written in Rust: real program icons in tabs and panes, shells that survive restarts, no accounts or telemetry.
+- [Lyn – en stille, hurtig terminal til Mac med åben kildekode](https://lyn.theill.com/da/): Lyn er en gratis terminal til macOS med åben kildekode, skrevet i Rust: programmernes egne ikoner i faner og ruder, shells, der overlever genstart, ingen konto.
+- [Lyn – Mac用の静かで速い、オープンソースのターミナル](https://lyn.theill.com/ja/): LynはRustで書かれた、macOS用の無料でオープンソースのターミナルです。タブとペインにはプログラムの本物のアイコンが表示され、Lynを再起動してもシェルは動き続けます。アカウントもテレメトリもありません。
+- [Lyn – ein ruhiges, schnelles Open-Source-Terminal für den Mac](https://lyn.theill.com/de/): Lyn ist ein kostenloses Open-Source-Terminal für macOS in Rust: echte Programm-Icons in Tabs und Bereichen, Shells, die Neustarts überstehen, keine Telemetrie.
+- [Lyn – un terminal open source, calme et rapide, pour Mac](https://lyn.theill.com/fr/): Lyn est un terminal gratuit et open source pour macOS, écrit en Rust : vraies icônes des programmes dans les onglets, shells qui survivent aux redémarrages.
+- [Lyn – un terminal tranquilo, rápido y de código abierto para Mac](https://lyn.theill.com/es/): Lyn es un terminal gratis y de código abierto para macOS, en Rust: iconos reales en pestañas y paneles, shells que sobreviven al reinicio y sin telemetría.
+- [Lyn – Mac용 조용하고 빠른 오픈 소스 터미널](https://lyn.theill.com/ko/): Lyn은 Rust로 작성한 무료 오픈 소스 macOS 터미널입니다. 탭과 창마다 프로그램의 실제 아이콘이 보이고, Lyn을 다시 시작해도 셸은 계속 실행되며, 계정도 텔레메트리도 없습니다.
+- [Lyn – un terminale tranquillo, veloce e open source per Mac](https://lyn.theill.com/it/): Lyn è un terminale gratis e open source per macOS in Rust: icone vere in schede e pannelli, shell che sopravvivono ai riavvii, niente account né telemetria.
+- [Lyn – een rustige, snelle terminal voor de Mac, open source](https://lyn.theill.com/nl/): Lyn is een gratis opensourceterminal voor macOS in Rust: echte programma-iconen in tabbladen en panelen, shells die een herstart overleven, geen telemetrie.
+- [Lyn – en lugn, snabb terminal med öppen källkod för Mac](https://lyn.theill.com/sv/): Lyn är en gratis terminal med öppen källkod för macOS, skriven i Rust: programmens egna ikoner i flikar och paneler, skal som överlever omstarter, inget konto.
+- [Lyn – en rolig, rask terminal for Mac med åpen kildekode](https://lyn.theill.com/nb/): Lyn er en gratis terminal for macOS med åpen kildekode, skrevet i Rust: programmenes egne ikoner i faner og paneler, skall som overlever omstart, ingen konto.
+- [Lyn – um terminal tranquilo, rápido e de código aberto para Mac](https://lyn.theill.com/pt/): O Lyn é um terminal grátis e de código aberto para macOS, em Rust: ícones reais em abas e painéis, shells que sobrevivem a reinícios, sem conta nem telemetria.
 
 ## Optional
 - [Lyn support – help with the open-source Mac terminal](https://lyn.theill.com/support)
 - [Lyn privacy policy – no account, no telemetry, no network](https://lyn.theill.com/privacy)
+- [Lyn support – hjælp til Mac-terminalen med åben kildekode](https://lyn.theill.com/da/support)
+- [Lyns privatlivspolitik – ingen konto, telemetri eller netværk](https://lyn.theill.com/da/privacy)
+- [Lynサポート – オープンソースのMac用ターミナルのヘルプ](https://lyn.theill.com/ja/support)
+- [Lyn Support – Hilfe zum Open-Source-Terminal für den Mac](https://lyn.theill.com/de/support)
+- [Assistance Lyn – aide pour le terminal open source pour Mac](https://lyn.theill.com/fr/support)
+- [Soporte de Lyn – ayuda con el terminal de código abierto para Mac](https://lyn.theill.com/es/support)
+- [Lyn 지원 – 오픈 소스 Mac 터미널 도움말](https://lyn.theill.com/ko/support)
+- [Supporto di Lyn – aiuto con il terminale open source per Mac](https://lyn.theill.com/it/support)
+- [Support voor Lyn – hulp bij de gratis terminal voor de Mac](https://lyn.theill.com/nl/support)
+- [Lyn support – hjälp med Mac-terminalen med öppen källkod](https://lyn.theill.com/sv/support)
+- [Lyn støtte – hjelp med Mac-terminalen med åpen kildekode](https://lyn.theill.com/nb/support)
+- [Suporte do Lyn – ajuda com o terminal de código aberto para Mac](https://lyn.theill.com/pt/support)
+- [Lynのプライバシーポリシー – アカウントもテレメトリも通信もなし](https://lyn.theill.com/ja/privacy)
+- [Datenschutz bei Lyn – kein Konto, keine Telemetrie, kein Netzwerk](https://lyn.theill.com/de/privacy)
+- [Confidentialité de Lyn – sans compte, sans télémétrie, sans réseau](https://lyn.theill.com/fr/privacy)
+- [Privacidad de Lyn – sin cuenta, sin telemetría, sin red](https://lyn.theill.com/es/privacy)
+- [Lyn 개인정보 처리방침 – 계정, 텔레메트리, 네트워크 없음](https://lyn.theill.com/ko/privacy)
+- [Privacy di Lyn – niente account, niente telemetria, niente rete](https://lyn.theill.com/it/privacy)
+- [Privacybeleid van Lyn – geen account, geen telemetrie, geen netwerk](https://lyn.theill.com/nl/privacy)
+- [Lyns integritetspolicy – inget konto, ingen telemetri, inget nätverk](https://lyn.theill.com/sv/privacy)
+- [Personvern i Lyn – ingen konto, ingen telemetri, intet nettverk](https://lyn.theill.com/nb/privacy)
+- [Privacidade do Lyn – sem conta, sem telemetria, sem rede](https://lyn.theill.com/pt/privacy)

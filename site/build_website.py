@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generates the static site for lyn.theill.com into website/.
 
-English only for now, at /, with /support and /privacy. The text is in TEXT below, keyed by language like every
+English at /, the other eleven languages at /<lang>/, each with /support and /privacy. The text is in TEXT below, keyed by language like every
 *.theill.com site, so a language is one more file (site/website_i18n/<lang>.py with a dict T) and its code in LANGS;
 the language menu appears by itself once LANGS has more than one, and hreflang, the sitemap alternates and the
 language router (site/site_lang_router.py) already cover every language in LANGS.
@@ -53,7 +53,7 @@ DOWNLOAD_URL = f"{REPO}/releases/latest/download/Lyn-macOS.zip"
 BREW = "brew install --cask theill/lyn/lyn"
 LASTMOD = "2026-12-11"  # bump when the page text changes
 VERSION = re.search(r'^version\s*=\s*"([^"]+)"', (ROOT / "Cargo.toml").read_text(), re.M).group(1)
-LANGS = ["en"]
+LANGS = ["en", "da", "ja", "de", "fr", "es", "ko", "it", "nl", "sv", "nb", "pt"]
 LANG_NAMES = {"en": "English", "da": "Dansk", "ja": "日本語", "de": "Deutsch", "fr": "Français", "es": "Español",
               "ko": "한국어", "it": "Italiano", "nl": "Nederlands", "sv": "Svenska", "nb": "Norsk bokmål",
               "pt": "Português (Brasil)"}
@@ -68,8 +68,19 @@ def html_lang(code):
 MADE_BY = {
     "en": "Made by {peter} as part of {lokal}, small apps that keep your data on your device.",
     "da": "Lavet af {peter} som en del af {lokal}, små apps, der holder dine data på din enhed.",
+    "de": "Gemacht von {peter} als Teil von {lokal}, kleinen Apps, die deine Daten auf deinem Gerät lassen.",
+    "fr": "Créé par {peter} dans le cadre de {lokal}, de petites apps qui gardent vos données sur votre appareil.",
+    "es": "Hecho por {peter} como parte de {lokal}, apps pequeñas que guardan tus datos en tu dispositivo.",
+    "ja": "制作：{peter}。データをデバイスの中にとどめる小さなアプリ集「{lokal}」のひとつです。",
+    "ko": "만든 사람: {peter}. 데이터를 기기 안에 두는 작은 앱 모음 {lokal}의 하나입니다.",
+    "it": "Creato da {peter} come parte di {lokal}, piccole app che tengono i tuoi dati sul tuo dispositivo.",
+    "nl": "Gemaakt door {peter} als onderdeel van {lokal}, kleine apps die je gegevens op je apparaat houden.",
+    "sv": "Gjord av {peter} som en del av {lokal}, små appar som håller dina data på din enhet.",
+    "nb": "Laget av {peter} som en del av {lokal}, små apper som holder dataene dine på enheten din.",
+    "pt": "Feito por {peter} como parte de {lokal}, apps pequenos que mantêm seus dados no seu dispositivo.",
 }
-FOOTER_LABEL = {"en": "Footer", "da": "Sidefod"}
+FOOTER_LABEL = {"en": "Footer", "da": "Sidefod", "ja": "フッター", "de": "Fußzeile", "fr": "Pied de page", "es": "Pie de página",
+                "ko": "바닥글", "it": "Piè di pagina", "nl": "Voettekst", "sv": "Sidfot", "nb": "Bunntekst", "pt": "Rodapé"}
 MADE_BY_URL = f"https://theill.com/?utm_source={HOST}&amp;utm_medium=referral&amp;utm_campaign=footer"
 
 
@@ -259,6 +270,8 @@ TEXT = {
         "support_title": "Support",
         "support_lead": f"Lyn is open source, so questions and bugs are best raised as {ISSUES}, where others can "
                         f"find the answer too. You can also email {M}.",
+        "contact_issues": "Bugs, questions and ideas",
+        "contact_mail": "Anything you’d rather not post",
         "support_faq": [
             ("macOS asks whether Lyn may open a folder", [
                 "Programs you run in Lyn ask for protected folders through Lyn, so macOS names Lyn. Choose Allow for "
@@ -291,6 +304,19 @@ TEXT = {
     },
 }
 
+def french(value):
+    """No-break spaces before : ; ! ? and inside « » in the French text."""
+    if isinstance(value, str):
+        for mark in (":", ";", "!", "?", "»"):
+            value = value.replace(" " + mark, " " + mark)
+        return value.replace("« ", "« ")
+    if isinstance(value, (list, tuple)):
+        return type(value)(french(v) for v in value)
+    if isinstance(value, dict):
+        return {k: french(v) for k, v in value.items()}
+    return value
+
+
 # The other languages live in site/website_i18n/<lang>.py, each a dict T with the same keys as TEXT["en"].
 for _code in list(LANGS):
     if _code in TEXT:
@@ -303,6 +329,8 @@ for _code in list(LANGS):
     _ns = {"SUPPORT_MAIL": SUPPORT_MAIL, "M": M, "ISSUES": ISSUES, "REPO": REPO}
     exec(_file.read_text(encoding="utf-8"), _ns)
     TEXT[_code] = _ns["T"]
+if "fr" in TEXT:
+    TEXT["fr"] = french(TEXT["fr"])
 _missing = {code: sorted(set(TEXT["en"]) - set(TEXT[code])) for code in LANGS}
 if any(_missing.values()):
     sys.exit("Missing website text keys: " + "; ".join(f"{c}: {', '.join(k)}" for c, k in _missing.items() if k))
@@ -352,7 +380,7 @@ body { margin: 0; background: var(--bg); color: var(--ink-2); font: 18px/1.6 var
 img { display: block; max-width: 100%; height: auto; }
 a { color: var(--accent); text-underline-offset: 3px; }
 a:focus-visible, summary:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
-h1, h2, h3 { color: var(--ink); font-family: var(--display); font-weight: 700; letter-spacing: -.025em; text-wrap: balance; }
+h1, h2, h3 { hyphens: auto; overflow-wrap: break-word; color: var(--ink); font-family: var(--display); font-weight: 700; letter-spacing: -.025em; text-wrap: balance; }
 p { text-wrap: pretty; }
 b { color: var(--ink); font-weight: 600; }
 code { font: .92em/1.5 var(--mono); }
@@ -457,7 +485,7 @@ code { font: .92em/1.5 var(--mono); }
 
 /* Keycaps */
 .keys { list-style: none; padding: 0; margin: 44px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.keys li { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 20px; border-radius: 18px;
+.keys li { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 20px; border-radius: 18px;
   background: var(--card); border: 1px solid var(--line); color: var(--ink); font-size: 16px; font-weight: 500; }
 .keys .caps { display: inline-flex; gap: 6px; }
 kbd { display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0 10px; border-radius: 9px;
@@ -496,6 +524,7 @@ kbd { display: inline-grid; place-items: center; min-width: 40px; height: 40px; 
 .selfware h3 { margin: 0 0 8px; font-size: 26px; line-height: 1.2; }
 .selfware p { margin: 0; font-size: 17px; }
 @media (max-width: 900px) { .price, .selfware { grid-template-columns: 1fr; } }
+.price > *, .split > *, .feature > *, .selfware > * { min-width: 0; }
 
 /* FAQ */
 .faq { margin: 40px 0 0; border-top: 1px solid var(--line); }
@@ -565,6 +594,14 @@ kbd { display: inline-grid; place-items: center; min-width: 40px; height: 40px; 
   .footer-links { justify-self: start; padding-top: 16px; border-top: 1px solid var(--line); width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Japanese and Korean: system fonts with the glyphs, break at phrases/words, less negative tracking. */
+:lang(ja) { --sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --display: var(--sans); word-break: auto-phrase; }
+:lang(ko) { --sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --display: var(--sans); word-break: keep-all; }
+:lang(ja) :is(h1, h2, h3, .promise), :lang(ko) :is(h1, h2, h3, .promise) { letter-spacing: -.01em; line-height: 1.3; }
+:lang(ja) :is(h1, h2, h3) { overflow-wrap: anywhere; }
 """
 
 COPY_JS = r"""
@@ -656,6 +693,8 @@ def system_font(paths, size, weight=None):
 
 
 SANS = ["/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Helvetica.ttc"]
+# San Francisco has no Japanese or Korean glyphs.
+CJK = {"ja": ["/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc"], "ko": ["/System/Library/Fonts/AppleSDGothicNeo.ttc"]}
 
 
 def build_og(t, icon_img):
@@ -672,8 +711,9 @@ def build_og(t, icon_img):
     img.paste(small, (60, 88), small)
     draw = ImageDraw.Draw(img)
     draw.text((66, 256), "Lyn", font=system_font(SANS, 132, "Heavy"), fill=(255, 255, 255))
-    y, size = 430, 40
-    font = system_font(SANS, size, "Semibold")
+    y = 430
+    size = 40 if max(len(line) for line in t["og_lines"]) <= 24 else 34
+    font = system_font(CJK[t["lang"]], size) if t["lang"] in CJK else system_font(SANS, size, "Semibold")
     for line in t["og_lines"]:
         draw.text((70, y), line, font=font, fill=(182, 207, 240))
         y += size + 12
@@ -896,9 +936,9 @@ def privacy(t, assets):
 def support(t, assets):
     faq = "".join(f"<h2>{esc(q)}</h2>" + "".join(f"<p>{p}</p>" for p in ps) for q, ps in t["support_faq"])
     contacts = (f'<div class="contacts"><a class="contact" href="{REPO}/issues">{icon("issue")}'
-                f'<span>github.com/theill/lyn/issues<small>Bugs, questions and ideas</small></span></a>'
+                f'<span>github.com/theill/lyn/issues<small>{esc(t["contact_issues"])}</small></span></a>'
                 f'<a class="contact" href="mailto:{SUPPORT_MAIL}">{icon("mail")}'
-                f'<span>{SUPPORT_MAIL}<small>Anything you’d rather not post</small></span></a></div>')
+                f'<span>{SUPPORT_MAIL}<small>{esc(t["contact_mail"])}</small></span></a></div>')
     body = (f'<section class="page"><div class="wrap prose"><h1>{esc(t["support_title"])}</h1>'
             f'<p class="lead">{t["support_lead"]}</p>{contacts}{faq}</div></section>')
     return page(t, t["support_seo_title"], t["support_seo_description"], body, "/support", assets)

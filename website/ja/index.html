@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lyn – Mac用の静かで速い、オープンソースのターミナル</title>
+<meta name="description" content="LynはRustで書かれた、macOS用の無料でオープンソースのターミナルです。タブとペインにはプログラムの本物のアイコンが表示され、Lynを再起動してもシェルは動き続けます。アカウントもテレメトリもありません。">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f5f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1520" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://lyn.theill.com/ja/">
+<link rel="alternate" hreflang="en" href="https://lyn.theill.com/">
+<link rel="alternate" hreflang="da" href="https://lyn.theill.com/da/">
+<link rel="alternate" hreflang="ja" href="https://lyn.theill.com/ja/">
+<link rel="alternate" hreflang="de" href="https://lyn.theill.com/de/">
+<link rel="alternate" hreflang="fr" href="https://lyn.theill.com/fr/">
+<link rel="alternate" hreflang="es" href="https://lyn.theill.com/es/">
+<link rel="alternate" hreflang="ko" href="https://lyn.theill.com/ko/">
+<link rel="alternate" hreflang="it" href="https://lyn.theill.com/it/">
+<link rel="alternate" hreflang="nl" href="https://lyn.theill.com/nl/">
+<link rel="alternate" hreflang="sv" href="https://lyn.theill.com/sv/">
+<link rel="alternate" hreflang="nb" href="https://lyn.theill.com/nb/">
+<link rel="alternate" hreflang="pt" href="https://lyn.theill.com/pt/">
+<link rel="alternate" hreflang="x-default" href="https://lyn.theill.com/">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site-e1e573239f.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lyn">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="Lyn – Mac用の静かで速い、オープンソースのターミナル">
+<meta property="og:description" content="LynはRustで書かれた、macOS用の無料でオープンソースのターミナルです。タブとペインにはプログラムの本物のアイコンが表示され、Lynを再起動してもシェルは動き続けます。アカウントもテレメトリもありません。">
+<meta property="og:url" content="https://lyn.theill.com/ja/">
+<meta property="og:image" content="https://lyn.theill.com/media/og-ja.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Lyn – Mac用の、静かで速いターミナル。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lyn – Mac用の静かで速い、オープンソースのターミナル">
+<meta name="twitter:description" content="LynはRustで書かれた、macOS用の無料でオープンソースのターミナルです。タブとペインにはプログラムの本物のアイコンが表示され、Lynを再起動してもシェルは動き続けます。アカウントもテレメトリもありません。">
+<meta name="twitter:image" content="https://lyn.theill.com/media/og-ja.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Lyn", "description": "LynはRustで書かれた、macOS用の無料でオープンソースのターミナルです。タブとペインにはプログラムの本物のアイコンが表示され、Lynを再起動してもシェルは動き続けます。アカウントもテレメトリもありません。", "url": "https://lyn.theill.com/ja/", "image": "https://lyn.theill.com/media/icon-296.png", "operatingSystem": "macOS 12 or later", "applicationCategory": "DeveloperApplication", "softwareVersion": "0.4.2", "downloadUrl": "https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip", "license": "https://opensource.org/licenses/MIT", "inLanguage": "ja", "author": {"@type": "Person", "name": "Peter Theill", "url": "https://theill.com"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD", "url": "https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip"}, "sameAs": ["https://github.com/theill/lyn"]}</script>
+<link rel="stylesheet" href="/lokal-footer/lokal-footer.css?v=0b59c43d">
+</head>
+<body class="home">
+<header class="site-header"><div class="wrap">
+  <a class="logo" href="/ja/"><img src="/media/icon-64.png" width="32" height="32" alt="">Lyn</a>
+  <nav aria-label="メインメニュー"><a href="/ja/#features">機能</a><a href="/ja/#privacy">プライバシー</a><a href="/ja/#faq">よくある質問</a><a href="/ja/support">サポート</a><a class="gh" href="https://github.com/theill/lyn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5"/></svg>GitHub</a></nav>
+</div></header>
+<main>
+<section class="hero">
+  <div class="wrap">
+    <img class="hero-icon" src="/media/icon-296.png" width="148" height="148" alt="">
+    <p class="eyebrow">Mac用 · オープンソース</p>
+    <h1>Lyn</h1>
+    <p class="promise">静かで速いターミナル。</p>
+    <p class="lead">Lynはウインドウを落ち着いたまま保ち、その中で動くものを主役にします。タブとペインにはそれぞれのプログラムの本物のアイコンが表示され、Lynを終了してもシェルは動き続け、Macの外には何も送られません。Lynはデンマーク語で「稲妻」という意味です。</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg><span>Mac版をダウンロード<small>無料 · バージョン0.4.2</small></span></a>
+      <a class="btn ghost" href="https://github.com/theill/lyn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5"/></svg><span>ソースコードを見る<small>MITライセンス、GitHubで公開</small></span></a>
+    </div>
+    <p class="or">またはHomebrewで</p>
+    <div class="cmd"><code><span class="prompt" aria-hidden="true">❯</span>brew install --cask theill/lyn/lyn</code><button type="button" data-copy="brew install --cask theill/lyn/lyn" data-done="コピーしました" hidden>コピー</button></div>
+    <p class="requirements">macOS 12以降 · Apple SiliconとIntel · 署名済み、Appleの公証済み</p>
+    <div class="hero-shot"><figure class="shot"><picture><source type="image/webp" media="(prefers-color-scheme: dark)" srcset="/media/hero-dark-42d6e8f7-960.webp 960w, /media/hero-dark-42d6e8f7-1600.webp 1600w, /media/hero-dark-42d6e8f7-2360.webp 2360w" sizes="(max-width: 1192px) calc(100vw - 32px), 1160px"><source type="image/webp" srcset="/media/hero-light-de91a81d-960.webp 960w, /media/hero-light-de91a81d-1600.webp 1600w, /media/hero-light-de91a81d-2360.webp 2360w" sizes="(max-width: 1192px) calc(100vw - 32px), 1160px"><img src="/media/hero-light-de91a81d-960.png" width="960" height="618" alt="丸みのあるトラックに3つのタブ、3つのペインを並べたLyn：git log、独自の暗い背景で表示されたvim、テストの実行" fetchpriority="high"></picture></figure></div>
+  </div>
+</section>
+<div id="features">
+<section class="band"><div class="wrap feature">
+  <div class="copy"><p class="kicker">タブとペイン</p><h2>どこで何が動いているか、ひと目で。</h2>
+    <p>タブには中で動いているものの名前が付き、そのプログラム自身のアイコンが表示されます。claudeを実行すればClaudeのアイコンに。ペインが3つあるタブには、ペインごとに1枚ずつ、小さなカードが3枚並びます。</p><ul class="points"><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>アイコンはプログラムのアプリから取るか、Lynのiconsフォルダに置いたPNGを使います</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>どのペインも角の丸いカードで、ヘッダから分割、拡大、閉じる操作ができます</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>フォーカスのないペインは淡く表示されるので、入力中のペインがすぐにわかります</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>分割は自分で境界線をドラッグするまで均等に保たれ、1つのタブに最大32ペインまで置けます</span></li></ul></div>
+  <figure class="shot"><picture><source type="image/webp" srcset="/media/agents-c157450e-720.webp 720w, /media/agents-c157450e-1320.webp 1320w, /media/agents-c157450e-1800.webp 1800w" sizes="(max-width: 900px) calc(100vw - 32px), 660px"><img src="/media/agents-c157450e-720.png" width="720" height="464" alt="一方のペインでClaude Codeが動き、タブとペインのヘッダにClaudeのアイコンが表示されています。もう一方のペインにはインライン画像とカラー絵文字" loading="lazy" decoding="async"></picture></figure>
+</div></section>
+<section class="band"><div class="wrap feature reverse">
+  <div class="copy"><p class="kicker">シェルは残ります</p><h2>終了して、開き直しても、動いたまま。</h2>
+    <p>小さなヘルパーが、Lynの終了中も、クラッシュしても、アップデート中もシェルを動かし続けます。もう一度Lynを開けば、すべてのペインが出力とともに戻ってきます。vimも、開発サーバも、話の途中だったエージェントも、そのままです。</p><ul class="points"><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>タブ、名前、色、分割、フォルダは自動で元どおりになります</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>各シェルの出力のうち、最後の4 MBをもう一度表示します</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Lynをアップデートして再起動しても、シェルは1つも終了しません</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>ウインドウをワークスペースファイルとして保存し、プロジェクトと一緒にコミットできます</span></li></ul></div>
+  <figure class="shot"><picture><source type="image/webp" srcset="/media/quit-ad2c3b13-720.webp 720w, /media/quit-ad2c3b13-1320.webp 1320w, /media/quit-ad2c3b13-1800.webp 1800w" sizes="(max-width: 900px) calc(100vw - 32px), 660px"><img src="/media/quit-ad2c3b13-720.png" width="720" height="464" alt="「Quit Lyn?」と確認するLyn：まだ実行中のコマンドがあり、Lynは終了後10分間シェルを保ちます" loading="lazy" decoding="async"></picture></figure>
+</div></section>
+<section class="band"><div class="wrap">
+  <p class="kicker">速さを、測って</p>
+  <div class="split"><h2>Rustで書き、Metalで描画。</h2><p>Lynはシェルの出力を専用のスレッドで読み、変わった部分だけを描き直し、プログラムからの問い合わせにはそれを読んだスレッドから答えます。同じMacでLyn、Ghostty、Rexを交互に動かしたときの中央値は次のとおりです。</p></div>
+  <ul class="stats"><li><b>27 µs</b><span>プログラムからターミナルへの問い合わせに答えるまで。Ghosttyは44 µs、Rexは47 µsでした。</span></li><li><b>141 ms</b><span>起動してから、シェルが入力を受け付けるまで。</span></li><li><b>互角</b><span>20,000行の出力では、3つとも差は3 ms以内でした。</span></li></ul>
+  <a class="more-link" href="https://github.com/theill/lyn/blob/main/docs/PERFORMANCE.md">測定方法と生データを見る<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5l5 5-5 5"/></svg></a>
+</div></section>
+<section class="band"><div class="wrap feature">
+  <div class="copy"><p class="kicker">ライトとダーク</p><h2>色を決めるのはプログラムです。</h2>
+    <p>LynはMacに合わせてライトとダークを切り替えるか、選んだほうのままにします。暗いカラースキームのvimのように自分で背景を塗る全画面のプログラムは、ヘッダも含めてカード全体をその色で満たします。</p><ul class="points"><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>インターフェイスにはSan Francisco、ターミナルにはMenloか、指定した好きなフォント</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>タブの目印に落ち着いた6色。ほかに目立つものはありません</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>ネイティブのSettingsと、すべてのコマンドが並ぶネイティブのメニューバー</span></li></ul></div>
+  <figure class="shot"><picture><source type="image/webp" srcset="/media/hero-dark-42d6e8f7-960.webp 960w, /media/hero-dark-42d6e8f7-1600.webp 1600w, /media/hero-dark-42d6e8f7-2360.webp 2360w" sizes="(max-width: 900px) calc(100vw - 32px), 660px"><img src="/media/hero-dark-42d6e8f7-960.png" width="960" height="618" alt="ダークモードで表示した同じLynのウインドウ" loading="lazy" decoding="async"></picture></figure>
+</div></section>
+<section class="band"><div class="wrap">
+  <p class="kicker">キーボードで</p>
+  <h2 class="title">どの操作も、ショートカットひとつで。</h2>
+  <ul class="keys"><li><span class="caps"><kbd>⌘</kbd><kbd>T</kbd></span><span>新規タブ</span></li><li><span class="caps"><kbd>⌘</kbd><kbd>D</kbd></span><span>右に分割</span></li><li><span class="caps"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>D</kbd></span><span>下に分割</span></li><li><span class="caps"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>↩</kbd></span><span>ペインを拡大</span></li><li><span class="caps"><kbd>⌘</kbd><kbd>P</kbd></span><span>コマンドパレット</span></li><li><span class="caps"><kbd>⌘</kbd><kbd>F</kbd></span><span>スクロールバックを検索</span></li><li><span class="caps"><kbd>⌘</kbd><kbd>G</kbd></span><span>Gitペイン</span></li><li><span class="caps"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>H</kbd></span><span>コマンドジャーナル</span></li></ul>
+</div></section>
+<section class="band"><div class="wrap">
+  <p class="kicker">そのほかにも</p>
+  <h2 class="title">ターミナルなら、当然できてほしいこと。</h2>
+  <ul class="grid3"><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>インライン画像とカラー絵文字。国旗や👩‍💻も表示できます</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Kittyキーボードプロトコルに対応し、Shift-ReturnがClaude Codeに届きます</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>コマンドごとの結果とかかった時間を残すコマンドジャーナル</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>見えていないペインで長いコマンドが終わると、通知でお知らせします</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>折り返した行をまたいで、スクロールバック全体から探せる検索</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>複数のウインドウ。タブをシェルごと新しいウインドウに移せます</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>ファイルをウインドウにドロップすると、そのパスを入力します</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>zshで実行できるコマンドは、入力するそばから緑色に変わります</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>ブラケットペースト。複数行を貼り付ける前にはプレビューを表示します</span></li></ul>
+</div></section>
+</div>
+<section class="band" id="privacy"><div class="wrap"><div class="panel">
+  <div><p class="kicker">プライバシー</p><h2>アカウントなし。テレメトリなし。通信なし。</h2><p>Lynは自分からネットワークに接続しません。GitHubに新しいバージョンを問い合わせるのは、「Check for Updates」を選んだときだけです。入力した内容も、プログラムが出力した内容も、あなたとプログラムのあいだにとどまります。</p>
+    <a href="/ja/privacy">プライバシーポリシーを読む →</a></div>
+  <ul class="facts"><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>アカウントなし、解析なし、Webビューなし</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>コマンドジャーナルはメモリ上にだけあり、ペインを閉じると消えます</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>シェルヘルパーは、Lynの開発者が署名したLynにだけ応答します</span></li><li><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>アップデートはインストールの前に、Lynの署名とGatekeeperで確認します</span></li></ul>
+</div></div></section>
+<section class="band"><div class="wrap price">
+  <h2>サブスクリプションではなく、ターミナルです。</h2>
+  <div><p>Lynは無料で、オープンソースです。</p><p>アカウントも有料プランもなく、あとに取っておく機能もありません。コードはMITライセンスでGitHubに公開されていて、そこにあるものがそのままMacで動きます。</p></div>
+  <div class="selfware"><div><h3>ひとりのために作ったもの。自由に分解してください。</h3><p>LynはPeterが自分の仕事のしかたに合わせて作った自分用のターミナルで、最初の1行を書いてから2時間後には毎日使うターミナルになっていました。彼はこれをセルフウェア（selfware）と呼んでいます。オープンソースなので、これをもとにあなた自身のターミナルを作れます。issueやプルリクエストも、フォークも歓迎します。</p></div>
+    <a class="btn dark" href="https://github.com/theill/lyn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5"/></svg><span>ソースコードを見る<small>MITライセンス、GitHubで公開</small></span></a></div>
+</div></section>
+<section class="band" id="faq"><div class="wrap">
+  <h2 class="title">よくある質問</h2>
+  <div class="faq"><details><summary>Lynの価格は？</summary><p>無料です。LynはMITライセンスのオープンソースで、アカウントも有料版もありません。</p></details><details><summary>どのMacで動きますか？</summary><p>macOS 12 Monterey以降の、Apple SiliconとIntelのMacで動きます。アプリはDeveloper IDで署名され、Appleの公証を受けているので、警告なしに開けます。</p></details><details><summary>最新の状態に保つには？</summary><p>「Lyn › Check for Updates…」を選んでください。OKすると、Lynが新しいバージョンをダウンロードして署名を確認し、入れ替えて再起動します。シェルは動いたままです。Homebrewならbrew upgrade --cask lynで同じことができます。</p></details><details><summary>今のシェルの設定はそのまま使えますか？</summary><p>はい。Lynはあなた自身の設定でログインシェルを起動し、設定には手を加えません。zshなら設定なしでコマンドジャーナルとコマンドの色分けが使え、fish 4はそのまま動きます。bashは.bashrcに1行の追加が必要です（サポートを参照）。</p></details><details><summary>Claude Codeで使えますか？</summary><p>はい。Claude Codeにはタブとペインに専用のアイコンが付き、KittyキーボードプロトコルでShift-Returnが使えます。Claudeがあなたを呼んでいるときは、LynがmacOSの通知でお知らせします。</p></details><details><summary>まだできないことは？</summary><p>Lynはバージョン0.4で、その段階なりの完成度です。KittyグラフィックスとSixel画像にはまだ対応しておらず、右から左に書く文字やそのほかの複雑な文字体系には改善が必要です。</p></details><details><summary>誰が作っていますか？</summary><p>デンマークのPeter Theillが、自分が毎日使うターミナルとして作っています。Lynは、データを端末の中に保つ小さなアプリのシリーズ、Lokalのひとつです。</p></details></div>
+  <p class="faq-more">そのほかのことは<a href="/ja/support">サポート</a>をご覧いただくか、<a href="https://github.com/theill/lyn/issues">GitHub</a>でissueを作成してください。</p>
+</div></section>
+<section class="cta"><div class="wrap">
+  <img src="/media/icon-224.png" width="112" height="112" alt="">
+  <h2>静かで、速くて、あなたのもの。</h2>
+  <p>無料 · オープンソース · Macの外には何も送りません。</p>
+  <div class="actions">
+      <a class="btn primary" href="https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg><span>Mac版をダウンロード<small>無料 · バージョン0.4.2</small></span></a>
+      <a class="btn ghost" href="https://github.com/theill/lyn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5"/></svg><span>ソースコードを見る<small>MITライセンス、GitHubで公開</small></span></a>
+    </div>
+    <p class="or">またはHomebrewで</p>
+    <div class="cmd"><code><span class="prompt" aria-hidden="true">❯</span>brew install --cask theill/lyn/lyn</code><button type="button" data-copy="brew install --cask theill/lyn/lyn" data-done="コピーしました" hidden>コピー</button></div>
+  <p class="requirements">macOS 12以降 · Apple SiliconとIntel · 署名済み、Appleの公証済み</p>
+</div></section>
+</main>
+<footer class="site-footer"><div class="wrap">
+  <div class="footer-top"><div class="footer-main"><div class="footer-product"><a class="footer-brand" href="/ja/"><img src="/media/icon-64.png" alt="" width="20" height="20">Lyn</a><p class="footer-tagline">Mac用の、静かで速いターミナル。</p></div><div class="footer-side"><nav class="footer-lang" aria-label="言語"><details class="language"><summary><svg class="globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span>日本語</span></summary><ul><li><a href="/" hreflang="en" lang="en">English</a></li><li><a href="/da/" hreflang="da" lang="da">Dansk</a></li><li><a href="/ja/" hreflang="ja" lang="ja" aria-current="page">日本語</a></li><li><a href="/de/" hreflang="de" lang="de">Deutsch</a></li><li><a href="/fr/" hreflang="fr" lang="fr">Français</a></li><li><a href="/es/" hreflang="es" lang="es">Español</a></li><li><a href="/ko/" hreflang="ko" lang="ko">한국어</a></li><li><a href="/it/" hreflang="it" lang="it">Italiano</a></li><li><a href="/nl/" hreflang="nl" lang="nl">Nederlands</a></li><li><a href="/sv/" hreflang="sv" lang="sv">Svenska</a></li><li><a href="/nb/" hreflang="nb" lang="nb">Norsk bokmål</a></li><li><a href="/pt/" hreflang="pt" lang="pt-BR">Português (Brasil)</a></li></ul></details></nav></div></div><form class="footer-lokal" method="post" action="https://lokal.theill.com/api/newsletter/subscribe" data-invalid="メールアドレスが正しくないようです" data-error="うまくいきませんでした"><input type="hidden" name="lang" value="ja"><input type="hidden" name="source" value="lyn.theill.com"><a class="footer-lokal-apps" href="https://lokal.theill.com/" title="Lokalのアプリ一覧" data-self="lyn"><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/klodser.png" alt="" title="Klodser" data-slug="klodser" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/terpe.png" alt="" title="Terpe" data-slug="terpe" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/babyart.png" alt="" title="Baby Art" data-slug="babyart" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/tabel.png" alt="" title="Tabel" data-slug="tabel" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/arv.png" alt="" title="Arv" data-slug="arv" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/molly.png" alt="" title="Molly" data-slug="molly" width="26" height="26" loading="lazy"></span><span class="footer-lokal-next" title="次のアプリ" aria-hidden="true"><svg class="plus" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.75v8.5M1.75 6h8.5"/></svg><svg class="done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.25 6.4l2.5 2.5 5-5.4"/></svg></span></a><p class="footer-lokal-text footer-made">制作：<a href="https://theill.com/?utm_source=lyn.theill.com&amp;utm_medium=referral&amp;utm_campaign=footer" title="theill.com">Peter Theill</a>。データをデバイスの中にとどめる小さなアプリ集「<a href="https://lokal.theill.com/ja/?utm_source=lyn.theill.com&amp;utm_medium=referral&amp;utm_campaign=footer" title="lokal.theill.com">Lokal</a>」のひとつです。 <b>次のアプリが出たらお知らせします。</b></p><label class="footer-news-label" for="footer-news-email">メールアドレス</label><div class="footer-news-field"><input id="footer-news-email" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"><button type="submit"><span class="lbl">登録する</span><svg class="plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 1.8 10.2l8 2.6z"/><path d="M22 2 9.8 12.8l4.6 9z" opacity=".78"/><path d="m9.8 12.8.5 6.6 3-3.1z" opacity=".55"/></svg></button></div><label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label><p class="footer-news-done" role="status">あと少しです。受信トレイのメールで登録を確認してください。</p><p class="footer-news-error" role="alert"></p></form></div>
+</div></footer>
+<script src="/assets/copy-29bed6a221.js" defer></script>
+<script src="/lokal-footer/lokal-footer.js?v=0b59c43d" defer></script>
+</body>
+</html>

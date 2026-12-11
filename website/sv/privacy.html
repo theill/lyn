@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lyns integritetspolicy – inget konto, ingen telemetri, inget nätverk</title>
+<meta name="description" content="Lyn samlar inte in något: inget konto, ingen statistik och inga nätverksanrop utöver uppdateringskollen du själv startar. Det den sparar stannar på din Mac.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f5f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1520" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://lyn.theill.com/sv/privacy">
+<link rel="alternate" hreflang="en" href="https://lyn.theill.com/privacy">
+<link rel="alternate" hreflang="da" href="https://lyn.theill.com/da/privacy">
+<link rel="alternate" hreflang="ja" href="https://lyn.theill.com/ja/privacy">
+<link rel="alternate" hreflang="de" href="https://lyn.theill.com/de/privacy">
+<link rel="alternate" hreflang="fr" href="https://lyn.theill.com/fr/privacy">
+<link rel="alternate" hreflang="es" href="https://lyn.theill.com/es/privacy">
+<link rel="alternate" hreflang="ko" href="https://lyn.theill.com/ko/privacy">
+<link rel="alternate" hreflang="it" href="https://lyn.theill.com/it/privacy">
+<link rel="alternate" hreflang="nl" href="https://lyn.theill.com/nl/privacy">
+<link rel="alternate" hreflang="sv" href="https://lyn.theill.com/sv/privacy">
+<link rel="alternate" hreflang="nb" href="https://lyn.theill.com/nb/privacy">
+<link rel="alternate" hreflang="pt" href="https://lyn.theill.com/pt/privacy">
+<link rel="alternate" hreflang="x-default" href="https://lyn.theill.com/privacy">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site-e1e573239f.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lyn">
+<meta property="og:locale" content="sv_SE">
+<meta property="og:title" content="Lyns integritetspolicy – inget konto, ingen telemetri, inget nätverk">
+<meta property="og:description" content="Lyn samlar inte in något: inget konto, ingen statistik och inga nätverksanrop utöver uppdateringskollen du själv startar. Det den sparar stannar på din Mac.">
+<meta property="og:url" content="https://lyn.theill.com/sv/privacy">
+<meta property="og:image" content="https://lyn.theill.com/media/og-sv.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Lyn – En lugn, snabb terminal för Mac.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lyns integritetspolicy – inget konto, ingen telemetri, inget nätverk">
+<meta name="twitter:description" content="Lyn samlar inte in något: inget konto, ingen statistik och inga nätverksanrop utöver uppdateringskollen du själv startar. Det den sparar stannar på din Mac.">
+<meta name="twitter:image" content="https://lyn.theill.com/media/og-sv.png">
+<link rel="stylesheet" href="/lokal-footer/lokal-footer.css?v=0b59c43d">
+</head>
+<body class="">
+<header class="site-header"><div class="wrap">
+  <a class="logo" href="/sv/"><img src="/media/icon-64.png" width="32" height="32" alt="">Lyn</a>
+  <nav aria-label="Huvudmeny"><a href="/sv/#funktioner">Funktioner</a><a href="/sv/#integritet">Integritet</a><a href="/sv/#fragor">Frågor</a><a href="/sv/support">Support</a><a class="gh" href="https://github.com/theill/lyn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5"/></svg>GitHub</a></nav>
+</div></header>
+<main>
+<section class="page"><div class="wrap prose"><h1>Integritetspolicy</h1><p class="lead">Kort sagt: Lyn samlar inte in något om dig. Den har inget konto, ingen telemetri och ingen egen server.</p><h2>Vad Lyn skickar över nätverket</h2><p>Ingenting på egen hand. När du väljer Lyn › Check for Updates… frågar Lyn GitHub efter den senaste versionen och hämtar den från GitHub när du säger ok. Det är den enda anslutning Lyn gör, och GitHubs <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">integritetspolicy</a> gäller för den.</p><p>Programmen du kör i Lyn gör sina egna anslutningar. Lyn ser, loggar eller vidarebefordrar dem inte; den ritar bara texten de skriver ut.</p><h2>Det som stannar på din Mac</h2><p>Dina inställningar, den sparade arbetsytan (flikar, namn, färger, delningar och mappar), Lyns filer för skalintegration och de programikoner du lägger till sparas i ~/Library/Application Support/Lyn.</p><p>Kommandologgen och utdatan den fångar finns bara i minnet, per panel, och försvinner när panelen stängs eller Lyn avslutas.</p><p>Skalhjälparen, lyn-host, håller de senaste 4 MB av varje skals utdata i minnet så att en Lyn som öppnas igen kan visa den. Ett skal som ingen ansluter till igen inom 10 minuter avslutas, och dess utdata med det.</p><p>Ditt skal kan spara sin egen historik, som det gör i alla terminaler.</p><h2>Så skyddas Lyn</h2><p>Lyn är signerad med ett Apple Developer ID och notariserad av Apple, så din Mac kan kontrollera att det är appen vi har gjort och att ingen har ändrat den.</p><p>lyn-host betjänar bara din egen Lyn: samma användare på datorn, och en process som macOS bekräftar är signerad av Lyns utvecklare med Lyns bundle-id. Inget annat program kan starta skal genom den.</p><p>En uppdatering installeras bara om den är signerad av Lyns utvecklare och godkänd av Gatekeeper.</p><p>macOS frågar dig innan program i Lyn kommer åt skyddade mappar, kameran, mikrofonen eller andra appar, och du bestämmer.</p><p>Om du hittar ett säkerhetsproblem, skriv till <a href="mailto:lyn@theill.com">lyn@theill.com</a>.</p><h2>Nedladdningar</h2><p>Lyn hämtas från GitHub, direkt eller via Homebrew, under deras egna villkor. GitHub räknar hur ofta en versionsfil hämtas, utan att berätta för oss vem som hämtade den.</p><h2>Den här webbplatsen</h2><p>Den här webbplatsen sätter inga cookies och har ingen statistik eller spårning. Den levereras av Cloudflare.</p><h2>Kontakt</h2><p>Frågor om integritet skickas till <a href="mailto:lyn@theill.com">lyn@theill.com</a>.</p></div></section>
+</main>
+<footer class="site-footer"><div class="wrap">
+  <div class="footer-top"><div class="footer-main"><div class="footer-product"><a class="footer-brand" href="/sv/"><img src="/media/icon-64.png" alt="" width="20" height="20">Lyn</a><p class="footer-tagline">En lugn, snabb terminal för Mac.</p></div><div class="footer-side"><nav class="footer-lang" aria-label="Språk"><details class="language"><summary><svg class="globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span>Svenska</span></summary><ul><li><a href="/privacy" hreflang="en" lang="en">English</a></li><li><a href="/da/privacy" hreflang="da" lang="da">Dansk</a></li><li><a href="/ja/privacy" hreflang="ja" lang="ja">日本語</a></li><li><a href="/de/privacy" hreflang="de" lang="de">Deutsch</a></li><li><a href="/fr/privacy" hreflang="fr" lang="fr">Français</a></li><li><a href="/es/privacy" hreflang="es" lang="es">Español</a></li><li><a href="/ko/privacy" hreflang="ko" lang="ko">한국어</a></li><li><a href="/it/privacy" hreflang="it" lang="it">Italiano</a></li><li><a href="/nl/privacy" hreflang="nl" lang="nl">Nederlands</a></li><li><a href="/sv/privacy" hreflang="sv" lang="sv" aria-current="page">Svenska</a></li><li><a href="/nb/privacy" hreflang="nb" lang="nb">Norsk bokmål</a></li><li><a href="/pt/privacy" hreflang="pt" lang="pt-BR">Português (Brasil)</a></li></ul></details></nav></div></div><form class="footer-lokal" method="post" action="https://lokal.theill.com/api/newsletter/subscribe" data-invalid="Den e-postadressen ser inte rätt ut" data-error="Det gick inte"><input type="hidden" name="lang" value="sv"><input type="hidden" name="source" value="lyn.theill.com"><a class="footer-lokal-apps" href="https://lokal.theill.com/" title="Alla Lokal-appar" data-self="lyn"><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/levende.png" alt="" title="Levende" data-slug="levende" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/tabel.png" alt="" title="Tabel" data-slug="tabel" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/dobbeltop.png" alt="" title="Dobbelt Op" data-slug="dobbeltop" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/pandeleg.png" alt="" title="Pandeleg" data-slug="pandeleg" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/glimt.png" alt="" title="Glimt" data-slug="glimt" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/babyart.png" alt="" title="Baby Art" data-slug="babyart" width="26" height="26" loading="lazy"></span><span class="footer-lokal-next" title="Nästa" aria-hidden="true"><svg class="plus" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.75v8.5M1.75 6h8.5"/></svg><svg class="done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.25 6.4l2.5 2.5 5-5.4"/></svg></span></a><p class="footer-lokal-text footer-made">Gjord av <a href="https://theill.com/?utm_source=lyn.theill.com&amp;utm_medium=referral&amp;utm_campaign=footer" title="theill.com">Peter Theill</a> som en del av <a href="https://lokal.theill.com/sv/?utm_source=lyn.theill.com&amp;utm_medium=referral&amp;utm_campaign=footer" title="lokal.theill.com">Lokal</a>, små appar som håller dina data på din enhet. <b>Få veta när nästa kommer.</b></p><label class="footer-news-label" for="footer-news-email">Din e-postadress</label><div class="footer-news-field"><input id="footer-news-email" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="du@exempel.se"><button type="submit"><span class="lbl">Anmäl mig</span><svg class="plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 1.8 10.2l8 2.6z"/><path d="M22 2 9.8 12.8l4.6 9z" opacity=".78"/><path d="m9.8 12.8.5 6.6 3-3.1z" opacity=".55"/></svg></button></div><label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label><p class="footer-news-done" role="status">Nästan klart. Bekräfta via mejlet i din inkorg.</p><p class="footer-news-error" role="alert"></p></form></div>
+</div></footer>
+<script src="/assets/copy-29bed6a221.js" defer></script>
+<script src="/lokal-footer/lokal-footer.js?v=0b59c43d" defer></script>
+</body>
+</html>

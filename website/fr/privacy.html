@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confidentialité de Lyn – sans compte, sans télémétrie, sans réseau</title>
+<meta name="description" content="Lyn ne collecte rien : pas de compte, pas d’analytics, aucune requête réseau hormis la recherche de mises à jour que vous lancez. Tout reste sur votre Mac.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f5f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1520" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://lyn.theill.com/fr/privacy">
+<link rel="alternate" hreflang="en" href="https://lyn.theill.com/privacy">
+<link rel="alternate" hreflang="da" href="https://lyn.theill.com/da/privacy">
+<link rel="alternate" hreflang="ja" href="https://lyn.theill.com/ja/privacy">
+<link rel="alternate" hreflang="de" href="https://lyn.theill.com/de/privacy">
+<link rel="alternate" hreflang="fr" href="https://lyn.theill.com/fr/privacy">
+<link rel="alternate" hreflang="es" href="https://lyn.theill.com/es/privacy">
+<link rel="alternate" hreflang="ko" href="https://lyn.theill.com/ko/privacy">
+<link rel="alternate" hreflang="it" href="https://lyn.theill.com/it/privacy">
+<link rel="alternate" hreflang="nl" href="https://lyn.theill.com/nl/privacy">
+<link rel="alternate" hreflang="sv" href="https://lyn.theill.com/sv/privacy">
+<link rel="alternate" hreflang="nb" href="https://lyn.theill.com/nb/privacy">
+<link rel="alternate" hreflang="pt" href="https://lyn.theill.com/pt/privacy">
+<link rel="alternate" hreflang="x-default" href="https://lyn.theill.com/privacy">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site-e1e573239f.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lyn">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Confidentialité de Lyn – sans compte, sans télémétrie, sans réseau">
+<meta property="og:description" content="Lyn ne collecte rien : pas de compte, pas d’analytics, aucune requête réseau hormis la recherche de mises à jour que vous lancez. Tout reste sur votre Mac.">
+<meta property="og:url" content="https://lyn.theill.com/fr/privacy">
+<meta property="og:image" content="https://lyn.theill.com/media/og-fr.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Lyn – Un terminal calme et rapide pour Mac.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Confidentialité de Lyn – sans compte, sans télémétrie, sans réseau">
+<meta name="twitter:description" content="Lyn ne collecte rien : pas de compte, pas d’analytics, aucune requête réseau hormis la recherche de mises à jour que vous lancez. Tout reste sur votre Mac.">
+<meta name="twitter:image" content="https://lyn.theill.com/media/og-fr.png">
+<link rel="stylesheet" href="/lokal-footer/lokal-footer.css?v=0b59c43d">
+</head>
+<body class="">
+<header class="site-header"><div class="wrap">
+  <a class="logo" href="/fr/"><img src="/media/icon-64.png" width="32" height="32" alt="">Lyn</a>
+  <nav aria-label="Menu principal"><a href="/fr/#fonctions">Fonctions</a><a href="/fr/#confidentialite">Confidentialité</a><a href="/fr/#questions">Questions</a><a href="/fr/support">Assistance</a><a class="gh" href="https://github.com/theill/lyn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5"/></svg>GitHub</a></nav>
+</div></header>
+<main>
+<section class="page"><div class="wrap prose"><h1>Politique de confidentialité</h1><p class="lead">En bref : Lyn ne collecte rien sur vous. Il n’a ni compte, ni télémétrie, ni serveur à lui.</p><h2>Ce que Lyn envoie sur le réseau</h2><p>Rien de lui-même. Quand vous choisissez Lyn › Check for Updates…, Lyn demande à GitHub la dernière version et, avec votre accord, la télécharge depuis GitHub. C’est la seule connexion que Lyn établit, et la <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">déclaration de confidentialité</a> de GitHub s’y applique.</p><p>Les programmes que vous lancez dans Lyn établissent leurs propres connexions. Lyn ne les voit pas, ne les enregistre pas et ne les relaie pas ; il dessine seulement le texte qu’ils affichent.</p><h2>Ce qui reste sur votre Mac</h2><p>Vos réglages, l’espace de travail enregistré (onglets, noms, couleurs, divisions et dossiers), les fichiers d’intégration au shell de Lyn et les icônes de programmes que vous ajoutez sont conservés dans ~/Library/Application Support/Lyn.</p><p>Le journal des commandes et la sortie qu’il capture sont gardés en mémoire uniquement, par volet, et disparaissent quand le volet se ferme ou que Lyn quitte.</p><p>Le processus auxiliaire, lyn-host, garde en mémoire les 4 derniers MB de sortie de chaque shell pour qu’un Lyn rouvert puisse les afficher à nouveau. Un shell auquel personne ne se rattache dans les 10 minutes est fermé, et sa sortie avec lui.</p><p>Votre shell peut tenir son propre historique, comme dans n’importe quel terminal.</p><h2>Comment Lyn est protégé</h2><p>Lyn est signé avec un Developer ID Apple et notarié par Apple, pour que votre Mac puisse vérifier qu’il s’agit bien de l’app que nous avons faite et que personne ne l’a modifiée.</p><p>lyn-host ne sert que votre propre Lyn : le même utilisateur sur le Mac, et un processus dont macOS confirme qu’il est signé par le développeur de Lyn avec l’identifiant de paquet de Lyn. Aucun autre programme ne peut lancer de shells par son intermédiaire.</p><p>Une mise à jour n’est installée que si elle est signée par le développeur de Lyn et acceptée par Gatekeeper.</p><p>macOS vous demande votre accord avant que les programmes dans Lyn accèdent à des dossiers protégés, à la caméra, au micro ou à d’autres apps, et c’est vous qui décidez.</p><p>Si vous trouvez un problème de sécurité, écrivez à <a href="mailto:lyn@theill.com">lyn@theill.com</a>.</p><h2>Téléchargements</h2><p>Lyn se télécharge depuis GitHub, directement ou via Homebrew, selon leurs propres conditions. GitHub compte combien de fois un fichier de version est téléchargé, sans nous dire qui l’a téléchargé.</p><h2>Ce site web</h2><p>Ce site ne dépose aucun cookie et n’a ni mesure d’audience ni pistage. Il est servi par Cloudflare.</p><h2>Contact</h2><p>Pour toute question sur la confidentialité, écrivez à <a href="mailto:lyn@theill.com">lyn@theill.com</a>.</p></div></section>
+</main>
+<footer class="site-footer"><div class="wrap">
+  <div class="footer-top"><div class="footer-main"><div class="footer-product"><a class="footer-brand" href="/fr/"><img src="/media/icon-64.png" alt="" width="20" height="20">Lyn</a><p class="footer-tagline">Un terminal calme et rapide pour Mac.</p></div><div class="footer-side"><nav class="footer-lang" aria-label="Langue"><details class="language"><summary><svg class="globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span>Français</span></summary><ul><li><a href="/privacy" hreflang="en" lang="en">English</a></li><li><a href="/da/privacy" hreflang="da" lang="da">Dansk</a></li><li><a href="/ja/privacy" hreflang="ja" lang="ja">日本語</a></li><li><a href="/de/privacy" hreflang="de" lang="de">Deutsch</a></li><li><a href="/fr/privacy" hreflang="fr" lang="fr" aria-current="page">Français</a></li><li><a href="/es/privacy" hreflang="es" lang="es">Español</a></li><li><a href="/ko/privacy" hreflang="ko" lang="ko">한국어</a></li><li><a href="/it/privacy" hreflang="it" lang="it">Italiano</a></li><li><a href="/nl/privacy" hreflang="nl" lang="nl">Nederlands</a></li><li><a href="/sv/privacy" hreflang="sv" lang="sv">Svenska</a></li><li><a href="/nb/privacy" hreflang="nb" lang="nb">Norsk bokmål</a></li><li><a href="/pt/privacy" hreflang="pt" lang="pt-BR">Português (Brasil)</a></li></ul></details></nav></div></div><form class="footer-lokal" method="post" action="https://lokal.theill.com/api/newsletter/subscribe" data-invalid="Cette adresse e-mail semble incorrecte" data-error="Ça n'a pas marché"><input type="hidden" name="lang" value="fr"><input type="hidden" name="source" value="lyn.theill.com"><a class="footer-lokal-apps" href="https://lokal.theill.com/" title="Toutes les apps Lokal" data-self="lyn"><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/stille.png" alt="" title="Stille" data-slug="stille" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/fjernbetjening.png" alt="" title="Fjernbetjening" data-slug="fjernbetjening" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/arv.png" alt="" title="Arv" data-slug="arv" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/babyart.png" alt="" title="Baby Art" data-slug="babyart" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/oplaes.png" alt="" title="Oplæs" data-slug="oplaes" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/rydop.png" alt="" title="Rydop" data-slug="rydop" width="26" height="26" loading="lazy"></span><span class="footer-lokal-next" title="La prochaine" aria-hidden="true"><svg class="plus" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.75v8.5M1.75 6h8.5"/></svg><svg class="done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.25 6.4l2.5 2.5 5-5.4"/></svg></span></a><p class="footer-lokal-text footer-made">Créé par <a href="https://theill.com/?utm_source=lyn.theill.com&amp;utm_medium=referral&amp;utm_campaign=footer" title="theill.com">Peter Theill</a> dans le cadre de <a href="https://lokal.theill.com/fr/?utm_source=lyn.theill.com&amp;utm_medium=referral&amp;utm_campaign=footer" title="lokal.theill.com">Lokal</a>, de petites apps qui gardent vos données sur votre appareil. <b>Soyez prévenu quand la prochaine sort.</b></p><label class="footer-news-label" for="footer-news-email">Votre e-mail</label><div class="footer-news-field"><input id="footer-news-email" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="vous@exemple.fr"><button type="submit"><span class="lbl">S'inscrire</span><svg class="plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 1.8 10.2l8 2.6z"/><path d="M22 2 9.8 12.8l4.6 9z" opacity=".78"/><path d="m9.8 12.8.5 6.6 3-3.1z" opacity=".55"/></svg></button></div><label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label><p class="footer-news-done" role="status">Presque fini. Vérifiez votre boîte de réception pour confirmer.</p><p class="footer-news-error" role="alert"></p></form></div>
+</div></footer>
+<script src="/assets/copy-29bed6a221.js" defer></script>
+<script src="/lokal-footer/lokal-footer.js?v=0b59c43d" defer></script>
+</body>
+</html>
