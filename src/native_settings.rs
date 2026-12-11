@@ -13,6 +13,7 @@ type Show = unsafe extern "C" fn(f64, u64, *const c_char, i32, i32, i32, Save);
 type Sync = unsafe extern "C" fn(f64, u64, *const c_char, i32, i32, i32);
 type Palette = unsafe extern "C" fn(*const c_char, extern "C" fn(i32));
 type TabEditor = unsafe extern "C" fn(*const c_char, extern "C" fn(u64, *const c_char, i32));
+type OnRestart = unsafe extern "C" fn(extern "C" fn());
 pub struct TabEdit {
     pub id: u64,
     pub style: Option<TabStyle>,
@@ -27,12 +28,15 @@ struct Bridge {
     pending: Option<Settings>,
     palette_event: Option<i32>,
     tab_edit: Option<TabEdit>,
+    /// Settings › Language › Restart Lyn was pressed.
+    restart: bool,
     ctx: Option<egui::Context>,
 }
 static BRIDGE: Mutex<Bridge> = Mutex::new(Bridge {
     pending: None,
     palette_event: None,
     tab_edit: None,
+    restart: false,
     ctx: None,
 });
 static LIBRARY: OnceLock<Result<Library, String>> = OnceLock::new();
@@ -78,6 +82,10 @@ fn library() -> Result<&'static Library, String> {
                 let tab_editor = libc::dlsym(handle, c"lyn_tab_editor_show".as_ptr());
                 if show.is_null() || sync.is_null() || palette.is_null() || tab_editor.is_null() {
                     return Err("Native Settings is missing its interface".into());
+                }
+                let on_restart = libc::dlsym(handle, c"lyn_settings_on_restart".as_ptr());
+                if !on_restart.is_null() {
+                    std::mem::transmute::<*mut c_void, OnRestart>(on_restart)(restart_requested);
                 }
                 Ok(Library {
                     tab_editor: std::mem::transmute::<*mut c_void, TabEditor>(tab_editor),
@@ -199,6 +207,19 @@ extern "C" fn palette_event(id: i32) {
     if let Some(ctx) = &bridge.ctx {
         ctx.request_repaint();
     }
+}
+
+extern "C" fn restart_requested() {
+    let mut bridge = BRIDGE.lock();
+    bridge.restart = true;
+    if let Some(ctx) = &bridge.ctx {
+        ctx.request_repaint();
+    }
+}
+
+/// Whether Settings asked Lyn to restart (to switch language) since the last call.
+pub fn take_restart() -> bool {
+    std::mem::take(&mut BRIDGE.lock().restart)
 }
 
 pub fn take_palette_event() -> Option<i32> {

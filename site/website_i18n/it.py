@@ -25,7 +25,7 @@ T = {
         "hero-dark": "La stessa finestra di Lyn con l’aspetto scuro",
         "agents": "Claude Code in un pannello, con l’icona di Claude nella scheda e nell’intestazione del pannello; "
                   "un’immagine in linea ed emoji a colori nell’altro",
-        "quit": "Lyn chiede «Quit Lyn?»: un comando è ancora in esecuzione, e Lyn tiene le tue shell per dieci minuti "
+        "quit": "Lyn chiede «Uscire da Lyn?»: un comando è ancora in esecuzione, e Lyn tiene le tue shell per dieci minuti "
                 "dopo la chiusura",
     },
     "icons_kicker": "Schede e pannelli",
@@ -84,7 +84,7 @@ T = {
     "private_kicker": "Privacy",
     "private_title": "Niente account. Niente telemetria. Niente rete.",
     "private_text": "Lyn non fa richieste di rete di sua iniziativa. Chiede a GitHub se c’è una versione nuova quando "
-                    "scegli Check for Updates, e in nessun altro momento. Ciò che scrivi e ciò che i tuoi programmi "
+                    "scegli Controlla aggiornamenti, e in nessun altro momento. Ciò che scrivi e ciò che i tuoi programmi "
                     "stampano resta tra te e loro.",
     "private_facts": ["Niente account, niente statistiche, niente web view",
                       "Il registro dei comandi vive in memoria e sparisce quando chiudi il pannello",
@@ -107,7 +107,7 @@ T = {
                               "a pagamento."),
         ("Su quali Mac funziona?", "macOS 12 Monterey o successivo, su Apple Silicon e Intel. L’app è firmata con "
                                    "Developer ID e notarizzata da Apple, quindi si apre senza avvisi."),
-        ("Come lo tengo aggiornato?", "Scegli Lyn › Check for Updates…. Quando dai l’OK, Lyn scarica la nuova "
+        ("Come lo tengo aggiornato?", "Scegli Lyn › Controlla aggiornamenti…. Quando dai l’OK, Lyn scarica la nuova "
                                       "versione, ne verifica la firma, la sostituisce e si riavvia, e le tue shell "
                                       "continuano a girare. Con Homebrew, brew upgrade --cask lyn fa lo stesso."),
         ("La mia configurazione della shell funzionerà ancora?", "Sì. Lyn avvia la tua shell di login con la tua "
@@ -135,7 +135,7 @@ T = {
     "privacy_lead": "In breve: Lyn non raccoglie nulla su di te. Non ha account, telemetria né un server suo.",
     "privacy_body": [
         ("Cosa invia Lyn in rete", [
-            "Niente di sua iniziativa. Quando scegli Lyn › Check for Updates…, Lyn chiede a GitHub la versione più "
+            "Niente di sua iniziativa. Quando scegli Lyn › Controlla aggiornamenti…, Lyn chiede a GitHub la versione più "
             "recente e, se dai l’OK, la scarica da GitHub. È l’unica connessione che Lyn fa, e vale per essa "
             "l’<a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
             "informativa sulla privacy</a> di GitHub.",
@@ -202,7 +202,7 @@ T = {
             "~/Library/Application Support/Lyn/config.toml. Lyn usa Menlo quando non trova il font. La dimensione del "
             "testo si cambia con ⌘+ e ⌘−."]),
         ("Il tasto Opzione come Meta", [
-            "Apri Settings (⌘,) e attiva Option as Alt in Keyboard se usi le scorciatoie Meta in Emacs o nella tua "
+            "Apri Impostazioni (⌘,) e attiva «Usa Opzione come Alt» in Tastiera se usi le scorciatoie Meta in Emacs o nella tua "
             "shell."]),
         ("Dove sono finite le mie shell?", [
             "Dopo che Lyn si è chiuso, il suo processo di supporto tiene le tue shell per 10 minuti. Riapri Lyn entro "

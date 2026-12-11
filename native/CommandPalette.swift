@@ -54,7 +54,7 @@ struct PaletteSearch: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(model) }
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()
-        field.placeholderString = "Search commands…"
+        field.placeholderString = L("Search commands…")
         field.font = .systemFont(ofSize: 18)
         (field.cell as? NSSearchFieldCell)?.searchButtonCell = nil
         field.isBordered = false
@@ -62,7 +62,7 @@ struct PaletteSearch: NSViewRepresentable {
         field.focusRingType = .none
         field.sendsSearchStringImmediately = true
         field.delegate = context.coordinator
-        field.setAccessibilityLabel("Search commands")
+        field.setAccessibilityLabel(L("Search commands"))
         context.coordinator.field = field
         return field
     }
@@ -141,7 +141,7 @@ struct CommandPaletteView: View {
             }.padding(.horizontal, 22).padding(.vertical, 18)
             Divider().padding(.horizontal, 16)
             HStack {
-                Text(model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Commands" : "Results")
+                Text(model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? L("Commands") : L("Results"))
                 Spacer()
                 Text("\(model.results.count)").monospacedDigit()
             }.font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
@@ -254,7 +254,7 @@ public func showCommandPalette(_ catalog: UnsafePointer<CChar>?, _ callback: @es
     if commandPanel == nil {
         let panel = CommandPalettePanel(contentRect: NSRect(x: 0, y: 0, width: 620, height: 530),
                                         styleMask: [.borderless], backing: .buffered, defer: false)
-        panel.title = "Lyn Commands"
+        panel.title = L("Lyn Commands")
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true

@@ -122,6 +122,7 @@ What changed recently is in [CHANGELOG.md](CHANGELOG.md).
 - Choose the terminal font with `font_family = "JetBrains Mono"` (or any installed family) in `~/Library/Application Support/Lyn/config.toml`; Lyn finds it in your, the system's and Terminal's font folders and uses Menlo otherwise.
 - System Menlo terminal text by default, San Francisco interface text, system Unicode fallback, steady cursor, command palette, and native SwiftUI Settings.
 - A native macOS menu bar with Shell, Edit, View and Window menus. Every Lyn command is there with its shortcut, alongside the standard Hide, Minimize, Zoom, Full Screen and window list.
+- Twelve languages: English, Danish, Japanese, German, French, Spanish, Korean, Italian, Dutch, Swedish, Norwegian and Brazilian Portuguese. Menus, dialogs, Settings, the command palette, the journal, error messages, notifications and permission prompts follow the language macOS picks for Lyn, including a per-app choice under System Settings › General › Language & Region. `LYN_LANGUAGE=ja` (or `-AppleLanguages '(ja)'`) tries one out. See [Translations](#translations).
 - Light and dark appearance. By default Lyn follows macOS, including automatic switching during the day; Settings can pin Light or Dark. Programs that ask for the terminal's colors (OSC 10/11) get the current palette.
 - The bell and notifications. When a program rings the bell in a pane you aren't looking at, the tab and pane show a small dot until you look, and while Lyn is in the background the Dock icon bounces once. When a program asks for a notification (OSC 9 as iTerm2 takes it, OSC 777 notify as Ghostty and urxvt take it, or Kitty's OSC 99), or a command that ran 10 seconds or more finishes out of sight, Lyn posts a macOS notification; clicking it shows that pane. Point Claude Code at it with `/config` › notifications › iTerm2 (OSC 9).
 - Window size in pixels: the PTY and CSI 14 t report the real cell size in device pixels, for programs that size images or layouts by pixels.
@@ -131,6 +132,10 @@ Other shells: Lyn also reads the standard OSC 133 prompt and command marks and O
 The command journal is local to each pane and kept only in memory. Your shell may independently persist its own history. Shell integration uses files in `~/Library/Application Support/Lyn/shell`; it sources your existing zsh startup files and does not edit them. Other shells work as terminals without the journal. SSH sessions do not automatically install remote integration.
 
 Workspace changes are saved in the background to `~/Library/Application Support/Lyn/workspace.json`, with an immediate flush on quit. Closing a pane removes it from the saved workspace. Unavailable folders fall back to your home directory. Invalid workspace files are preserved without overwriting them. An explicit `--directory PATH` launch starts an isolated workspace without restoring or replacing the normal saved workspace.
+
+## Translations
+
+Every visible string is written in English in the code: Rust passes it through `t("…")` or `tf("…", …)` (src/i18n.rs), and the Swift windows use SwiftUI literals or `L("…")`. The translations are in `i18n/<language>.json`, one map per language from the English text to the translation. A string a language doesn't have yet shows in English, so a pull request with new text never waits for twelve translations. `python3 scripts/i18n.py check` lists what each language is missing; `cargo test` checks that every translation keeps its `{placeholders}`. `scripts/bundle.sh` turns the same files into each `<language>.lproj` in the app, which also makes macOS's own menu items and the permission prompts follow the language.
 
 ## Workspace files
 

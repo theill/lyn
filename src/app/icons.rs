@@ -65,17 +65,18 @@ pub(super) fn icon_texture(
                 .foreground_executable()
                 .map(|p| p.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            let (pixels, background, uv) = match crate::menu::program_icon(program, &path, ICON_PIXELS)? {
-                crate::menu::ProgramIconData::Image(pixels) => {
-                    let bg = icon_background(&pixels, ICON_PIXELS);
-                    (pixels, bg, ICON_BODY_UV)
-                }
-                crate::menu::ProgramIconData::Badge { pixels, background } => (
-                    pixels,
-                    egui::Color32::from_rgb(background[0], background[1], background[2]),
-                    egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
-                ),
-            };
+            let (pixels, background, uv) =
+                match crate::menu::program_icon(program, &path, ICON_PIXELS)? {
+                    crate::menu::ProgramIconData::Image(pixels) => {
+                        let bg = icon_background(&pixels, ICON_PIXELS);
+                        (pixels, bg, ICON_BODY_UV)
+                    }
+                    crate::menu::ProgramIconData::Badge { pixels, background } => (
+                        pixels,
+                        egui::Color32::from_rgb(background[0], background[1], background[2]),
+                        egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                    ),
+                };
             Some(CachedIcon {
                 texture: ctx.load_texture(
                     format!("program-icon-{program}"),

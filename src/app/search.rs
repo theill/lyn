@@ -1,6 +1,7 @@
 //! Scrollback search.
 
 use super::*;
+use lyn::i18n::t;
 
 #[derive(Default)]
 pub(super) struct Search {
@@ -27,10 +28,10 @@ impl LynApp {
             .frame(egui::Frame::new().fill(theme::p().raised).inner_margin(10))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Find");
+                    ui.label(t("Find"));
                     let response = ui.add(
                         egui::TextEdit::singleline(&mut self.search.query)
-                            .hint_text("Search scrollback (case-sensitive)")
+                            .hint_text(t("Search scrollback (case-sensitive)"))
                             .desired_width(300.0),
                     );
                     if self.search.focus {
@@ -47,9 +48,9 @@ impl LynApp {
                     }
                     ui.label(
                         RichText::new(if self.search.pending {
-                            "Searching…".into()
+                            t("Searching…").into()
                         } else if self.search.matches.is_empty() {
-                            "No matches".into()
+                            t("No matches").into()
                         } else {
                             format!(
                                 "{} / {}{}",
@@ -65,7 +66,7 @@ impl LynApp {
                         .small()
                         .color(theme::p().muted),
                     );
-                    if ui.button("Done").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                    if ui.button(t("Done")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                         self.search.open = false;
                         response.surrender_focus();
                     }

@@ -26,7 +26,7 @@ T = {
         "hero-dark": "La même fenêtre de Lyn en apparence sombre",
         "agents": "Claude Code dans un volet, avec l’icône de Claude dans l’onglet et dans l’en-tête du volet ; une "
                   "image et des emoji en couleur dans l’autre",
-        "quit": "Lyn demande « Quit Lyn? » : une commande tourne encore, et Lyn garde vos shells dix minutes après "
+        "quit": "Lyn demande « Quitter Lyn ? » : une commande tourne encore, et Lyn garde vos shells dix minutes après "
                 "avoir quitté",
     },
     "icons_kicker": "Onglets et volets",
@@ -88,7 +88,7 @@ T = {
     "private_kicker": "Confidentialité",
     "private_title": "Pas de compte. Pas de télémétrie. Pas de réseau.",
     "private_text": "Lyn ne fait aucune requête réseau de lui-même. Il demande à GitHub s’il existe une version plus "
-                    "récente quand vous choisissez Check for Updates, et à aucun autre moment. Ce que vous tapez et ce "
+                    "récente quand vous choisissez « Rechercher les mises à jour », et à aucun autre moment. Ce que vous tapez et ce "
                     "qu’affichent vos programmes reste entre vous et eux.",
     "private_facts": ["Pas de compte, pas de mesure d’audience, pas de vues web",
                       "Le journal des commandes reste en mémoire et disparaît à la fermeture du volet",
@@ -112,7 +112,7 @@ T = {
         ("Sur quels Mac fonctionne-t-il ?", "macOS 12 Monterey ou ultérieur, sur Apple Silicon et Intel. L’app est "
                                             "signée avec un Developer ID et notariée par Apple, elle s’ouvre donc sans "
                                             "avertissement."),
-        ("Comment le garder à jour ?", "Choisissez Lyn › Check for Updates…. Avec votre accord, Lyn télécharge la "
+        ("Comment le garder à jour ?", "Choisissez Lyn › Rechercher les mises à jour…. Avec votre accord, Lyn télécharge la "
                                        "nouvelle version, vérifie sa signature, la met en place et redémarre, et vos "
                                        "shells continuent de tourner. Avec Homebrew, brew upgrade --cask lyn fait la "
                                        "même chose."),
@@ -144,7 +144,7 @@ T = {
     "privacy_lead": "En bref : Lyn ne collecte rien sur vous. Il n’a ni compte, ni télémétrie, ni serveur à lui.",
     "privacy_body": [
         ("Ce que Lyn envoie sur le réseau", [
-            "Rien de lui-même. Quand vous choisissez Lyn › Check for Updates…, Lyn demande à GitHub la dernière "
+            "Rien de lui-même. Quand vous choisissez Lyn › Rechercher les mises à jour…, Lyn demande à GitHub la dernière "
             "version et, avec votre accord, la télécharge depuis GitHub. C’est la seule connexion que Lyn établit, et "
             "la <a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
             "déclaration de confidentialité</a> de GitHub s’y applique.",
@@ -215,8 +215,8 @@ T = {
             "~/Library/Application Support/Lyn/config.toml. Lyn utilise Menlo s’il ne trouve pas la police. La taille "
             "du texte se règle avec ⌘+ et ⌘−."]),
         ("La touche Option comme Meta", [
-            "Ouvrez Settings (⌘,) et activez Option as Alt sous Keyboard si vous utilisez des raccourcis Meta dans "
-            "Emacs ou dans votre shell."]),
+            "Ouvrez les Réglages (⌘,) et activez « Utiliser Option comme Alt » sous Clavier si vous utilisez des "
+            "raccourcis Meta dans Emacs ou dans votre shell."]),
         ("Où sont passés mes shells ?", [
             "Après la fermeture de Lyn, son processus auxiliaire garde vos shells pendant 10 minutes. Rouvrez Lyn dans "
             "ce délai et chaque volet revient tel quel ; ensuite, les volets repartent de zéro dans leurs dossiers "

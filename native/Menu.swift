@@ -3,8 +3,8 @@ import UniformTypeIdentifiers
 import UserNotifications
 
 /// `english` in Lyn's interface language, from the bundle's Localizable.strings (made from
-/// i18n/<language>.json by scripts/bundle.sh). Its twin for the SwiftUI windows is in Settings.swift.
-func L(_ english: String) -> String {
+/// i18n/<language>.json by scripts/bundle.sh). Settings.swift has L() for the SwiftUI windows; the names differ so both can build together in native/tests.
+func menuL(_ english: String) -> String {
     Bundle.main.localizedString(forKey: english, value: english, table: nil)
 }
 
@@ -273,7 +273,7 @@ private func present(_ panel: NSSavePanel, _ done: @escaping (URL) -> Void) {
 public func openWorkspacePanel(_ folder: UnsafePointer<CChar>?) {
     precondition(Thread.isMainThread)
     let panel = NSOpenPanel()
-    panel.message = L("Choose a Lyn workspace to open its tabs.")
+    panel.message = menuL("Choose a Lyn workspace to open its tabs.")
     panel.allowedContentTypes = [workspaceType]
     panel.allowsMultipleSelection = true
     panel.canChooseDirectories = false
@@ -287,7 +287,7 @@ public func saveWorkspacePanel(_ folder: UnsafePointer<CChar>?, _ name: UnsafePo
                                _ callback: @escaping PathCallback) {
     precondition(Thread.isMainThread)
     let panel = NSSavePanel()
-    panel.message = L("Double-click the saved file to open these tabs again.")
+    panel.message = menuL("Double-click the saved file to open these tabs again.")
     panel.allowedContentTypes = [workspaceType]
     panel.canCreateDirectories = true
     panel.isExtensionHidden = false

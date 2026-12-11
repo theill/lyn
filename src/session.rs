@@ -1215,14 +1215,14 @@ impl Session {
             return Ok(());
         }
         if self.exited.load(Ordering::Acquire) {
-            return Err("This shell has exited. Open a new tab with ⌘T.".into());
+            return Err(crate::i18n::t("This shell has exited. Open a new tab with ⌘T.").into());
         }
-        let tx = self.tx.as_ref().ok_or("Shell closed")?;
+        let tx = self.tx.as_ref().ok_or(crate::i18n::t("Shell closed"))?;
         queue(tx, &self.queued, bytes).map_err(|e| match e {
             mpsc::TrySendError::Full(_) => {
-                "Input queue is full; wait for the running process.".into()
+                crate::i18n::t("Input queue is full; wait for the running process.").into()
             }
-            mpsc::TrySendError::Disconnected(_) => "Shell input is closed.".into(),
+            mpsc::TrySendError::Disconnected(_) => crate::i18n::t("Shell input is closed.").into(),
         })
     }
     pub fn resize(&mut self, size: Size) -> Result<(), String> {

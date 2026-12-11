@@ -2,6 +2,10 @@
 
 All notable changes to Lyn. Dates are when the change landed on `main`.
 
+## Unreleased
+
+- Lyn speaks twelve languages: English, Danish, Japanese, German, French, Spanish, Korean, Italian, Dutch, Swedish, Norwegian and Brazilian Portuguese. Menus, dialogs, Settings, the command palette, the journal, error messages, notifications and the permission prompts follow the language macOS picks for Lyn, including a per-app choice under System Settings › General › Language & Region; `-AppleLanguages '(ja)'` or `LYN_LANGUAGE=ja` tries one out. The translations are in `i18n/<language>.json`, keyed by the English text, so a string a language doesn't have yet shows in English; `scripts/i18n.py check` lists what each language is missing.
+
 ## 0.4.2 — 2026-12-10
 
 - Inline images survive a restart. Reopening Lyn replays each shell's output in large pieces, and the keyboard-mode reset Lyn applies when a prompt returns was written into the middle of an image that spanned several of them: the rest of the image's data then filled the pane as text. The reset is now applied to the terminal directly.

@@ -50,7 +50,8 @@ pub struct SavedPane {
 
 impl Workspace {
     fn validate(&self) -> Result<(), String> {
-        let invalid = || "Invalid workspace layout; the saved file has been kept.".to_owned();
+        let invalid =
+            || lyn::i18n::t("Invalid workspace layout; the saved file has been kept.").to_owned();
         if self.version != 1 || self.tabs.len() > 256 || self.active >= self.tabs.len().max(1) {
             return Err(invalid());
         }
@@ -132,7 +133,9 @@ impl Workspace {
             .read_to_end(&mut bytes)
             .map_err(|e| e.to_string())?;
         if bytes.len() > 1_048_576 {
-            return Err("Saved workspace is too large; the file has been kept.".into());
+            return Err(
+                lyn::i18n::t("Saved workspace is too large; the file has been kept.").into(),
+            );
         }
         let workspace: Self = serde_json::from_slice(&bytes).map_err(|e| {
             format!("Could not restore workspace; the saved file has been kept: {e}")

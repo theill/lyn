@@ -69,8 +69,8 @@ struct TabEditorView: View {
             VStack(alignment: .leading, spacing: 9) {
                 Text("Tab color").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
                 HStack(spacing: 12) {
-                    swatch(-1, "None", nil)
-                    ForEach(model.data.colors) { swatch($0.id, $0.name, $0.color) }
+                    swatch(-1, L("None"), nil)
+                    ForEach(model.data.colors) { swatch($0.id, L($0.name), $0.color) }
                 }
             }
             HStack {
@@ -154,7 +154,7 @@ public func showTabEditor(_ json: UnsafePointer<CChar>?, _ callback: @escaping @
     }
     let model = TabEditorModel(data)
     let panel = TabEditorPanel(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
-    panel.title = "Tab appearance"
+    panel.title = L("Tab appearance")
     panel.isOpaque = false
     panel.backgroundColor = .clear
     panel.hasShadow = true

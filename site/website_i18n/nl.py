@@ -25,7 +25,7 @@ T = {
         "hero-dark": "Hetzelfde Lyn-venster in donkere weergave",
         "agents": "Claude Code in één paneel, met het icoon van Claude in het tabblad en de paneelkop; een afbeelding "
                   "en kleuremoji in het andere",
-        "quit": "Lyn vraagt ‘Quit Lyn?’: er draait nog een opdracht, en Lyn bewaart je shells tien minuten nadat het "
+        "quit": "Lyn vraagt ‘Lyn stoppen?’: er draait nog een opdracht, en Lyn bewaart je shells tien minuten nadat het "
                 "is gestopt",
     },
     "icons_kicker": "Tabbladen en panelen",
@@ -82,8 +82,8 @@ T = {
                     "Bracketed paste, met een voorbeeld voordat je meerdere regels plakt"],
     "private_kicker": "Privacy",
     "private_title": "Geen account. Geen telemetrie. Geen netwerk.",
-    "private_text": "Lyn doet uit zichzelf geen netwerkverzoeken. Het vraagt GitHub om een nieuwere versie als je Check "
-                    "for Updates kiest, en verder nooit. Wat je typt en wat je programma’s laten zien, blijft tussen "
+    "private_text": "Lyn doet uit zichzelf geen netwerkverzoeken. Het vraagt GitHub om een nieuwere versie als je ‘Zoek "
+                    "naar updates’ kiest, en verder nooit. Wat je typt en wat je programma’s laten zien, blijft tussen "
                     "jou en hen.",
     "private_facts": ["Geen account, geen analytics, geen webviews",
                       "Het opdrachtjournaal staat in het geheugen en verdwijnt als het paneel sluit",
@@ -107,7 +107,7 @@ T = {
         ("Op welke Macs werkt het?", "macOS 12 Monterey of nieuwer, op Apple Silicon en Intel. De app is ondertekend "
                                      "met een Developer ID en genotariseerd door Apple, dus hij opent zonder "
                                      "waarschuwing."),
-        ("Hoe houd ik het up-to-date?", "Kies Lyn › Check for Updates…. Na jouw OK downloadt Lyn de nieuwe versie, "
+        ("Hoe houd ik het up-to-date?", "Kies Lyn › Zoek naar updates…. Na jouw OK downloadt Lyn de nieuwe versie, "
                                         "controleert de handtekening, zet hem op zijn plek en herstart, en je shells "
                                         "blijven draaien. Met Homebrew doet brew upgrade --cask lyn hetzelfde."),
         ("Werkt mijn shellconfiguratie nog?", "Ja. Lyn start je login-shell met je eigen configuratie en past die niet "
@@ -136,7 +136,7 @@ T = {
                     "server.",
     "privacy_body": [
         ("Wat Lyn over het netwerk verstuurt", [
-            "Uit zichzelf niets. Als je Lyn › Check for Updates… kiest, vraagt Lyn GitHub om de nieuwste release en "
+            "Uit zichzelf niets. Als je Lyn › Zoek naar updates… kiest, vraagt Lyn GitHub om de nieuwste release en "
             "downloadt die na jouw OK van GitHub. Dat is de enige verbinding die Lyn maakt, en de "
             "<a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
             "privacyverklaring</a> van GitHub is erop van toepassing.",
@@ -206,8 +206,8 @@ T = {
             "aan ~/Library/Application Support/Lyn/config.toml. Lyn gebruikt Menlo als het het lettertype niet kan "
             "vinden. De tekstgrootte wijzig je met ⌘+ en ⌘−."]),
         ("De Option-toets als Meta", [
-            "Open Settings (⌘,) en zet Option as Alt aan onder Keyboard als je Meta-sneltoetsen gebruikt in Emacs of "
-            "je shell."]),
+            "Open Instellingen (⌘,) en zet ‘Gebruik Option als Alt’ aan onder Toetsenbord als je Meta-sneltoetsen "
+            "gebruikt in Emacs of je shell."]),
         ("Waar zijn mijn shells gebleven?", [
             "Nadat Lyn is gestopt, bewaart de helper je shells 10 minuten. Open Lyn binnen die tijd en elk paneel komt "
             "terug zoals het was; daarna beginnen panelen opnieuw in hun bewaarde mappen."]),

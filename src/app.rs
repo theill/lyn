@@ -10,6 +10,7 @@ use alacritty_terminal::{
     term::TermMode,
 };
 use eframe::egui::{self, FontId, Key, RichText, Vec2};
+use lyn::i18n::{t, tf};
 use lyn::{input, session::Session, settings::Settings, theme};
 use std::{
     collections::HashMap,
@@ -57,6 +58,8 @@ struct Tab {
     /// when it started and where each pane set out from.
     shown: HashMap<u64, egui::Rect>,
     animation: Option<(Instant, HashMap<u64, egui::Rect>)>,
+    /// When this tab was added to an existing window, for its subtle open animation.
+    opening: Option<Instant>,
 }
 impl Tab {
     /// Moves the panes from where they are drawn now to their new places over the next
@@ -115,6 +118,8 @@ pub struct LynApp {
     confirm_quit: bool,
     /// "Quit Lyn?" was answered with Quit: the window may close now.
     quit_confirmed: bool,
+    /// Settings › Language › Restart Lyn: open Lyn again once it has quit.
+    restart_after_exit: bool,
     /// Lyn › Check for Updates… in progress, and what it found.
     update: Update,
     pending_paste: Option<String>,
@@ -168,6 +173,7 @@ impl LynApp {
             error,
             confirm_quit: false,
             quit_confirmed: false,
+            restart_after_exit: false,
             update: Update::Idle,
             pending_paste: None,
             ime: String::new(),
@@ -218,7 +224,10 @@ impl LynApp {
         use crate::workspace_file::{self, EXTENSION};
         let name = workspace_file::file_name(path);
         if path.extension().is_none_or(|e| e != EXTENSION) {
-            self.error = Some(format!("Lyn opens .{EXTENSION} files; {name} isn't one."));
+            self.error = Some(tf(
+                "Lyn opens .{extension} files; {name} isn't one.",
+                &[("extension", EXTENSION), ("name", &name)],
+            ));
             return;
         }
         let origin = workspace_file::identity(path);
@@ -245,9 +254,9 @@ impl LynApp {
             for (id, folder) in folders {
                 let cwd = crate::workspace::restored_directory(&folder.to_string_lossy(), &home);
                 if cwd != folder {
-                    self.error = Some(format!(
-                        "The folder {} is unavailable; its pane opened in your home folder.",
-                        short_path(&folder.to_string_lossy())
+                    self.error = Some(tf(
+                        "The folder {folder} is unavailable; its pane opened in your home folder.",
+                        &[("folder", &short_path(&folder.to_string_lossy()))],
                     ));
                 }
                 match Session::spawn_hosted(&self.settings, &cwd, ctx.clone(), &host_id(id)) {
@@ -274,6 +283,7 @@ impl LynApp {
                 zoomed: None,
                 shown: HashMap::new(),
                 animation: None,
+                opening: None,
                 panes,
                 active: 0,
                 layout,
@@ -321,9 +331,9 @@ impl LynApp {
             for pane in &saved_tab.panes {
                 let cwd = crate::workspace::restored_directory(&pane.cwd, &home);
                 if cwd != std::path::Path::new(&pane.cwd) {
-                    self.error = Some(format!(
-                        "The folder {} is unavailable; its pane reopened in your home folder.",
-                        pane.cwd
+                    self.error = Some(tf(
+                        "The folder {folder} is unavailable; its pane reopened in your home folder.",
+                        &[("folder", &pane.cwd)],
                     ));
                 }
                 // The shell this pane had may still be running in the host.
@@ -346,8 +356,9 @@ impl LynApp {
                     }),
                     Err(error) => {
                         complete = false;
-                        self.error = Some(format!(
-                            "Could not restore a terminal: {error}. Your saved workspace has been kept."
+                        self.error = Some(tf(
+                            "Could not restore a terminal: {error}. Your saved workspace has been kept.",
+                            &[("error", &error.to_string())],
                         ));
                         layout.remove(pane.id);
                     }
@@ -362,6 +373,7 @@ impl LynApp {
                     zoomed: None,
                     shown: HashMap::new(),
                     animation: None,
+                    opening: None,
                     panes,
                     active,
                     layout,
@@ -501,6 +513,7 @@ impl LynApp {
     fn new_tab(&mut self, ctx: &egui::Context, cwd: Option<PathBuf>) {
         if let Some(pane) = self.make_pane(ctx, cwd.unwrap_or_else(|| self.cwd())) {
             let id = pane.id;
+            let animate = !self.tabs.is_empty();
             self.tabs.push(Tab {
                 id,
                 style: TabStyle::default(),
@@ -508,6 +521,7 @@ impl LynApp {
                 zoomed: None,
                 shown: HashMap::new(),
                 animation: None,
+                opening: animate.then(Instant::now),
                 panes: vec![pane],
                 active: 0,
                 layout: Layout::Pane(id),
@@ -599,19 +613,20 @@ impl LynApp {
         let followed = shell.metadata.lock().cwd.clone();
         // Fail closed: without the kernel's answer (the shell has exited, say) git doesn't run.
         let Some(cwd) = shell.shell_cwd() else {
-            self.error = Some("Can't tell which folder this pane's shell is in.".into());
+            self.error = Some(t("Can't tell which folder this pane's shell is in.").into());
             return;
         };
         let Some(repo) = repo_root(&cwd) else {
-            self.error = Some(format!(
-                "{} isn't in a git repository.",
-                short_path(&cwd.to_string_lossy())
+            self.error = Some(tf(
+                "{folder} isn't in a git repository.",
+                &[("folder", &short_path(&cwd.to_string_lossy()))],
             ));
             return;
         };
         if tab.panes.len() >= MAX_PANES {
-            self.error = Some(format!(
-                "Up to {MAX_PANES} panes per tab. Close one to open the git pane."
+            self.error = Some(tf(
+                "Up to {max} panes per tab. Close one to open the git pane.",
+                &[("max", &MAX_PANES.to_string())],
             ));
             return;
         }
@@ -718,8 +733,9 @@ impl LynApp {
                     .get(self.active)
                     .is_some_and(|t| t.panes.len() >= MAX_PANES)
                 {
-                    self.error = Some(format!(
-                        "Up to {MAX_PANES} panes per tab. Open another tab with ⌘T."
+                    self.error = Some(tf(
+                        "Up to {max} panes per tab. Open another tab with ⌘T.",
+                        &[("max", &MAX_PANES.to_string())],
                     ));
                     return;
                 }
@@ -776,7 +792,7 @@ impl LynApp {
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .filter(|n| !n.is_empty())
-                    .unwrap_or_else(|| "Workspace".into());
+                    .unwrap_or_else(|| t("Workspace").into());
                 let name = format!("{name}.{}", crate::workspace_file::EXTENSION);
                 if let Err(error) = crate::documents::save_panel(&cwd, &name) {
                     self.error = Some(error);
@@ -851,7 +867,7 @@ impl LynApp {
                     .and_then(|catalog| crate::native_settings::show_palette(&catalog, ctx));
                 if let Err(error) = result {
                     self.palette = false;
-                    self.error = Some(format!("Could not open Commands: {error}"));
+                    self.error = Some(tf("Could not open Commands: {error}", &[("error", &error)]));
                 }
                 return;
             }
@@ -901,7 +917,7 @@ impl LynApp {
             .map(|p| *p.session.terminal.lock().mode())
             .unwrap_or_default();
         if text.len() > 1_048_576 {
-            self.error = Some("Paste exceeds 1 MiB. Use a file for larger input.".into());
+            self.error = Some(t("Paste exceeds 1 MiB. Use a file for larger input.").into());
         } else if text.contains(['\n', '\r']) && !mode.contains(TermMode::BRACKETED_PASTE) {
             self.pending_paste = Some(text);
         } else {
@@ -945,7 +961,7 @@ impl LynApp {
             painter.text(
                 rect.center(),
                 egui::Align2::CENTER_CENTER,
-                "Drop to insert path",
+                t("Drop to insert path"),
                 FontId::proportional(15.0),
                 theme::p().accent,
             );
@@ -1230,9 +1246,9 @@ impl LynApp {
                     let ok = command.exit_code.is_none_or(|code| code == 0);
                     notifications.push((
                         if ok {
-                            "Command finished".to_owned()
+                            lyn::i18n::t("Command finished").to_owned()
                         } else {
-                            "Command failed".to_owned()
+                            lyn::i18n::t("Command failed").to_owned()
                         },
                         format!(
                             "{} · {}",
@@ -1278,11 +1294,13 @@ impl LynApp {
             let answer = dialog(
                 ctx,
                 "quit",
-                "Quit Lyn?",
-                "A command is still running. Lyn keeps your shells for 10 minutes after it quits, so reopening it picks up where you left off; after that they end.",
+                t("Quit Lyn?"),
+                t(
+                    "A command is still running. Lyn keeps your shells for 10 minutes after it quits, so reopening it picks up where you left off; after that they end.",
+                ),
                 None,
-                "Keep working",
-                "Quit",
+                t("Keep working"),
+                t("Quit"),
             );
             if answer == Some(true) {
                 for pane in self.tabs.iter().flat_map(|t| &t.panes) {
@@ -1297,6 +1315,10 @@ impl LynApp {
                 self.quit_confirmed = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
+            if answer == Some(false) {
+                // Keep working also calls off a restart for a new language.
+                self.restart_after_exit = false;
+            }
             if answer.is_some() {
                 self.confirm_quit = false;
             }
@@ -1305,11 +1327,13 @@ impl LynApp {
             let answer = dialog(
                 ctx,
                 "paste",
-                "Paste several lines?",
-                "This program hasn't turned on bracketed paste, so each line may run as soon as it arrives.",
+                t("Paste several lines?"),
+                t(
+                    "This program hasn't turned on bracketed paste, so each line may run as soon as it arrives.",
+                ),
                 Some(&truncate(&text, 500)),
-                "Cancel",
-                "Paste",
+                t("Cancel"),
+                t("Paste"),
             );
             if answer == Some(true) {
                 let mode = self
@@ -1326,14 +1350,14 @@ impl LynApp {
             let mut close = false;
             egui::Modal::new(egui::Id::new("command_output")).show(ctx, |ui| {
                 ui.set_width(650.0);
-                ui.heading("Command output");
+                ui.heading(t("Command output"));
                 ui.add_space(8.0);
                 ui.monospace(truncate(&command, 180));
                 ui.separator();
                 egui::ScrollArea::both().max_height(380.0).show(ui, |ui| {
                     if output.is_empty() {
                         ui.label(
-                            RichText::new("This command produced no output.")
+                            RichText::new(t("This command produced no output."))
                                 .color(theme::p().muted),
                         );
                     } else {
@@ -1348,16 +1372,16 @@ impl LynApp {
                 });
                 if truncated {
                     ui.label(
-                        RichText::new("Showing the first 32 KiB of output.")
+                        RichText::new(t("Showing the first 32 KiB of output."))
                             .small()
                             .color(theme::p().muted),
                     );
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("Copy output").clicked() {
+                    if ui.button(t("Copy output")).clicked() {
                         ctx.copy_text(output.clone());
                     }
-                    if ui.button("Done").clicked() {
+                    if ui.button(t("Done")).clicked() {
                         close = true;
                     }
                 });
@@ -1371,13 +1395,13 @@ impl LynApp {
             }
         }
         if let Some(error) = self.error.clone() {
-            egui::Window::new("Lyn needs your attention")
+            egui::Window::new(t("Lyn needs your attention"))
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {
                     ui.set_max_width(440.0);
                     ui.label(error);
-                    if ui.button("Dismiss").clicked() {
+                    if ui.button(t("Dismiss")).clicked() {
                         self.error = None;
                         for tab in &self.tabs {
                             for pane in &tab.panes {
@@ -1391,6 +1415,9 @@ impl LynApp {
 }
 impl eframe::App for LynApp {
     fn on_exit(&mut self) {
+        if self.restart_after_exit {
+            crate::updater::restart_after_exit();
+        }
         self.save_workspace();
         // Quitting lets go of the shells in the host; the next Lyn picks them up.
         for pane in self.tabs.iter().flat_map(|t| &t.panes) {
@@ -1450,10 +1477,16 @@ impl eframe::App for LynApp {
             }
             self.settings = settings;
         }
+        if crate::native_settings::take_restart() {
+            // Quit the usual way ("Quit Lyn?" still asks while a command runs); on_exit
+            // opens Lyn again in its new language, and the shells carry over.
+            self.restart_after_exit = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
         if let Some(id) = crate::native_settings::take_palette_event() {
             self.palette = false;
             if id == -2 {
-                self.error = Some("Could not read the command catalog.".into());
+                self.error = Some(t("Could not read the command catalog.").into());
             } else if let Ok(index) = usize::try_from(id)
                 && let Some((_, _, action)) = ACTIONS.get(index)
             {
@@ -1565,13 +1598,17 @@ impl LynApp {
                 let answer = dialog(
                     ctx,
                     "update",
-                    &format!("Lyn {} is available", release.version),
-                    &format!(
-                        "You have {current}. Lyn downloads it from GitHub, checks it is signed by its developer, and restarts. Your shells keep running."
+                    &tf(
+                        "Lyn {version} is available",
+                        &[("version", &release.version)],
+                    ),
+                    &tf(
+                        "You have {current}. Lyn downloads it from GitHub, checks it is signed by its developer, and restarts. Your shells keep running.",
+                        &[("current", current)],
                     ),
                     None,
-                    "Later",
-                    "Install and Restart",
+                    t("Later"),
+                    t("Install and Restart"),
                 );
                 match answer {
                     Some(true) => {
@@ -1585,11 +1622,14 @@ impl LynApp {
                 let answer = dialog(
                     ctx,
                     "update",
-                    "Lyn is up to date",
-                    &format!("You have the newest version, {current}."),
+                    t("Lyn is up to date"),
+                    &tf(
+                        "You have the newest version, {current}.",
+                        &[("current", current)],
+                    ),
                     None,
                     "",
-                    "OK",
+                    t("OK"),
                 );
                 if answer.is_some() {
                     self.update = Update::Idle;
@@ -1605,18 +1645,28 @@ impl LynApp {
                     dialog(
                         ctx,
                         "update",
-                        "Installing the update…",
-                        "Downloading and checking the new Lyn. It restarts by itself when it's ready.",
+                        t("Installing the update…"),
+                        t(
+                            "Downloading and checking the new Lyn. It restarts by itself when it's ready.",
+                        ),
                         None,
                         "",
-                        "Hide",
+                        t("Hide"),
                     );
                     ctx.request_repaint_after(Duration::from_millis(100));
                 }
                 Err(TryRecvError::Disconnected) => self.update = Update::Idle,
             },
             Update::Failed(error) => {
-                let answer = dialog(ctx, "update", "Couldn't update Lyn", error, None, "", "OK");
+                let answer = dialog(
+                    ctx,
+                    "update",
+                    t("Couldn't update Lyn"),
+                    error,
+                    None,
+                    "",
+                    t("OK"),
+                );
                 if answer.is_some() {
                     self.update = Update::Idle;
                 }
@@ -1667,10 +1717,39 @@ mod tests {
     }
 
     #[test]
+    fn new_tab_animation_unfolds_smoothly_without_jumping_existing_tabs() {
+        assert_eq!(header::tab_open_ease(0.0), 0.0);
+        assert!((header::tab_open_ease(TAB_ANIMATION * 0.5) - 0.875).abs() < 1e-5);
+        assert_eq!(header::tab_open_ease(TAB_ANIMATION), 1.0);
+
+        // Spacious track (1 -> 2 tabs): existing tab stays at 200, new tab unfolds 1 -> 200.
+        let (base_start, w_start) = header::tab_slot_widths(800.0, &[1.0, 0.0]);
+        assert_eq!(base_start, 200.0);
+        assert_eq!(w_start, vec![200.0, 1.0]);
+        let (base_mid, w_mid) = header::tab_slot_widths(800.0, &[1.0, 0.5]);
+        assert_eq!(base_mid, 200.0);
+        assert_eq!(w_mid, vec![200.0, 100.0]);
+
+        // Full track (5 -> 6 tabs): existing tabs start at exact 5-tab width (zero jump)
+        // and compress in lockstep with the unfolding 6th tab.
+        let (_, settled_5) = header::tab_slot_widths(800.0, &[1.0; 5]);
+        let (_, opening_0) = header::tab_slot_widths(800.0, &[1.0, 1.0, 1.0, 1.0, 1.0, 0.0]);
+        assert!((settled_5[0] - opening_0[0]).abs() < 1e-4);
+        let (_, opening_half) = header::tab_slot_widths(800.0, &[1.0, 1.0, 1.0, 1.0, 1.0, 0.5]);
+        assert!(opening_half[0] < settled_5[0]);
+        assert!((opening_half[5] - opening_half[0] * 0.5).abs() < 1e-4);
+        let (_, settled_6) = header::tab_slot_widths(800.0, &[1.0; 6]);
+        assert!(settled_6[0] < opening_half[0]);
+    }
+
+    #[test]
     fn program_skips_environment_and_wrappers_and_drops_the_path() {
         assert_eq!(program("claude --resume"), Some("claude"));
         assert_eq!(program("FOO=1 sudo /usr/bin/vim x.txt"), Some("vim"));
-        assert_eq!(program("sudo -E -u root /usr/bin/python3 app.py"), Some("python3"));
+        assert_eq!(
+            program("sudo -E -u root /usr/bin/python3 app.py"),
+            Some("python3")
+        );
         assert_eq!(program("env -u FOO BAR=1 ruby server.rb"), Some("ruby"));
         assert_eq!(program("bundle exec rails s"), Some("rails"));
         assert_eq!(program("bundle install"), Some("bundle"));
@@ -1679,7 +1758,10 @@ mod tests {
         assert_eq!(program("npx -y vite --port 3000"), Some("vite"));
         assert_eq!(program("rvm use 3.3"), Some("rvm"));
         assert_eq!(program("rvm do ruby app.rb"), Some("ruby"));
-        assert_eq!(program("mise exec -- python3.12 main.py"), Some("python3.12"));
+        assert_eq!(
+            program("mise exec -- python3.12 main.py"),
+            Some("python3.12")
+        );
         assert_eq!(program("   "), None);
     }
     #[test]

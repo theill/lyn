@@ -43,8 +43,10 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>CFBundleDisplayName</key><string>Lyn</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.4.2</string>
-<key>CFBundleVersion</key><string>6</string>
+<key>CFBundleVersion</key><string>7</string>
 <key>CFBundleIconFile</key><string>Lyn</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key><array><string>en</string><string>da</string><string>ja</string><string>de</string><string>fr</string><string>es</string><string>ko</string><string>it</string><string>nl</string><string>sv</string><string>nb</string><string>pt-BR</string></array>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSDocumentsFolderUsageDescription</key><string>Commands you run in Lyn need access to files in your Documents folder.</string>
@@ -84,6 +86,8 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns dist/Lyn.iconset -o "$APP/Contents/Resources/Lyn.icns"
 python3 scripts/licenses.py
+# The interface in twelve languages: <language>.lproj from i18n/<language>.json.
+python3 scripts/strings.py "$APP"
 cp LICENSE "$APP/Contents/Resources/LICENSE"
 if [[ -n "$IDENTITY" && "$IDENTITY" != "-" ]]; then
   codesign --force --timestamp --options runtime --entitlements scripts/Lyn.entitlements --sign "$IDENTITY" "$APP/Contents/MacOS/lyn-host"

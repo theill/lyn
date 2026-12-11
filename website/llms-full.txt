@@ -356,7 +356,7 @@ Lyn følger din Mac mellem lys og mørk eller bliver på den, du vælger. Et pro
 
 - Seks rolige farver til at markere en fane, og intet andet, der råber
 
-- Et rigtigt Mac-vindue til Settings og en rigtig menulinje med alle kommandoer
+- Et rigtigt Mac-vindue til Indstillinger og en rigtig menulinje med alle kommandoer
 
 Tastatur først
 
@@ -404,7 +404,7 @@ Privatliv
 
 ## Ingen konto. Ingen telemetri. Intet netværk.
 
-Lyn laver ingen netværkskald af sig selv. Den spørger GitHub om en nyere version, når du vælger Check for Updates, og ellers aldrig. Det, du skriver, og det, dine programmer udskriver, bliver mellem dig og dem.
+Lyn laver ingen netværkskald af sig selv. Den spørger GitHub om en nyere version, når du vælger Søg efter opdateringer, og ellers aldrig. Det, du skriver, og det, dine programmer udskriver, bliver mellem dig og dem.
 
 [Læs privatlivspolitikken →](https://lyn.theill.com/da/privacy)
 
@@ -440,7 +440,7 @@ macOS 12 Monterey eller nyere, på Apple Silicon og Intel. Appen er signeret med
 
 Hvordan holder jeg den opdateret?
 
-Vælg Lyn › Check for Updates…. Lyn henter den nye version, når du siger ok, tjekker signaturen, skifter den ud og genstarter, og dine shells kører videre. Med Homebrew gør brew upgrade --cask lyn det samme.
+Vælg Lyn › Søg efter opdateringer…. Lyn henter den nye version, når du siger ok, tjekker signaturen, skifter den ud og genstarter, og dine shells kører videre. Med Homebrew gør brew upgrade --cask lyn det samme.
 
 Virker min shell-opsætning stadig?
 
@@ -509,7 +509,7 @@ Tilføj font_family = "JetBrains Mono" (eller en anden installeret skriftfamilie
 
 ## Option-tasten som Meta
 
-Åbn Settings (⌘,), og slå Option as Alt til under Keyboard, hvis du bruger Meta-genveje i Emacs eller din shell.
+Åbn Indstillinger (⌘,), og slå »Brug Option som Alt« til under Tastatur, hvis du bruger Meta-genveje i Emacs eller din shell.
 
 ## Hvor blev mine shells af?
 
@@ -528,7 +528,7 @@ Kort sagt: Lyn indsamler intet om dig. Den har ingen konto, ingen telemetri og i
 
 ## Det, Lyn sender over netværket
 
-Intet af sig selv. Når du vælger Lyn › Check for Updates…, spørger Lyn GitHub om den nyeste udgivelse og henter den fra GitHub, når du siger ok. Det er den eneste forbindelse, Lyn opretter, og GitHubs [privatlivserklæring](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) gælder for den.
+Intet af sig selv. Når du vælger Lyn › Søg efter opdateringer…, spørger Lyn GitHub om den nyeste udgivelse og henter den fra GitHub, når du siger ok. Det er den eneste forbindelse, Lyn opretter, og GitHubs [privatlivserklæring](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) gælder for den.
 
 De programmer, du kører i Lyn, opretter deres egne forbindelser. Lyn ser, logger eller videresender dem ikke; den tegner kun den tekst, de udskriver.
 
@@ -641,7 +641,7 @@ LynはMacに合わせてライトとダークを切り替えるか、選んだ�
 
 - タブの目印に落ち着いた6色。ほかに目立つものはありません
 
-- ネイティブのSettingsと、すべてのコマンドが並ぶネイティブのメニューバー
+- ネイティブの「設定」と、すべてのコマンドが並ぶネイティブのメニューバー
 
 キーボードで
 
@@ -689,7 +689,7 @@ LynはMacに合わせてライトとダークを切り替えるか、選んだ�
 
 ## アカウントなし。テレメトリなし。通信なし。
 
-Lynは自分からネットワークに接続しません。GitHubに新しいバージョンを問い合わせるのは、「Check for Updates」を選んだときだけです。入力した内容も、プログラムが出力した内容も、あなたとプログラムのあいだにとどまります。
+Lynは自分からネットワークに接続しません。GitHubに新しいバージョンを問い合わせるのは、「アップデートを確認」を選んだときだけです。入力した内容も、プログラムが出力した内容も、あなたとプログラムのあいだにとどまります。
 
 [プライバシーポリシーを読む →](https://lyn.theill.com/ja/privacy)
 
@@ -725,7 +725,7 @@ macOS 12 Monterey以降の、Apple SiliconとIntelのMacで動きます。アプ
 
 最新の状態に保つには？
 
-「Lyn › Check for Updates…」を選んでください。OKすると、Lynが新しいバージョンをダウンロードして署名を確認し、入れ替えて再起動します。シェルは動いたままです。Homebrewならbrew upgrade --cask lynで同じことができます。
+「Lyn › アップデートを確認…」を選んでください。OKすると、Lynが新しいバージョンをダウンロードして署名を確認し、入れ替えて再起動します。シェルは動いたままです。Homebrewならbrew upgrade --cask lynで同じことができます。
 
 今のシェルの設定はそのまま使えますか？
 
@@ -880,7 +880,7 @@ Datenschutz
 
 ## Kein Konto. Keine Telemetrie. Kein Netzwerk.
 
-Lyn stellt von sich aus keine Netzwerkanfragen. Es fragt GitHub nach einer neueren Version, wenn du Check for Updates wählst, und sonst nie. Was du tippst und was deine Programme ausgeben, bleibt zwischen dir und ihnen.
+Lyn stellt von sich aus keine Netzwerkanfragen. Es fragt GitHub nach einer neueren Version, wenn du „Nach Updates suchen“ wählst, und sonst nie. Was du tippst und was deine Programme ausgeben, bleibt zwischen dir und ihnen.
 
 [Datenschutzerklärung lesen →](https://lyn.theill.com/de/privacy)
 
@@ -916,7 +916,7 @@ macOS 12 Monterey oder neuer, auf Apple Silicon und Intel. Die App ist mit einer
 
 Wie halte ich es aktuell?
 
-Wähle Lyn › Check for Updates…. Lyn lädt die neue Version nach deinem OK, prüft ihre Signatur, tauscht sie aus und startet neu, und deine Shells laufen weiter. Mit Homebrew macht brew upgrade --cask lyn dasselbe.
+Wähle Lyn › Nach Updates suchen …. Lyn lädt die neue Version nach deinem OK, prüft ihre Signatur, tauscht sie aus und startet neu, und deine Shells laufen weiter. Mit Homebrew macht brew upgrade --cask lyn dasselbe.
 
 Funktioniert mein Shell-Setup weiter?
 
@@ -1071,7 +1071,7 @@ Confidentialité
 
 ## Pas de compte. Pas de télémétrie. Pas de réseau.
 
-Lyn ne fait aucune requête réseau de lui-même. Il demande à GitHub s’il existe une version plus récente quand vous choisissez Check for Updates, et à aucun autre moment. Ce que vous tapez et ce qu’affichent vos programmes reste entre vous et eux.
+Lyn ne fait aucune requête réseau de lui-même. Il demande à GitHub s’il existe une version plus récente quand vous choisissez « Rechercher les mises à jour », et à aucun autre moment. Ce que vous tapez et ce qu’affichent vos programmes reste entre vous et eux.
 
 [Lire la politique de confidentialité →](https://lyn.theill.com/fr/privacy)
 
@@ -1107,7 +1107,7 @@ macOS 12 Monterey ou ultérieur, sur Apple Silicon et Intel. L’app est signée
 
 Comment le garder à jour ?
 
-Choisissez Lyn › Check for Updates…. Avec votre accord, Lyn télécharge la nouvelle version, vérifie sa signature, la met en place et redémarre, et vos shells continuent de tourner. Avec Homebrew, brew upgrade --cask lyn fait la même chose.
+Choisissez Lyn › Rechercher les mises à jour…. Avec votre accord, Lyn télécharge la nouvelle version, vérifie sa signature, la met en place et redémarre, et vos shells continuent de tourner. Avec Homebrew, brew upgrade --cask lyn fait la même chose.
 
 Ma configuration de shell fonctionnera-t-elle encore ?
 
@@ -1262,7 +1262,7 @@ Privacidad
 
 ## Sin cuenta. Sin telemetría. Sin red.
 
-Lyn no hace peticiones de red por su cuenta. Pregunta a GitHub si hay una versión nueva cuando eliges Check for Updates, y en ningún otro momento. Lo que escribes y lo que imprimen tus programas queda entre tú y ellos.
+Lyn no hace peticiones de red por su cuenta. Pregunta a GitHub si hay una versión nueva cuando eliges Buscar actualizaciones, y en ningún otro momento. Lo que escribes y lo que imprimen tus programas queda entre tú y ellos.
 
 [Leer la política de privacidad →](https://lyn.theill.com/es/privacy)
 
@@ -1298,7 +1298,7 @@ macOS 12 Monterey o posterior, en Apple Silicon e Intel. La app está firmada co
 
 ¿Cómo lo mantengo al día?
 
-Elige Lyn › Check for Updates…. Cuando das el visto bueno, Lyn descarga la nueva versión, comprueba su firma, la sustituye y se reinicia, y tus shells siguen funcionando. Con Homebrew, brew upgrade --cask lyn hace lo mismo.
+Elige Lyn › Buscar actualizaciones…. Cuando das el visto bueno, Lyn descarga la nueva versión, comprueba su firma, la sustituye y se reinicia, y tus shells siguen funcionando. Con Homebrew, brew upgrade --cask lyn hace lo mismo.
 
 ¿Seguirá funcionando mi configuración de la shell?
 
@@ -1405,7 +1405,7 @@ Lyn은 Mac에 맞춰 라이트와 다크를 오가거나, 직접 고른 쪽에 �
 
 - 탭을 표시하는 차분한 색 여섯 가지, 그 밖에 튀는 것은 없습니다
 
-- 네이티브 Settings와 모든 명령이 들어 있는 네이티브 메뉴 막대
+- 네이티브 ‘설정’과 모든 명령이 들어 있는 네이티브 메뉴 막대
 
 키보드 우선
 
@@ -1453,7 +1453,7 @@ Lyn은 Mac에 맞춰 라이트와 다크를 오가거나, 직접 고른 쪽에 �
 
 ## 계정 없음. 텔레메트리 없음. 네트워크 없음.
 
-Lyn은 스스로 네트워크 요청을 보내지 않습니다. GitHub에 새 버전을 묻는 것은 Check for Updates를 선택했을 때뿐입니다. 입력하는 내용과 프로그램이 출력하는 내용은 여러분과 프로그램 사이에만 머뭅니다.
+Lyn은 스스로 네트워크 요청을 보내지 않습니다. GitHub에 새 버전을 묻는 것은 ‘업데이트 확인’을 선택했을 때뿐입니다. 입력하는 내용과 프로그램이 출력하는 내용은 여러분과 프로그램 사이에만 머뭅니다.
 
 [개인정보 처리방침 읽기 →](https://lyn.theill.com/ko/privacy)
 
@@ -1489,7 +1489,7 @@ Apple Silicon과 Intel Mac의 macOS 12 Monterey 이상에서 실행됩니다. �
 
 최신 상태로 유지하려면 어떻게 하나요?
 
-Lyn › Check for Updates…를 선택하세요. 확인을 누르면 Lyn이 새 버전을 내려받아 서명을 확인하고, 교체한 뒤 다시 시작합니다. 셸은 계속 실행됩니다. Homebrew를 쓴다면 brew upgrade --cask lyn으로 같은 일을 할 수 있습니다.
+Lyn › 업데이트 확인…을 선택하세요. 확인을 누르면 Lyn이 새 버전을 내려받아 서명을 확인하고, 교체한 뒤 다시 시작합니다. 셸은 계속 실행됩니다. Homebrew를 쓴다면 brew upgrade --cask lyn으로 같은 일을 할 수 있습니다.
 
 기존 셸 설정이 그대로 작동하나요?
 
@@ -1644,7 +1644,7 @@ Privacy
 
 ## Niente account. Niente telemetria. Niente rete.
 
-Lyn non fa richieste di rete di sua iniziativa. Chiede a GitHub se c’è una versione nuova quando scegli Check for Updates, e in nessun altro momento. Ciò che scrivi e ciò che i tuoi programmi stampano resta tra te e loro.
+Lyn non fa richieste di rete di sua iniziativa. Chiede a GitHub se c’è una versione nuova quando scegli Controlla aggiornamenti, e in nessun altro momento. Ciò che scrivi e ciò che i tuoi programmi stampano resta tra te e loro.
 
 [Leggi l’informativa sulla privacy →](https://lyn.theill.com/it/privacy)
 
@@ -1680,7 +1680,7 @@ macOS 12 Monterey o successivo, su Apple Silicon e Intel. L’app è firmata con
 
 Come lo tengo aggiornato?
 
-Scegli Lyn › Check for Updates…. Quando dai l’OK, Lyn scarica la nuova versione, ne verifica la firma, la sostituisce e si riavvia, e le tue shell continuano a girare. Con Homebrew, brew upgrade --cask lyn fa lo stesso.
+Scegli Lyn › Controlla aggiornamenti…. Quando dai l’OK, Lyn scarica la nuova versione, ne verifica la firma, la sostituisce e si riavvia, e le tue shell continuano a girare. Con Homebrew, brew upgrade --cask lyn fa lo stesso.
 
 La mia configurazione della shell funzionerà ancora?
 
@@ -1835,7 +1835,7 @@ Privacy
 
 ## Geen account. Geen telemetrie. Geen netwerk.
 
-Lyn doet uit zichzelf geen netwerkverzoeken. Het vraagt GitHub om een nieuwere versie als je Check for Updates kiest, en verder nooit. Wat je typt en wat je programma’s laten zien, blijft tussen jou en hen.
+Lyn doet uit zichzelf geen netwerkverzoeken. Het vraagt GitHub om een nieuwere versie als je ‘Zoek naar updates’ kiest, en verder nooit. Wat je typt en wat je programma’s laten zien, blijft tussen jou en hen.
 
 [Lees het privacybeleid →](https://lyn.theill.com/nl/privacy)
 
@@ -1871,7 +1871,7 @@ macOS 12 Monterey of nieuwer, op Apple Silicon en Intel. De app is ondertekend m
 
 Hoe houd ik het up-to-date?
 
-Kies Lyn › Check for Updates…. Na jouw OK downloadt Lyn de nieuwe versie, controleert de handtekening, zet hem op zijn plek en herstart, en je shells blijven draaien. Met Homebrew doet brew upgrade --cask lyn hetzelfde.
+Kies Lyn › Zoek naar updates…. Na jouw OK downloadt Lyn de nieuwe versie, controleert de handtekening, zet hem op zijn plek en herstart, en je shells blijven draaien. Met Homebrew doet brew upgrade --cask lyn hetzelfde.
 
 Werkt mijn shellconfiguratie nog?
 
@@ -1978,7 +1978,7 @@ Lyn följer din Mac mellan ljust och mörkt, eller stannar på det du väljer. E
 
 - Sex lugna färger för att märka en flik, och inget annat som skriker
 
-- Ett riktigt Mac-fönster för Settings och en riktig menyrad med alla kommandon
+- Ett riktigt Mac-fönster för Inställningar och en riktig menyrad med alla kommandon
 
 Tangentbordet först
 
@@ -2026,7 +2026,7 @@ Integritet
 
 ## Inget konto. Ingen telemetri. Inget nätverk.
 
-Lyn gör inga egna nätverksanrop. Den frågar GitHub efter en nyare version när du väljer Check for Updates, och aldrig annars. Det du skriver och det dina program skriver ut stannar mellan dig och dem.
+Lyn gör inga egna nätverksanrop. Den frågar GitHub efter en nyare version när du väljer Sök efter uppdateringar, och aldrig annars. Det du skriver och det dina program skriver ut stannar mellan dig och dem.
 
 [Läs integritetspolicyn →](https://lyn.theill.com/sv/privacy)
 
@@ -2062,7 +2062,7 @@ macOS 12 Monterey eller senare, på Apple Silicon och Intel. Appen är signerad 
 
 Hur håller jag den uppdaterad?
 
-Välj Lyn › Check for Updates…. Lyn hämtar den nya versionen när du säger ok, kontrollerar signaturen, byter ut den och startar om, och dina skal fortsätter att köras. Med Homebrew gör brew upgrade --cask lyn samma sak.
+Välj Lyn › Sök efter uppdateringar…. Lyn hämtar den nya versionen när du säger ok, kontrollerar signaturen, byter ut den och startar om, och dina skal fortsätter att köras. Med Homebrew gör brew upgrade --cask lyn samma sak.
 
 Fungerar mina skalinställningar fortfarande?
 
@@ -2169,7 +2169,7 @@ Lyn følger Macen mellom lys og mørk modus, eller blir på den du velger. Et pr
 
 - Seks rolige farger til å merke en fane, og ingenting annet som roper
 
-- Et ekte Mac-vindu for Settings og en ekte menylinje med alle kommandoene
+- Et ekte Mac-vindu for Innstillinger og en ekte menylinje med alle kommandoene
 
 Tastaturet først
 
@@ -2217,7 +2217,7 @@ Personvern
 
 ## Ingen konto. Ingen telemetri. Intet nettverk.
 
-Lyn gjør ingen nettverkskall på egen hånd. Den spør GitHub om en nyere versjon når du velger Check for Updates, og ellers aldri. Det du skriver, og det programmene dine skriver ut, blir mellom deg og dem.
+Lyn gjør ingen nettverkskall på egen hånd. Den spør GitHub om en nyere versjon når du velger Se etter oppdateringer, og ellers aldri. Det du skriver, og det programmene dine skriver ut, blir mellom deg og dem.
 
 [Les personvernerklæringen →](https://lyn.theill.com/nb/privacy)
 
@@ -2253,7 +2253,7 @@ macOS 12 Monterey eller nyere, på Apple Silicon og Intel. Appen er signert med 
 
 Hvordan holder jeg den oppdatert?
 
-Velg Lyn › Check for Updates…. Lyn laster ned den nye versjonen når du sier ok, kontrollerer signaturen, bytter den inn og starter på nytt, og skallene dine fortsetter å kjøre. Med Homebrew gjør brew upgrade --cask lyn det samme.
+Velg Lyn › Se etter oppdateringer…. Lyn laster ned den nye versjonen når du sier ok, kontrollerer signaturen, bytter den inn og starter på nytt, og skallene dine fortsetter å kjøre. Med Homebrew gjør brew upgrade --cask lyn det samme.
 
 Virker skalloppsettet mitt fortsatt?
 
@@ -2408,7 +2408,7 @@ Privacidade
 
 ## Sem conta. Sem telemetria. Sem rede.
 
-O Lyn não faz requisições de rede por conta própria. Ele pergunta ao GitHub por uma versão mais nova quando você escolhe Check for Updates, e em nenhum outro momento. O que você digita e o que seus programas imprimem fica entre você e eles.
+O Lyn não faz requisições de rede por conta própria. Ele pergunta ao GitHub por uma versão mais nova quando você escolhe Buscar Atualizações, e em nenhum outro momento. O que você digita e o que seus programas imprimem fica entre você e eles.
 
 [Ler a política de privacidade →](https://lyn.theill.com/pt/privacy)
 
@@ -2444,7 +2444,7 @@ macOS 12 Monterey ou posterior, em Apple Silicon e Intel. O app é assinado com 
 
 Como mantenho o Lyn atualizado?
 
-Escolha Lyn › Check for Updates…. Com o seu OK, o Lyn baixa a nova versão, verifica a assinatura, faz a troca e reinicia, e seus shells continuam rodando. Com o Homebrew, brew upgrade --cask lyn faz o mesmo.
+Escolha Lyn › Buscar Atualizações…. Com o seu OK, o Lyn baixa a nova versão, verifica a assinatura, faz a troca e reinicia, e seus shells continuam rodando. Com o Homebrew, brew upgrade --cask lyn faz o mesmo.
 
 Minha configuração de shell continua funcionando?
 
@@ -2513,7 +2513,7 @@ Claude Codeで/config › notifications › iTerm2 (OSC 9)を選んでくださ�
 
 ## OptionキーをMetaとして使う
 
-EmacsやシェルでMetaのショートカットを使う場合は、Settings（⌘,）を開き、KeyboardでOption as Altをオンにしてください。
+EmacsやシェルでMetaのショートカットを使う場合は、「設定」（⌘,）を開き、「キーボード」で「OptionをAltとして使用」をオンにしてください。
 
 ## シェルはどこに行ったのか
 
@@ -2556,7 +2556,7 @@ Füg font_family = "JetBrains Mono" (oder eine andere installierte Schriftfamili
 
 ## Die Wahltaste als Meta
 
-Öffne Settings (⌘,) und schalte unter Keyboard Option as Alt ein, wenn du Meta-Kurzbefehle in Emacs oder deiner Shell nutzt.
+Öffne die Einstellungen (⌘,) und schalte unter „Tastatur“ die Option „Wahltaste als Alt verwenden“ ein, wenn du Meta-Kurzbefehle in Emacs oder deiner Shell nutzt.
 
 ## Wo sind meine Shells?
 
@@ -2599,7 +2599,7 @@ Ajoutez font_family = "JetBrains Mono" (ou toute autre famille installée) à ~/
 
 ## La touche Option comme Meta
 
-Ouvrez Settings (⌘,) et activez Option as Alt sous Keyboard si vous utilisez des raccourcis Meta dans Emacs ou dans votre shell.
+Ouvrez les Réglages (⌘,) et activez « Utiliser Option comme Alt » sous Clavier si vous utilisez des raccourcis Meta dans Emacs ou dans votre shell.
 
 ## Où sont passés mes shells ?
 
@@ -2642,7 +2642,7 @@ Añade font_family = "JetBrains Mono" (o cualquier familia instalada) a ~/Librar
 
 ## La tecla Opción como Meta
 
-Abre Settings (⌘,) y activa Option as Alt en Keyboard si usas atajos con Meta en Emacs o en tu shell.
+Abre Ajustes (⌘,) y activa «Usar Opción como Alt» en Teclado si usas atajos con Meta en Emacs o en tu shell.
 
 ## ¿Dónde están mis shells?
 
@@ -2685,7 +2685,7 @@ Claude Code에서 /config › notifications › iTerm2 (OSC 9)를 선택하세�
 
 ## Option 키를 Meta로 쓰기
 
-Emacs나 셸에서 Meta 단축키를 쓴다면 Settings(⌘,)를 열고 Keyboard에서 Option as Alt를 켜세요.
+Emacs나 셸에서 Meta 단축키를 쓴다면 ‘설정’(⌘,)을 열고 ‘키보드’에서 ‘Option을 Alt로 사용’을 켜세요.
 
 ## 셸은 어디로 갔나요?
 
@@ -2728,7 +2728,7 @@ Aggiungi font_family = "JetBrains Mono" (o qualsiasi famiglia installata) a ~/Li
 
 ## Il tasto Opzione come Meta
 
-Apri Settings (⌘,) e attiva Option as Alt in Keyboard se usi le scorciatoie Meta in Emacs o nella tua shell.
+Apri Impostazioni (⌘,) e attiva «Usa Opzione come Alt» in Tastiera se usi le scorciatoie Meta in Emacs o nella tua shell.
 
 ## Dove sono finite le mie shell?
 
@@ -2771,7 +2771,7 @@ Voeg font_family = "JetBrains Mono" (of een andere geïnstalleerde lettertypefam
 
 ## De Option-toets als Meta
 
-Open Settings (⌘,) en zet Option as Alt aan onder Keyboard als je Meta-sneltoetsen gebruikt in Emacs of je shell.
+Open Instellingen (⌘,) en zet ‘Gebruik Option als Alt’ aan onder Toetsenbord als je Meta-sneltoetsen gebruikt in Emacs of je shell.
 
 ## Waar zijn mijn shells gebleven?
 
@@ -2814,7 +2814,7 @@ Lägg till font_family = "JetBrains Mono" (eller någon annan installerad typsni
 
 ## Option-tangenten som Meta
 
-Öppna Settings (⌘,) och slå på Option as Alt under Keyboard om du använder Meta-kortkommandon i Emacs eller ditt skal.
+Öppna Inställningar (⌘,) och slå på ”Använd Option som Alt” under Tangentbord om du använder Meta-kortkommandon i Emacs eller ditt skal.
 
 ## Vart tog mina skal vägen?
 
@@ -2857,7 +2857,7 @@ Legg til font_family = "JetBrains Mono" (eller en annen installert skriftfamilie
 
 ## Option-tasten som Meta
 
-Åpne Settings (⌘,) og slå på Option as Alt under Keyboard hvis du bruker Meta-snarveier i Emacs eller skallet.
+Åpne Innstillinger (⌘,) og slå på «Bruk Option som Alt» under Tastatur hvis du bruker Meta-snarveier i Emacs eller skallet.
 
 ## Hvor ble det av skallene mine?
 
@@ -2900,7 +2900,7 @@ Adicione font_family = "JetBrains Mono" (ou qualquer família instalada) a ~/Lib
 
 ## A tecla Option como Meta
 
-Abra Settings (⌘,) e ative Option as Alt em Keyboard se você usa atalhos com Meta no Emacs ou no seu shell.
+Abra Ajustes (⌘,) e ative “Usar Option como Alt” em Teclado se você usa atalhos com Meta no Emacs ou no seu shell.
 
 ## Para onde foram meus shells?
 
@@ -2919,7 +2919,7 @@ Language: Japanese
 
 ## Lynがネットワークに送るもの
 
-Lynが自分から送るものはありません。「Lyn › Check for Updates…」を選ぶと、LynはGitHubに最新のリリースを問い合わせ、あなたがOKするとGitHubからダウンロードします。Lynが行う接続はこれだけで、GitHubの[プライバシーステートメント](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)が適用されます。
+Lynが自分から送るものはありません。「Lyn › アップデートを確認…」を選ぶと、LynはGitHubに最新のリリースを問い合わせ、あなたがOKするとGitHubからダウンロードします。Lynが行う接続はこれだけで、GitHubの[プライバシーステートメント](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)が適用されます。
 
 Lynで実行するプログラムは、それぞれ独自に接続します。Lynはその接続を見ることも、記録することも、中継することもありません。プログラムが出力したテキストを描画するだけです。
 
@@ -2970,7 +2970,7 @@ Kurz gesagt: Lyn sammelt nichts über dich. Es hat kein Konto, keine Telemetrie 
 
 ## Was Lyn über das Netzwerk sendet
 
-Von sich aus nichts. Wenn du Lyn › Check for Updates… wählst, fragt Lyn GitHub nach der neuesten Version und lädt sie nach deinem OK von GitHub. Das ist die einzige Verbindung, die Lyn herstellt, und dafür gilt die [Datenschutzerklärung](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) von GitHub.
+Von sich aus nichts. Wenn du Lyn › Nach Updates suchen … wählst, fragt Lyn GitHub nach der neuesten Version und lädt sie nach deinem OK von GitHub. Das ist die einzige Verbindung, die Lyn herstellt, und dafür gilt die [Datenschutzerklärung](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) von GitHub.
 
 Die Programme, die du in Lyn ausführst, bauen ihre eigenen Verbindungen auf. Lyn sieht sie nicht, protokolliert sie nicht und leitet sie nicht weiter; es zeichnet nur den Text, den sie ausgeben.
 
@@ -3021,7 +3021,7 @@ En bref : Lyn ne collecte rien sur vous. Il n’a ni compte, ni télémétrie, n
 
 ## Ce que Lyn envoie sur le réseau
 
-Rien de lui-même. Quand vous choisissez Lyn › Check for Updates…, Lyn demande à GitHub la dernière version et, avec votre accord, la télécharge depuis GitHub. C’est la seule connexion que Lyn établit, et la [déclaration de confidentialité](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) de GitHub s’y applique.
+Rien de lui-même. Quand vous choisissez Lyn › Rechercher les mises à jour…, Lyn demande à GitHub la dernière version et, avec votre accord, la télécharge depuis GitHub. C’est la seule connexion que Lyn établit, et la [déclaration de confidentialité](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) de GitHub s’y applique.
 
 Les programmes que vous lancez dans Lyn établissent leurs propres connexions. Lyn ne les voit pas, ne les enregistre pas et ne les relaie pas ; il dessine seulement le texte qu’ils affichent.
 
@@ -3072,7 +3072,7 @@ En resumen: Lyn no recoge nada sobre ti. No tiene cuenta, ni telemetría, ni ser
 
 ## Lo que Lyn envía por la red
 
-Nada por sí mismo. Cuando eliges Lyn › Check for Updates…, Lyn pregunta a GitHub por la versión más reciente y, si das el visto bueno, la descarga de GitHub. Es la única conexión que hace Lyn, y se rige por la [declaración de privacidad](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) de GitHub.
+Nada por sí mismo. Cuando eliges Lyn › Buscar actualizaciones…, Lyn pregunta a GitHub por la versión más reciente y, si das el visto bueno, la descarga de GitHub. Es la única conexión que hace Lyn, y se rige por la [declaración de privacidad](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) de GitHub.
 
 Los programas que ejecutas en Lyn hacen sus propias conexiones. Lyn no las ve, no las registra ni las retransmite; solo dibuja el texto que imprimen.
 
@@ -3123,7 +3123,7 @@ Language: Korean
 
 ## Lyn이 네트워크로 보내는 것
 
-스스로 보내는 것은 없습니다. Lyn › Check for Updates…를 선택하면 Lyn은 GitHub에 최신 릴리스를 묻고, 여러분이 확인하면 GitHub에서 내려받습니다. Lyn이 맺는 연결은 이것뿐이며, 여기에는 GitHub의 [개인정보 처리방침](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)이 적용됩니다.
+스스로 보내는 것은 없습니다. Lyn › 업데이트 확인…을 선택하면 Lyn은 GitHub에 최신 릴리스를 묻고, 여러분이 확인하면 GitHub에서 내려받습니다. Lyn이 맺는 연결은 이것뿐이며, 여기에는 GitHub의 [개인정보 처리방침](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)이 적용됩니다.
 
 Lyn에서 실행하는 프로그램은 각자 연결을 맺습니다. Lyn은 그 연결을 보거나 기록하거나 중계하지 않고, 프로그램이 출력한 텍스트를 그릴 뿐입니다.
 
@@ -3174,7 +3174,7 @@ In breve: Lyn non raccoglie nulla su di te. Non ha account, telemetria né un se
 
 ## Cosa invia Lyn in rete
 
-Niente di sua iniziativa. Quando scegli Lyn › Check for Updates…, Lyn chiede a GitHub la versione più recente e, se dai l’OK, la scarica da GitHub. È l’unica connessione che Lyn fa, e vale per essa l’[informativa sulla privacy](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) di GitHub.
+Niente di sua iniziativa. Quando scegli Lyn › Controlla aggiornamenti…, Lyn chiede a GitHub la versione più recente e, se dai l’OK, la scarica da GitHub. È l’unica connessione che Lyn fa, e vale per essa l’[informativa sulla privacy](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) di GitHub.
 
 I programmi che esegui in Lyn fanno le proprie connessioni. Lyn non le vede, non le registra e non le inoltra; disegna solo il testo che stampano.
 
@@ -3225,7 +3225,7 @@ Kort gezegd: Lyn verzamelt niets over jou. Er is geen account, geen telemetrie e
 
 ## Wat Lyn over het netwerk verstuurt
 
-Uit zichzelf niets. Als je Lyn › Check for Updates… kiest, vraagt Lyn GitHub om de nieuwste release en downloadt die na jouw OK van GitHub. Dat is de enige verbinding die Lyn maakt, en de [privacyverklaring](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) van GitHub is erop van toepassing.
+Uit zichzelf niets. Als je Lyn › Zoek naar updates… kiest, vraagt Lyn GitHub om de nieuwste release en downloadt die na jouw OK van GitHub. Dat is de enige verbinding die Lyn maakt, en de [privacyverklaring](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) van GitHub is erop van toepassing.
 
 De programma’s die je in Lyn draait, maken hun eigen verbindingen. Lyn ziet ze niet, logt ze niet en stuurt ze niet door; het tekent alleen de tekst die ze laten zien.
 
@@ -3276,7 +3276,7 @@ Kort sagt: Lyn samlar inte in något om dig. Den har inget konto, ingen telemetr
 
 ## Vad Lyn skickar över nätverket
 
-Ingenting på egen hand. När du väljer Lyn › Check for Updates… frågar Lyn GitHub efter den senaste versionen och hämtar den från GitHub när du säger ok. Det är den enda anslutning Lyn gör, och GitHubs [integritetspolicy](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) gäller för den.
+Ingenting på egen hand. När du väljer Lyn › Sök efter uppdateringar… frågar Lyn GitHub efter den senaste versionen och hämtar den från GitHub när du säger ok. Det är den enda anslutning Lyn gör, och GitHubs [integritetspolicy](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) gäller för den.
 
 Programmen du kör i Lyn gör sina egna anslutningar. Lyn ser, loggar eller vidarebefordrar dem inte; den ritar bara texten de skriver ut.
 
@@ -3327,7 +3327,7 @@ Kort sagt: Lyn samler ikke inn noe om deg. Den har ingen konto, ingen telemetri 
 
 ## Hva Lyn sender over nettverket
 
-Ingenting av seg selv. Når du velger Lyn › Check for Updates…, spør Lyn GitHub om den nyeste utgivelsen og laster den ned fra GitHub når du sier ok. Det er den eneste tilkoblingen Lyn gjør, og GitHubs [personvernerklæring](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) gjelder for den.
+Ingenting av seg selv. Når du velger Lyn › Se etter oppdateringer…, spør Lyn GitHub om den nyeste utgivelsen og laster den ned fra GitHub når du sier ok. Det er den eneste tilkoblingen Lyn gjør, og GitHubs [personvernerklæring](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) gjelder for den.
 
 Programmene du kjører i Lyn, gjør sine egne tilkoblinger. Lyn ser, logger eller videresender dem ikke; den tegner bare teksten de skriver ut.
 
@@ -3378,7 +3378,7 @@ Em resumo: o Lyn não coleta nada sobre você. Ele não tem conta, telemetria ne
 
 ## O que o Lyn envia pela rede
 
-Nada por conta própria. Quando você escolhe Lyn › Check for Updates…, o Lyn pergunta ao GitHub pela versão mais recente e, com o seu OK, baixa a versão do GitHub. Essa é a única conexão que o Lyn faz, e a [declaração de privacidade](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) do GitHub se aplica a ela.
+Nada por conta própria. Quando você escolhe Lyn › Buscar Atualizações…, o Lyn pergunta ao GitHub pela versão mais recente e, com o seu OK, baixa a versão do GitHub. Essa é a única conexão que o Lyn faz, e a [declaração de privacidade](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) do GitHub se aplica a ela.
 
 Os programas que você roda no Lyn fazem as próprias conexões. O Lyn não as vê, não as registra nem as repassa; ele só desenha o texto que eles imprimem.
 

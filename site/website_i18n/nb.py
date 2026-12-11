@@ -26,7 +26,7 @@ T = {
         "hero-dark": "Det samme Lyn-vinduet i mørk modus",
         "agents": "Claude Code i det ene panelet med Claudes ikon i fanen og panelets topplinje; et bilde og "
                   "farge-emoji i det andre",
-        "quit": "Lyn spør «Quit Lyn?»: en kommando kjører fortsatt, og Lyn tar vare på skallene dine i ti minutter "
+        "quit": "Lyn spør «Avslutte Lyn?»: en kommando kjører fortsatt, og Lyn tar vare på skallene dine i ti minutter "
                 "etter at det er avsluttet",
     },
     "icons_kicker": "Faner og paneler",
@@ -62,7 +62,7 @@ T = {
                  "topplinjen også.",
     "look_points": ["San Francisco for grensesnittet, Menlo eller hvilken som helst skrift du vil, for terminalen",
                     "Seks rolige farger til å merke en fane, og ingenting annet som roper",
-                    "Et ekte Mac-vindu for Settings og en ekte menylinje med alle kommandoene"],
+                    "Et ekte Mac-vindu for Innstillinger og en ekte menylinje med alle kommandoene"],
     "keys_kicker": "Tastaturet først",
     "keys_title": "Alt er en snarvei unna.",
     "keys": [(["⌘", "T"], "Ny fane"), (["⌘", "D"], "Del til høyre"), (["⌘", "⇧", "D"], "Del nedover"),
@@ -81,8 +81,8 @@ T = {
                     "Bracketed paste, med forhåndsvisning før du limer inn flere linjer"],
     "private_kicker": "Personvern",
     "private_title": "Ingen konto. Ingen telemetri. Intet nettverk.",
-    "private_text": "Lyn gjør ingen nettverkskall på egen hånd. Den spør GitHub om en nyere versjon når du velger Check "
-                    "for Updates, og ellers aldri. Det du skriver, og det programmene dine skriver ut, blir mellom deg "
+    "private_text": "Lyn gjør ingen nettverkskall på egen hånd. Den spør GitHub om en nyere versjon når du velger Se "
+                    "etter oppdateringer, og ellers aldri. Det du skriver, og det programmene dine skriver ut, blir mellom deg "
                     "og dem.",
     "private_facts": ["Ingen konto, ingen statistikk, ingen nettvisninger",
                       "Kommandologgen ligger i minnet og forsvinner når panelet lukkes",
@@ -105,7 +105,7 @@ T = {
         ("Hvilke Mac-maskiner kjører den på?", "macOS 12 Monterey eller nyere, på Apple Silicon og Intel. Appen er "
                                                "signert med Developer ID og notarisert av Apple, så den åpnes uten "
                                                "advarsel."),
-        ("Hvordan holder jeg den oppdatert?", "Velg Lyn › Check for Updates…. Lyn laster ned den nye versjonen når du "
+        ("Hvordan holder jeg den oppdatert?", "Velg Lyn › Se etter oppdateringer…. Lyn laster ned den nye versjonen når du "
                                               "sier ok, kontrollerer signaturen, bytter den inn og starter på nytt, og "
                                               "skallene dine fortsetter å kjøre. Med Homebrew gjør brew upgrade --cask "
                                               "lyn det samme."),
@@ -133,7 +133,7 @@ T = {
                     "server.",
     "privacy_body": [
         ("Hva Lyn sender over nettverket", [
-            "Ingenting av seg selv. Når du velger Lyn › Check for Updates…, spør Lyn GitHub om den nyeste utgivelsen "
+            "Ingenting av seg selv. Når du velger Lyn › Se etter oppdateringer…, spør Lyn GitHub om den nyeste utgivelsen "
             "og laster den ned fra GitHub når du sier ok. Det er den eneste tilkoblingen Lyn gjør, og GitHubs "
             "<a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
             "personvernerklæring</a> gjelder for den.",
@@ -199,7 +199,7 @@ T = {
             "~/Library/Application Support/Lyn/config.toml. Lyn bruker Menlo når den ikke finner skriften. "
             "Tekststørrelsen endrer du med ⌘+ og ⌘−."]),
         ("Option-tasten som Meta", [
-            "Åpne Settings (⌘,) og slå på Option as Alt under Keyboard hvis du bruker Meta-snarveier i Emacs eller "
+            "Åpne Innstillinger (⌘,) og slå på «Bruk Option som Alt» under Tastatur hvis du bruker Meta-snarveier i Emacs eller "
             "skallet."]),
         ("Hvor ble det av skallene mine?", [
             "Etter at Lyn er avsluttet, tar hjelperen vare på skallene dine i 10 minutter. Åpne Lyn innen den tiden, så "

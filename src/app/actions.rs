@@ -1,6 +1,7 @@
 //! Every command Lyn has, its shortcuts and the catalog the palette shows.
 
 use super::*;
+use lyn::i18n::t;
 
 impl Direction {
     pub(super) fn shortcut(key: Key, modifiers: egui::Modifiers) -> Option<Self> {
@@ -222,8 +223,9 @@ pub(super) fn command_catalog() -> Result<String, serde_json::Error> {
                     ("Lyn", "command", "")
                 }
             };
-            serde_json::json!({"id":id, "title":title, "shortcut":shortcut,
-            "category":category, "symbol":symbol, "keywords":keywords})
+            // The English title and keywords stay searchable in every language.
+            serde_json::json!({"id":id, "title":t(title), "shortcut":shortcut,
+            "category":t(category), "symbol":symbol, "keywords":format!("{keywords} {title}")})
         })
         .collect();
     serde_json::to_string(&commands)

@@ -189,7 +189,7 @@ impl TerminalView {
             painter.text(
                 rect.center_bottom() - Vec2::new(0.0, 24.0),
                 egui::Align2::CENTER_BOTTOM,
-                "Shell exited · ⌘T opens a new session",
+                lyn::i18n::t("Shell exited · ⌘T opens a new session"),
                 FontId::proportional(12.0),
                 theme::p().muted,
             );

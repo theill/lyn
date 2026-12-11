@@ -1,6 +1,7 @@
 //! The active tab's panes: cards, headers, buttons, dividers and the layout animation.
 
 use super::*;
+use lyn::i18n::t;
 
 impl LynApp {
     /// The panes of the active tab, as cards with headers, and the dividers between
@@ -290,7 +291,7 @@ impl LynApp {
                     }
                 } else {
                     ui.centered_and_justified(|ui| {
-                        if ui.button("Open a terminal").clicked() {
+                        if ui.button(t("Open a terminal")).clicked() {
                             focus_terminal = true;
                         }
                     });

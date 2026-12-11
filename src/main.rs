@@ -39,6 +39,14 @@ fn main() -> eframe::Result {
                 };
                 cwd = Some(std::path::PathBuf::from(path));
             }
+            // macOS's own `-Name value` arguments, such as `-AppleLanguages '(ja)'`, which
+            // CoreFoundation reads by itself.
+            name if name.len() > 2
+                && name.starts_with('-')
+                && name[1..].starts_with(|c: char| c.is_ascii_uppercase()) =>
+            {
+                args.next();
+            }
             _ => {
                 eprintln!("Lyn: unknown argument {arg:?}; use --help");
                 std::process::exit(2);

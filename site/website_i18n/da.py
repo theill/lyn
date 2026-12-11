@@ -26,7 +26,7 @@ T = {
         "hero-dark": "Det samme Lyn-vindue i mørkt udseende",
         "agents": "Claude Code i den ene rude med Claudes ikon i fanen og rudens top; et billede og farve-emoji i "
                   "den anden",
-        "quit": "Lyn spørger »Quit Lyn?«: en kommando kører stadig, og Lyn beholder dine shells i ti minutter, "
+        "quit": "Lyn spørger »Slut Lyn?«: en kommando kører stadig, og Lyn beholder dine shells i ti minutter, "
                 "efter den er lukket",
     },
     "icons_kicker": "Faner og ruder",
@@ -61,7 +61,7 @@ T = {
                  "maler sin egen baggrund, som vim med et mørkt farveskema, fylder hele sit kort med den, toppen med.",
     "look_points": ["San Francisco til brugerfladen, Menlo eller en hvilken som helst skrift, du vælger, til terminalen",
                     "Seks rolige farver til at markere en fane, og intet andet, der råber",
-                    "Et rigtigt Mac-vindue til Settings og en rigtig menulinje med alle kommandoer"],
+                    "Et rigtigt Mac-vindue til Indstillinger og en rigtig menulinje med alle kommandoer"],
     "keys_kicker": "Tastatur først",
     "keys_title": "Alt er en genvej væk.",
     "keys": [(["⌘", "T"], "Ny fane"), (["⌘", "D"], "Del til højre"), (["⌘", "⇧", "D"], "Del nedad"),
@@ -81,7 +81,7 @@ T = {
     "private_kicker": "Privatliv",
     "private_title": "Ingen konto. Ingen telemetri. Intet netværk.",
     "private_text": "Lyn laver ingen netværkskald af sig selv. Den spørger GitHub om en nyere version, når du vælger "
-                    "Check for Updates, og ellers aldrig. Det, du skriver, og det, dine programmer udskriver, bliver "
+                    "Søg efter opdateringer, og ellers aldrig. Det, du skriver, og det, dine programmer udskriver, bliver "
                     "mellem dig og dem.",
     "private_facts": ["Ingen konto, ingen statistik, ingen webvisninger",
                       "Kommandologgen ligger i hukommelsen og forsvinder, når ruden lukkes",
@@ -104,7 +104,7 @@ T = {
         ("Hvilke Mac-computere kører den på?", "macOS 12 Monterey eller nyere, på Apple Silicon og Intel. Appen er "
                                                "signeret med Developer ID og notariseret af Apple, så den åbner uden "
                                                "advarsel."),
-        ("Hvordan holder jeg den opdateret?", "Vælg Lyn › Check for Updates…. Lyn henter den nye version, når du siger "
+        ("Hvordan holder jeg den opdateret?", "Vælg Lyn › Søg efter opdateringer…. Lyn henter den nye version, når du siger "
                                               "ok, tjekker signaturen, skifter den ud og genstarter, og dine shells kører "
                                               "videre. Med Homebrew gør brew upgrade --cask lyn det samme."),
         ("Virker min shell-opsætning stadig?", "Ja. Lyn starter din login-shell med din egen konfiguration og ændrer "
@@ -130,7 +130,7 @@ T = {
     "privacy_lead": "Kort sagt: Lyn indsamler intet om dig. Den har ingen konto, ingen telemetri og ingen server.",
     "privacy_body": [
         ("Det, Lyn sender over netværket", [
-            "Intet af sig selv. Når du vælger Lyn › Check for Updates…, spørger Lyn GitHub om den nyeste udgivelse og "
+            "Intet af sig selv. Når du vælger Lyn › Søg efter opdateringer…, spørger Lyn GitHub om den nyeste udgivelse og "
             "henter den fra GitHub, når du siger ok. Det er den eneste forbindelse, Lyn opretter, og GitHubs "
             "<a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
             "privatlivserklæring</a> gælder for den.",
@@ -195,7 +195,7 @@ T = {
             "~/Library/Application Support/Lyn/config.toml. Lyn bruger Menlo, når den ikke kan finde skriften. "
             "Tekststørrelsen ændrer du med ⌘+ og ⌘−."]),
         ("Option-tasten som Meta", [
-            "Åbn Settings (⌘,), og slå Option as Alt til under Keyboard, hvis du bruger Meta-genveje i Emacs eller din "
+            "Åbn Indstillinger (⌘,), og slå »Brug Option som Alt« til under Tastatur, hvis du bruger Meta-genveje i Emacs eller din "
             "shell."]),
         ("Hvor blev mine shells af?", [
             "Når Lyn er lukket, holder hjælperen på dine shells i 10 minutter. Åbn Lyn inden for den tid, så kommer "

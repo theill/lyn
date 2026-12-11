@@ -26,7 +26,7 @@ T = {
         "hero-dark": "Samma Lyn-fönster i mörkt utseende",
         "agents": "Claude Code i den ena panelen med Claudes ikon i fliken och panelens rubrik; en bild och "
                   "färgemoji i den andra",
-        "quit": "Lyn frågar ”Quit Lyn?”: ett kommando körs fortfarande, och Lyn behåller dina skal i tio minuter "
+        "quit": "Lyn frågar ”Avsluta Lyn?”: ett kommando körs fortfarande, och Lyn behåller dina skal i tio minuter "
                 "efter att det har avslutats",
     },
     "icons_kicker": "Flikar och paneler",
@@ -61,7 +61,7 @@ T = {
                  "också.",
     "look_points": ["San Francisco för gränssnittet, Menlo eller valfritt typsnitt för terminalen",
                     "Sex lugna färger för att märka en flik, och inget annat som skriker",
-                    "Ett riktigt Mac-fönster för Settings och en riktig menyrad med alla kommandon"],
+                    "Ett riktigt Mac-fönster för Inställningar och en riktig menyrad med alla kommandon"],
     "keys_kicker": "Tangentbordet först",
     "keys_title": "Allt finns ett kortkommando bort.",
     "keys": [(["⌘", "T"], "Ny flik"), (["⌘", "D"], "Dela till höger"), (["⌘", "⇧", "D"], "Dela nedåt"),
@@ -80,8 +80,8 @@ T = {
                     "Bracketed paste, med förhandsvisning innan du klistrar in flera rader"],
     "private_kicker": "Integritet",
     "private_title": "Inget konto. Ingen telemetri. Inget nätverk.",
-    "private_text": "Lyn gör inga egna nätverksanrop. Den frågar GitHub efter en nyare version när du väljer Check for "
-                    "Updates, och aldrig annars. Det du skriver och det dina program skriver ut stannar mellan dig och "
+    "private_text": "Lyn gör inga egna nätverksanrop. Den frågar GitHub efter en nyare version när du väljer Sök efter "
+                    "uppdateringar, och aldrig annars. Det du skriver och det dina program skriver ut stannar mellan dig och "
                     "dem.",
     "private_facts": ["Inget konto, ingen statistik, inga webbvyer",
                       "Kommandologgen finns i minnet och försvinner när panelen stängs",
@@ -104,7 +104,7 @@ T = {
         ("Vilka Mac-datorer fungerar den på?", "macOS 12 Monterey eller senare, på Apple Silicon och Intel. Appen är "
                                                "signerad med Developer ID och notariserad av Apple, så den öppnas utan "
                                                "varning."),
-        ("Hur håller jag den uppdaterad?", "Välj Lyn › Check for Updates…. Lyn hämtar den nya versionen när du säger "
+        ("Hur håller jag den uppdaterad?", "Välj Lyn › Sök efter uppdateringar…. Lyn hämtar den nya versionen när du säger "
                                            "ok, kontrollerar signaturen, byter ut den och startar om, och dina skal "
                                            "fortsätter att köras. Med Homebrew gör brew upgrade --cask lyn samma sak."),
         ("Fungerar mina skalinställningar fortfarande?", "Ja. Lyn startar ditt inloggningsskal med din egen "
@@ -131,7 +131,7 @@ T = {
                     "server.",
     "privacy_body": [
         ("Vad Lyn skickar över nätverket", [
-            "Ingenting på egen hand. När du väljer Lyn › Check for Updates… frågar Lyn GitHub efter den senaste "
+            "Ingenting på egen hand. När du väljer Lyn › Sök efter uppdateringar… frågar Lyn GitHub efter den senaste "
             "versionen och hämtar den från GitHub när du säger ok. Det är den enda anslutning Lyn gör, och GitHubs "
             "<a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
             "integritetspolicy</a> gäller för den.",
@@ -198,7 +198,7 @@ T = {
             "~/Library/Application Support/Lyn/config.toml. Lyn använder Menlo när typsnittet inte hittas. "
             "Textstorleken ändrar du med ⌘+ och ⌘−."]),
         ("Option-tangenten som Meta", [
-            "Öppna Settings (⌘,) och slå på Option as Alt under Keyboard om du använder Meta-kortkommandon i Emacs "
+            "Öppna Inställningar (⌘,) och slå på ”Använd Option som Alt” under Tangentbord om du använder Meta-kortkommandon i Emacs "
             "eller ditt skal."]),
         ("Vart tog mina skal vägen?", [
             "När Lyn har avslutats behåller hjälparen dina skal i 10 minuter. Öppna Lyn inom den tiden så kommer varje "

@@ -70,7 +70,7 @@ fn latest() -> Result<Release, String> {
             return parse_release(&output.stdout);
         }
     }
-    Err("GitHub didn't answer. Check your connection and try again.".into())
+    Err(lyn::i18n::t("GitHub didn't answer. Check your connection and try again.").into())
 }
 
 /// The GitHub CLI, where Homebrew or its installer puts it.
@@ -101,7 +101,7 @@ fn parse_release(json: &[u8]) -> Result<Release, String> {
         .ok_or("the release has no Lyn-macOS.zip")?
         .to_owned();
     if !download.starts_with("https://github.com/") {
-        return Err("the download isn't on github.com".into());
+        return Err(lyn::i18n::t("the download isn't on github.com").into());
     }
     Ok(Release { version, download })
 }
@@ -142,7 +142,7 @@ fn run(program: &str, args: &[&str]) -> Result<String, String> {
 }
 
 fn download_and_replace(release: &Release) -> Result<(), String> {
-    let current = running_bundle().ok_or("Lyn isn't running from an app bundle")?;
+    let current = running_bundle().ok_or(lyn::i18n::t("Lyn isn't running from an app bundle"))?;
     let work = std::env::temp_dir().join(format!("lyn-update-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
@@ -161,7 +161,7 @@ fn download_and_replace(release: &Release) -> Result<(), String> {
     );
     if downloaded.is_err() {
         // From a private repository, through the GitHub CLI.
-        let gh = gh().ok_or("the download failed")?;
+        let gh = gh().ok_or(lyn::i18n::t("the download failed"))?;
         run(
             &gh.to_string_lossy(),
             &[
@@ -191,7 +191,7 @@ fn download_and_replace(release: &Release) -> Result<(), String> {
         "/usr/bin/codesign",
         &["--verify", "--deep", "--strict", &requirement(), &new_text],
     )
-    .map_err(|_| "the download isn't signed by Lyn's developer".to_owned())?;
+    .map_err(|_| lyn::i18n::t("the download isn't signed by Lyn's developer").to_owned())?;
     run(
         "/usr/sbin/spctl",
         &["--assess", "--type", "execute", &new_text],
@@ -209,18 +209,32 @@ fn download_and_replace(release: &Release) -> Result<(), String> {
     let _ = std::fs::remove_dir_all(&outgoing);
     let _ = std::fs::remove_dir_all(&work);
     // Open the new copy once this one has quit.
+    reopen_after_exit(&current)
+}
+
+/// Opens `bundle` once this process has exited: after an update, or to switch language.
+pub fn reopen_after_exit(bundle: &Path) -> Result<(), String> {
     Command::new("/bin/sh")
         .args([
             "-c",
             &format!(
                 "while kill -0 {} 2>/dev/null; do sleep 0.2; done; open {}",
                 std::process::id(),
-                shell_quote(&current)
+                shell_quote(bundle)
             ),
         ])
         .spawn()
-        .map_err(|e| e.to_string())?;
-    Ok(())
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// Opens this Lyn again after it quits; nothing when it isn't running from an app bundle.
+pub fn restart_after_exit() {
+    if let Some(bundle) = running_bundle()
+        && let Err(error) = reopen_after_exit(&bundle)
+    {
+        eprintln!("Lyn: can't reopen after quitting: {error}");
+    }
 }
 
 /// The .app this Lyn runs from, such as /Applications/Lyn.app.

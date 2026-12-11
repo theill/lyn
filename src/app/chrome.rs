@@ -1,6 +1,7 @@
 //! Sizes and colors of Lyn's window chrome, and the small buttons in it.
 
 use super::*;
+use lyn::i18n::t;
 
 pub(super) fn header_button_style(ui: &mut egui::Ui, selected: bool) {
     let widgets = &mut ui.visuals_mut().widgets;
@@ -41,6 +42,8 @@ pub(super) const PANE_ICON_INSET: f32 = (PANE_TITLE - TAB_ICON.y) / 2.0;
 pub(super) const PANE_BUTTON_RADIUS: f32 = 5.0;
 /// How long panes take to slide to their new places after a split, close or zoom.
 pub(super) const PANE_ANIMATION: f32 = 0.22;
+/// How long a newly added tab takes to unfold into the tab track.
+pub(super) const TAB_ANIMATION: f32 = 0.20;
 /// How strongly a pane without focus is washed toward the background (0–255).
 pub(super) const UNFOCUSED_WASH: u8 = 110;
 pub(super) const TAB_ICON: Vec2 = Vec2::new(18.0, 14.0);
@@ -78,16 +81,16 @@ pub(super) fn header_icon_button(
 /// The pane header's buttons, right to left. A zoomed pane only offers restore and
 /// close; zoom needs a second pane to make sense.
 pub(super) fn pane_buttons(panes: usize, zoomed: bool) -> Vec<(Action, &'static str)> {
-    let mut buttons = vec![(Action::ClosePane, "Close pane · ⌘W")];
+    let mut buttons = vec![(Action::ClosePane, t("Close pane · ⌘W"))];
     if zoomed {
-        buttons.push((Action::ZoomPane, "Restore pane · ⌘⇧↩"));
+        buttons.push((Action::ZoomPane, t("Restore pane · ⌘⇧↩")));
         return buttons;
     }
     if panes > 1 {
-        buttons.push((Action::ZoomPane, "Zoom pane · ⌘⇧↩"));
+        buttons.push((Action::ZoomPane, t("Zoom pane · ⌘⇧↩")));
     }
-    buttons.push((Action::SplitBelow, "Split below · ⌘⇧D"));
-    buttons.push((Action::SplitRight, "Split right · ⌘D"));
+    buttons.push((Action::SplitBelow, t("Split below · ⌘⇧D")));
+    buttons.push((Action::SplitRight, t("Split right · ⌘D")));
     buttons
 }
 pub(super) fn pane_button_icon(

@@ -1,6 +1,24 @@
 //! The title bar: the tab track, the palette and new-tab buttons.
 
 use super::*;
+use lyn::i18n::t;
+
+/// Cubic ease-out progress for a tab unfolding into the track (0.0 → 1.0).
+pub(super) fn tab_open_ease(elapsed_secs: f32) -> f32 {
+    let t = (elapsed_secs / TAB_ANIMATION).clamp(0.0, 1.0);
+    1.0 - (1.0 - t).powi(3)
+}
+
+/// Target base width and each tab's animated slot width for the current `opening`
+/// fractions (`1.0` for settled tabs, `0.0..1.0` for a tab unfolding open).
+/// When the track is full, existing tabs smoothly compress in lockstep with the new tab.
+pub(super) fn tab_slot_widths(available: f32, opening: &[f32]) -> (f32, Vec<f32>) {
+    let effective = opening.iter().sum::<f32>().max(1.0);
+    let base = ((available - 2.0 * TRACK_PAD - (effective - 1.0).max(0.0) * TAB_GAP) / effective)
+        .clamp(112.0, 200.0);
+    let widths = opening.iter().map(|&open| (base * open).max(1.0)).collect();
+    (base, widths)
+}
 
 impl LynApp {
     pub(super) fn header(&mut self, ctx: &egui::Context) {
@@ -14,6 +32,30 @@ impl LynApp {
         let active_tab = self.tabs.get(self.active).map(|tab| tab.id);
         let reveal_active = active_tab != self.last_header_tab;
         self.last_header_tab = active_tab;
+        let dragged_id = self.tab_drag.map(|(id, _)| id);
+        let mut opening = Vec::with_capacity(self.tabs.len());
+        let mut animating_tabs = false;
+        for tab in &mut self.tabs {
+            if dragged_id == Some(tab.id) {
+                tab.opening = None;
+            }
+            match tab.opening {
+                Some(start) => {
+                    let elapsed = start.elapsed().as_secs_f32();
+                    if elapsed >= TAB_ANIMATION {
+                        tab.opening = None;
+                        opening.push(1.0);
+                    } else {
+                        animating_tabs = true;
+                        opening.push(tab_open_ease(elapsed));
+                    }
+                }
+                None => opening.push(1.0),
+            }
+        }
+        if animating_tabs {
+            ctx.request_repaint();
+        }
         let shell = folder(&self.settings.shell);
         egui::TopBottomPanel::top("titlebar")
             .exact_height(TAB_HEIGHT + 2.0 * TRACK_PAD + 4.0)
@@ -31,11 +73,9 @@ impl LynApp {
                     ui.add_space(72.0);
                     // The palette and new-tab buttons stay at the right edge.
                     let available = (ui.available_width() - 84.0).max(80.0);
-                    // Tabs share the track equally, up to a comfortable width.
-                    let count = self.tabs.len().max(1) as f32;
-                    let tab_width = ((available - 2.0 * TRACK_PAD - (count - 1.0) * TAB_GAP)
-                        / count)
-                        .clamp(112.0, 200.0);
+                    // Tabs share the track equally, up to a comfortable width; a new tab
+                    // unfolds smoothly while existing tabs gently glide to make room.
+                    let (tab_width, slot_widths) = tab_slot_widths(available, &opening);
                     egui::Frame::new()
                         .fill(theme::p().raised)
                         .corner_radius(TAB_HEIGHT / 2.0 + TRACK_PAD)
@@ -56,6 +96,13 @@ impl LynApp {
                                         let mut slots = Vec::with_capacity(tabs);
                                         let mut dragging: Option<(usize, f32)> = None;
                                         for (i, tab) in self.tabs.iter().enumerate() {
+                                            let open = opening[i];
+                                            let slot_width = slot_widths[i];
+                                            let content_alpha = if open < 1.0 {
+                                                ((open - 0.12) / 0.88).clamp(0.0, 1.0)
+                                            } else {
+                                                1.0
+                                            };
                                             let pane = &tab.panes[tab.active];
                                             let program = pane_label(pane, &shell);
                                             // One card per pane, up to three: the focused
@@ -116,7 +163,8 @@ impl LynApp {
                                                         depth,
                                                         lift: -2.5
                                                             * (target - depth).abs().min(1.0),
-                                                        alpha: (3.0 - depth).clamp(0.0, 1.0),
+                                                        alpha: (3.0 - depth).clamp(0.0, 1.0)
+                                                            * content_alpha,
                                                     });
                                                 }
                                             }
@@ -144,7 +192,7 @@ impl LynApp {
                                                     0.0,
                                                     egui::TextFormat {
                                                         font_id: FontId::proportional(10.0),
-                                                        color,
+                                                        color: color.gamma_multiply(content_alpha),
                                                         ..Default::default()
                                                     },
                                                 );
@@ -158,7 +206,8 @@ impl LynApp {
                                                         theme::p().text
                                                     } else {
                                                         theme::p().muted
-                                                    },
+                                                    }
+                                                    .gamma_multiply(content_alpha),
                                                     ..Default::default()
                                                 },
                                             );
@@ -178,7 +227,7 @@ impl LynApp {
                                                         font_id: FontId::proportional(12.0),
                                                         color: theme::p()
                                                             .muted
-                                                            .gamma_multiply(0.75),
+                                                            .gamma_multiply(0.75 * content_alpha),
                                                         ..Default::default()
                                                     },
                                                 );
@@ -190,7 +239,9 @@ impl LynApp {
                                                     0.0,
                                                     egui::TextFormat {
                                                         font_id: FontId::proportional(8.0),
-                                                        color: theme::p().accent,
+                                                        color: theme::p()
+                                                            .accent
+                                                            .gamma_multiply(content_alpha),
                                                         valign: egui::Align::Center,
                                                         ..Default::default()
                                                     },
@@ -200,7 +251,7 @@ impl LynApp {
                                                 .push_id(tab.id, |ui| {
                                                     let galley = ui.painter().layout_job(label);
                                                     let (slot, response) = ui.allocate_exact_size(
-                                                        Vec2::new(tab_width, TAB_HEIGHT),
+                                                        Vec2::new(slot_width, TAB_HEIGHT),
                                                         egui::Sense::click_and_drag(),
                                                     );
                                                     slots.push(slot);
@@ -253,14 +304,25 @@ impl LynApp {
                                                         (false, true) => theme::p().tab_hover,
                                                         (false, false) => theme::p().raised,
                                                     };
+                                                    let pill_alpha =
+                                                        if open < 1.0 { open.sqrt() } else { 1.0 };
+                                                    let drawn_fill = if open < 1.0 {
+                                                        mix(theme::p().raised, fill, pill_alpha)
+                                                    } else {
+                                                        fill
+                                                    };
+                                                    let corner =
+                                                        (TAB_HEIGHT / 2.0).min(rect.width() / 2.0);
                                                     painter.rect(
                                                         rect,
-                                                        TAB_HEIGHT / 2.0,
-                                                        fill,
+                                                        corner,
+                                                        drawn_fill,
                                                         egui::Stroke::new(
                                                             1.0_f32,
                                                             if selected {
-                                                                theme::p().line
+                                                                theme::p()
+                                                                    .line
+                                                                    .gamma_multiply(pill_alpha)
                                                             } else {
                                                                 egui::Color32::TRANSPARENT
                                                             },
@@ -282,30 +344,40 @@ impl LynApp {
                                                         );
                                                     }
                                                     previous_quiet = quiet;
+                                                    let content_painter = if open < 1.0 {
+                                                        painter.with_clip_rect(rect)
+                                                    } else {
+                                                        painter.clone()
+                                                    };
+                                                    let slide_x = -6.0 * (1.0 - open);
+                                                    let pop = 0.88 + 0.12 * open;
                                                     program_icon(
-                                                        &painter,
+                                                        &content_painter,
                                                         rect.left_center()
-                                                            + Vec2::new(TAB_PAD, 0.0),
+                                                            + Vec2::new(TAB_PAD + slide_x, 0.0),
                                                         &cards,
                                                         1.0,
-                                                        1.0,
+                                                        pop,
                                                         if selected {
                                                             theme::p().text
                                                         } else {
                                                             theme::p().muted
                                                         },
-                                                        fill,
+                                                        drawn_fill,
                                                     );
-                                                    painter.galley(
+                                                    content_painter.galley(
                                                         egui::pos2(
                                                             rect.left()
                                                                 + TAB_PAD
+                                                                + slide_x
                                                                 + icon
                                                                 + TAB_ICON_GAP,
                                                             rect.center().y - galley.size().y / 2.0,
                                                         ),
                                                         galley,
-                                                        theme::p().text,
+                                                        theme::p()
+                                                            .text
+                                                            .gamma_multiply(content_alpha),
                                                     );
                                                     response.widget_info(|| {
                                                         egui::WidgetInfo::selected(
@@ -324,22 +396,29 @@ impl LynApp {
                                                     egui::CursorIcon::PointingHand
                                                 })
                                                 .on_hover_text(format!(
-                                                    "{name}\n{cwd}\n{}Double-click to rename · ⌘⇧R",
+                                                    "{name}\n{cwd}\n{}{}",
                                                     if bell {
-                                                        "A program rang the bell\n"
+                                                        format!(
+                                                            "{}\n",
+                                                            t("A program rang the bell")
+                                                        )
                                                     } else {
-                                                        ""
-                                                    }
+                                                        String::new()
+                                                    },
+                                                    t("Double-click to rename · ⌘⇧R")
                                                 ));
-                                            if selected && reveal_active {
+                                            if selected && (reveal_active || open < 1.0) {
                                                 response.scroll_to_me(Some(egui::Align::Center));
                                             }
                                             response.context_menu(|ui| {
-                                                if ui.button("Rename Tab…    ⌘⇧R").clicked() {
+                                                if ui
+                                                    .button(format!("{}    ⌘⇧R", t("Rename Tab…")))
+                                                    .clicked()
+                                                {
                                                     edit_tab = Some(i);
                                                     ui.close();
                                                 }
-                                                if ui.button("Tab Color…").clicked() {
+                                                if ui.button(t("Tab Color…")).clicked() {
                                                     edit_tab = Some(i);
                                                     ui.close();
                                                 }
@@ -347,7 +426,7 @@ impl LynApp {
                                                 if ui
                                                     .add_enabled(
                                                         i > 0,
-                                                        egui::Button::new("Move Tab Left"),
+                                                        egui::Button::new(t("Move Tab Left")),
                                                     )
                                                     .clicked()
                                                 {
@@ -357,7 +436,7 @@ impl LynApp {
                                                 if ui
                                                     .add_enabled(
                                                         i + 1 < tabs,
-                                                        egui::Button::new("Move Tab Right"),
+                                                        egui::Button::new(t("Move Tab Right")),
                                                     )
                                                     .clicked()
                                                 {
@@ -368,7 +447,9 @@ impl LynApp {
                                                 if ui
                                                     .add_enabled(
                                                         tabs > 1,
-                                                        egui::Button::new("Move Tab to New Window"),
+                                                        egui::Button::new(t(
+                                                            "Move Tab to New Window",
+                                                        )),
                                                     )
                                                     .clicked()
                                                 {
@@ -376,7 +457,7 @@ impl LynApp {
                                                     ui.close();
                                                 }
                                                 ui.separator();
-                                                if ui.button("Close Tab").clicked() {
+                                                if ui.button(t("Close Tab")).clicked() {
                                                     close_tab = Some(i);
                                                     ui.close();
                                                 }
@@ -419,7 +500,7 @@ impl LynApp {
                     } else if drag.drag_started() {
                         ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
                     }
-                    let (response, color) = header_icon_button(ui, "Commands");
+                    let (response, color) = header_icon_button(ui, t("Commands"));
                     ui.painter().text(
                         response.rect.center(),
                         egui::Align2::CENTER_CENTER,
@@ -427,8 +508,8 @@ impl LynApp {
                         FontId::proportional(14.0),
                         color,
                     );
-                    palette = response.on_hover_text("Commands · ⌘P").clicked();
-                    let (response, color) = header_icon_button(ui, "New tab");
+                    palette = response.on_hover_text(t("Commands · ⌘P")).clicked();
+                    let (response, color) = header_icon_button(ui, t("New tab"));
                     // A geometric plus stays optically centered regardless of font metrics.
                     let center = response.rect.center();
                     let stroke = egui::Stroke::new(1.5_f32, color);
@@ -440,7 +521,7 @@ impl LynApp {
                         [center - Vec2::new(0.0, 4.0), center + Vec2::new(0.0, 4.0)],
                         stroke,
                     );
-                    new_tab = response.on_hover_text("New tab · ⌘T").clicked();
+                    new_tab = response.on_hover_text(t("New tab · ⌘T")).clicked();
                 });
             });
         if !ctx.input(|i| i.pointer.any_down()) {

@@ -1,6 +1,7 @@
 //! The command journal panel.
 
 use super::*;
+use lyn::i18n::{t, tf};
 
 impl LynApp {
     pub(super) fn journal(&mut self, ctx: &egui::Context) {
@@ -29,23 +30,23 @@ impl LynApp {
             .frame(egui::Frame::new().fill(theme::p().panel).inner_margin(16)).show(ctx, |ui| {
             ui.add_space(10.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Command journal").size(14.0).strong());
+                ui.label(RichText::new(t("Command journal")).size(14.0).strong());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(RichText::new(records.len().to_string()).small().color(theme::p().muted)); });
             });
             ui.add_space(3.0);
-            ui.label(RichText::new("This session, at a glance.").size(11.0).color(theme::p().muted));
+            ui.label(RichText::new(t("This session, at a glance.")).size(11.0).color(theme::p().muted));
             ui.add_space(12.0);
-            ui.add(egui::TextEdit::singleline(&mut self.history_filter).hint_text("Filter commands…").desired_width(f32::INFINITY));
+            ui.add(egui::TextEdit::singleline(&mut self.history_filter).hint_text(t("Filter commands…")).desired_width(f32::INFINITY));
             ui.add_space(14.0);
             let filter = self.history_filter.to_lowercase();
             let visible: Vec<_> = records.iter().rev().filter(|r| r.command.to_lowercase().contains(&filter)).collect();
             if records.is_empty() {
                 ui.add_space(20.0);
-                ui.label(RichText::new(if integrated { "Your next command starts here." } else { "Waiting for shell integration…" }).size(13.0));
+                ui.label(RichText::new(if integrated { t("Your next command starts here.") } else { t("Waiting for shell integration…") }).size(13.0));
                 ui.add_space(8.0);
-                ui.label(RichText::new(if integrated { "Run a command below. Its result and duration will appear here." } else { "The journal works with zsh and fish by themselves, and with bash once it sources lyn.bash (see the README)." }).color(theme::p().muted).size(12.0));
+                ui.label(RichText::new(if integrated { t("Run a command below. Its result and duration will appear here.") } else { t("The journal works with zsh and fish by themselves, and with bash once it sources lyn.bash (see the README).") }).color(theme::p().muted).size(12.0));
             } else if visible.is_empty() {
-                ui.label(RichText::new("No matching commands.").color(theme::p().muted));
+                ui.label(RichText::new(t("No matching commands.")).color(theme::p().muted));
             } else {
                 // Fixed-height virtual rows: only visible journal entries are laid out.
                 egui::ScrollArea::vertical().id_salt("journal_records").auto_shrink([false, false])
@@ -59,11 +60,11 @@ impl LynApp {
                                     ui.horizontal(|ui| {
                                         let (mark,color)=match record.exit_code { Some(0)=>("✓",theme::p().green), Some(_)=>("×",theme::p().red), None=>("•",theme::p().accent) };
                                         ui.label(RichText::new(mark).color(color));
-                                        ui.label(RichText::new(record.duration.map(duration).unwrap_or_else(||"Running".into())).small().color(theme::p().muted));
-                                        if let Some(code)=record.exit_code.filter(|c|*c!=0) { ui.label(RichText::new(format!("exit {code}")).small().color(theme::p().red)); }
+                                        ui.label(RichText::new(record.duration.map(duration).unwrap_or_else(||t("Running").into())).small().color(theme::p().muted));
+                                        if let Some(code)=record.exit_code.filter(|c|*c!=0) { ui.label(RichText::new(tf("exit {code}", &[("code", &code.to_string())])).small().color(theme::p().red)); }
                                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui| {
-                                            if ui.small_button("↗").on_hover_text("Insert into prompt for editing").clicked() { insert=Some(record.command.clone()); }
-                                            if ui.small_button("⧉").on_hover_text("Copy command").clicked() { ctx.copy_text(record.command.clone()); }
+                                            if ui.small_button("↗").on_hover_text(t("Insert into prompt for editing")).clicked() { insert=Some(record.command.clone()); }
+                                            if ui.small_button("⧉").on_hover_text(t("Copy command")).clicked() { ctx.copy_text(record.command.clone()); }
                                         });
                                     });
                                     let mut job=egui::text::LayoutJob::simple(record.command.clone(),FontId::monospace(11.0),theme::p().text,ui.available_width());
@@ -72,7 +73,7 @@ impl LynApp {
                                     ui.add(egui::Label::new(galley)).on_hover_text(&record.command);
                                     ui.horizontal(|ui| {
                                         ui.add(egui::Label::new(RichText::new(truncate(&folder(&record.cwd),15)).size(10.0).color(theme::p().muted)).truncate());
-                                        if record.duration.is_some() && ui.add(egui::Button::new(RichText::new("View output").size(10.0).color(theme::p().accent)).frame(false)).clicked() {
+                                        if record.duration.is_some() && ui.add(egui::Button::new(RichText::new(t("View output")).size(10.0).color(theme::p().accent)).frame(false)).clicked() {
                                             preview=Some((record.command.clone(),record.plain_output(),record.output_truncated));
                                         }
                                     });
@@ -83,7 +84,7 @@ impl LynApp {
                     });
             }
             ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT),|ui| {
-                ui.label(RichText::new("Kept in memory. Never uploaded.").size(10.0).color(theme::p().muted));
+                ui.label(RichText::new(t("Kept in memory. Never uploaded.")).size(10.0).color(theme::p().muted));
                 ui.add(egui::Label::new(RichText::new(short_path(&cwd)).size(11.0).color(theme::p().muted)).truncate());
             });
         });

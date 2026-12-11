@@ -7,6 +7,7 @@ use crate::{
     tab_style::{TAB_COLORS, TabStyle},
     workspace::Workspace,
 };
+use lyn::i18n::{t, tf};
 use serde::Deserialize;
 use std::{
     fs,
@@ -95,13 +96,26 @@ pub fn home() -> PathBuf {
 
 pub fn read(path: &Path) -> Result<Vec<ProjectTab>, String> {
     let name = file_name(path);
-    let file = fs::File::open(path).map_err(|e| format!("Could not open {name}: {e}"))?;
+    let file = fs::File::open(path).map_err(|e| {
+        tf(
+            "Could not open {name}: {error}",
+            &[("name", &name), ("error", &e.to_string())],
+        )
+    })?;
     let mut text = String::new();
     file.take(1_048_577)
         .read_to_string(&mut text)
-        .map_err(|e| format!("Could not read {name}: {e}"))?;
+        .map_err(|e| {
+            tf(
+                "Could not read {name}: {error}",
+                &[("name", &name), ("error", &e.to_string())],
+            )
+        })?;
     if text.len() > 1_048_576 {
-        return Err(format!("{name} is too large to be a Lyn workspace."));
+        return Err(tf(
+            "{name} is too large to be a Lyn workspace.",
+            &[("name", &name)],
+        ));
     }
     let base = path.parent().unwrap_or(Path::new("/"));
     parse(&text, base, &home()).map_err(|e| format!("{name}: {e}"))
@@ -110,10 +124,13 @@ pub fn read(path: &Path) -> Result<Vec<ProjectTab>, String> {
 pub fn parse(text: &str, base: &Path, home: &Path) -> Result<Vec<ProjectTab>, String> {
     let spec: FileSpec = toml::from_str(text).map_err(|e| e.message().to_owned())?;
     if spec.tab.is_empty() {
-        return Err("there are no tabs. Add one with a [[tab]] section.".into());
+        return Err(t("there are no tabs. Add one with a [[tab]] section.").into());
     }
     if spec.tab.len() > MAX_TABS {
-        return Err(format!("more than {MAX_TABS} tabs."));
+        return Err(tf(
+            "more than {count} tabs.",
+            &[("count", &MAX_TABS.to_string())],
+        ));
     }
     spec.tab
         .into_iter()
@@ -128,9 +145,13 @@ pub fn parse(text: &str, base: &Path, home: &Path) -> Result<Vec<ProjectTab>, St
                     .map(|i| i as i32)
                     .ok_or_else(|| {
                         let names: Vec<_> = TAB_COLORS.iter().map(|(n, _)| *n).collect();
-                        format!(
-                            "tab {number} has the color {color:?}. Lyn's colors are {}.",
-                            names.join(", ")
+                        tf(
+                            "tab {number} has the color {color}. Lyn's colors are {colors}.",
+                            &[
+                                ("number", &number.to_string()),
+                                ("color", &format!("{color:?}")),
+                                ("colors", &names.join(", ")),
+                            ],
                         )
                     })?,
             };
@@ -141,11 +162,20 @@ pub fn parse(text: &str, base: &Path, home: &Path) -> Result<Vec<ProjectTab>, St
                 panes: tab.panes,
             };
             let mut count = 0;
-            let tree =
-                convert(node, base, home, &mut count).map_err(|e| format!("tab {number}: {e}"))?;
+            let tree = convert(node, base, home, &mut count).map_err(|e| {
+                tf(
+                    "tab {number}: {error}",
+                    &[("number", &number.to_string()), ("error", &e)],
+                )
+            })?;
             if count > MAX_PANES {
-                return Err(format!(
-                    "tab {number} has {count} panes; a tab holds up to {MAX_PANES}."
+                return Err(tf(
+                    "tab {number} has {count} panes; a tab holds up to {max}.",
+                    &[
+                        ("number", &number.to_string()),
+                        ("count", &count.to_string()),
+                        ("max", &MAX_PANES.to_string()),
+                    ],
                 ));
             }
             Ok(ProjectTab {
@@ -159,11 +189,14 @@ pub fn parse(text: &str, base: &Path, home: &Path) -> Result<Vec<ProjectTab>, St
 fn convert(node: PaneSpec, base: &Path, home: &Path, count: &mut usize) -> Result<Tree, String> {
     let Some(split) = node.split else {
         if node.panes.is_some() || node.ratio.is_some() {
-            return Err("panes and ratio go with split = \"right\" or \"below\".".into());
+            return Err(t("panes and ratio go with split = \"right\" or \"below\".").into());
         }
         *count += 1;
         if *count > MAX_PANES {
-            return Err(format!("a tab holds up to {MAX_PANES} panes."));
+            return Err(tf(
+                "a tab holds up to {max} panes.",
+                &[("max", &MAX_PANES.to_string())],
+            ));
         }
         return Ok(Tree::Pane(resolve(
             node.folder.as_deref().unwrap_or("."),
@@ -172,20 +205,28 @@ fn convert(node: PaneSpec, base: &Path, home: &Path, count: &mut usize) -> Resul
         )?));
     };
     if node.folder.is_some() {
-        return Err("a split has no folder of its own; give each of its panes one.".into());
+        return Err(t("a split has no folder of its own; give each of its panes one.").into());
     }
     let axis = match split.trim().to_ascii_lowercase().as_str() {
         "right" => Axis::Right,
         "below" => Axis::Below,
-        other => return Err(format!("split is {other:?}; use \"right\" or \"below\".")),
+        other => {
+            return Err(tf(
+                "split is {value}; use \"right\" or \"below\".",
+                &[("value", &format!("{other:?}"))],
+            ));
+        }
     };
     let ratio = node.ratio.unwrap_or(0.5);
     if !(ratio.is_finite() && ratio > 0.0 && ratio < 1.0) {
-        return Err(format!("ratio is {ratio}; use a number between 0 and 1."));
+        return Err(tf(
+            "ratio is {ratio}; use a number between 0 and 1.",
+            &[("ratio", &ratio.to_string())],
+        ));
     }
     let panes = node.panes.unwrap_or_default();
     let Ok([first, second]) = <[PaneSpec; 2]>::try_from(panes) else {
-        return Err("a split has exactly two panes: panes = [{ … }, { … }].".into());
+        return Err(t("a split has exactly two panes: panes = [{ … }, { … }].").into());
     };
     Ok(Tree::Split {
         axis,
@@ -198,7 +239,7 @@ fn convert(node: PaneSpec, base: &Path, home: &Path, count: &mut usize) -> Resul
 /// `~/…`, an absolute folder, or one relative to the workspace file.
 fn resolve(folder: &str, base: &Path, home: &Path) -> Result<PathBuf, String> {
     if folder.contains('\0') || folder.len() > 4096 {
-        return Err("a folder name is not valid.".into());
+        return Err(t("a folder name is not valid.").into());
     }
     let path = if folder == "~" {
         home.to_owned()
@@ -364,7 +405,12 @@ pub fn write(path: &Path, workspace: &Workspace) -> Result<(), String> {
     if result.is_err() {
         let _ = fs::remove_file(&temporary);
     }
-    result.map_err(|e| format!("Could not save {name}: {e}"))
+    result.map_err(|e| {
+        tf(
+            "Could not save {name}: {error}",
+            &[("name", &name), ("error", &e.to_string())],
+        )
+    })
 }
 
 pub fn file_name(path: &Path) -> String {

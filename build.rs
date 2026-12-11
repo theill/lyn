@@ -63,6 +63,10 @@ fn main() {
     println!("cargo:rustc-env=LYN_SETTINGS_LIBRARY={}", library.display());
     // The menu bar loads at startup, so it is AppKit only and kept out of the SwiftUI library.
     let menu = out.join("libLynMenu.dylib");
-    compile(&menu, &["native/Menu.swift", "native/ProgramIcons.swift"], "LynMenu");
+    compile(
+        &menu,
+        &["native/Menu.swift", "native/ProgramIcons.swift"],
+        "LynMenu",
+    );
     println!("cargo:rustc-env=LYN_MENU_LIBRARY={}", menu.display());
 }
