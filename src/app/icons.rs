@@ -74,8 +74,7 @@ pub(super) fn icon_texture(
     };
 
     if label.dev_server
-        && let Some(project) =
-            project_icons.icon_for(ctx, &label.cwd, label.localhost.as_deref())
+        && let Some(project) = project_icons.icon_for(ctx, &label.cwd, label.localhost.as_deref())
     {
         return Some(project);
     }

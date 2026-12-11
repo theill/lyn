@@ -99,6 +99,15 @@ const MENUS: &[Menu] = &[
             run("Split Right", "d", CMD, Action::SplitRight),
             run("Split Below", "d", CMD_SHIFT, Action::SplitBelow),
             Item::Separator,
+            run("Sync Panes", "i", CMD_SHIFT, Action::SyncPanes),
+            run(
+                "Send Answer to Other Pane",
+                "e",
+                CMD_SHIFT,
+                Action::SendOutput,
+            ),
+            run("Copy Last Output", "", NONE, Action::CopyOutput),
+            Item::Separator,
             run("Close Pane", "w", CMD, Action::ClosePane),
         ],
     },
@@ -239,6 +248,7 @@ type Notify = unsafe extern "C" fn(*const c_char, *const c_char, u64);
 type TakeClick = unsafe extern "C" fn() -> u64;
 type RenderEmoji = unsafe extern "C" fn(*const c_char, i32, i32, *mut u8) -> i32;
 type DecodeImage = unsafe extern "C" fn(*const u8, usize, i32, i32, *mut u8) -> i32;
+type PopupMenu = unsafe extern "C" fn(*const c_char, extern "C" fn(i32)) -> i32;
 struct Library {
     set_appearance: SetAppearance,
     title_bar_double_click: TitleBarDoubleClick,
@@ -247,6 +257,7 @@ struct Library {
     take_click: TakeClick,
     render_emoji: RenderEmoji,
     decode_image: DecodeImage,
+    popup_menu: Option<PopupMenu>,
     /// Whether notifications play their sound (Settings › Notifications).
     notify_sound: Option<unsafe extern "C" fn(i32)>,
 }
@@ -255,10 +266,12 @@ static LIBRARY: OnceLock<Library> = OnceLock::new();
 static ACTIONS: OnceLock<Vec<Action>> = OnceLock::new();
 struct Queue {
     events: Vec<(i32, Option<String>)>,
+    popup: Option<i32>,
     ctx: Option<egui::Context>,
 }
 static QUEUE: Mutex<Queue> = Mutex::new(Queue {
     events: Vec::new(),
+    popup: None,
     ctx: None,
 });
 
@@ -318,14 +331,19 @@ pub fn install(ctx: &egui::Context) -> Result<(), String> {
     if unsafe { install(json.as_ptr(), menu_event) } == 0 {
         return Err("The menu layout was rejected".into());
     }
-    // SAFETY: Optional symbol from our own library; checked for null before use.
-    let notify_sound = unsafe {
-        let symbol = libc::dlsym(handle, c"lyn_notify_sound".as_ptr());
-        (!symbol.is_null())
-            .then(|| std::mem::transmute::<*mut c_void, unsafe extern "C" fn(i32)>(symbol))
+    // SAFETY: Optional symbols from our own library; checked for null before use.
+    let (notify_sound, popup_menu) = unsafe {
+        let sound = libc::dlsym(handle, c"lyn_notify_sound".as_ptr());
+        let popup = libc::dlsym(handle, c"lyn_popup_menu".as_ptr());
+        (
+            (!sound.is_null())
+                .then(|| std::mem::transmute::<*mut c_void, unsafe extern "C" fn(i32)>(sound)),
+            (!popup.is_null()).then(|| std::mem::transmute::<*mut c_void, PopupMenu>(popup)),
+        )
     };
     let _ = LIBRARY.set(Library {
         notify_sound,
+        popup_menu,
         set_appearance,
         title_bar_double_click,
         program_icon,
@@ -350,6 +368,36 @@ extern "C" fn menu_event(id: i32, text: *const c_char) {
     if let Some(ctx) = &queue.ctx {
         ctx.request_repaint();
     }
+}
+
+extern "C" fn popup_event(id: i32) {
+    let mut queue = QUEUE.lock();
+    queue.popup = Some(id);
+    if let Some(ctx) = &queue.ctx {
+        ctx.request_repaint();
+    }
+}
+
+/// Shows a native macOS popup menu described by JSON at the mouse location.
+pub fn show_popup(json: &str, ctx: &egui::Context) -> bool {
+    let Some(popup) = LIBRARY.get().and_then(|l| l.popup_menu) else {
+        return false;
+    };
+    let Ok(json) = CString::new(json) else {
+        return false;
+    };
+    {
+        let mut queue = QUEUE.lock();
+        queue.ctx = Some(ctx.clone());
+        queue.popup = None;
+    }
+    // SAFETY: Main thread; Swift decodes the JSON synchronously before returning.
+    unsafe { popup(json.as_ptr(), popup_event) != 0 }
+}
+
+/// The item id chosen from the last native popup menu (`-1` if dismissed).
+pub fn take_popup_event() -> Option<i32> {
+    QUEUE.lock().popup.take()
 }
 
 /// Menu items chosen since the last frame, with the pasteboard text for Paste.

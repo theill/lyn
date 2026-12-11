@@ -1,5 +1,8 @@
 use crate::{
-    layout::{Axis, Direction, Layout, MAX_PANES},
+    layout::{
+        Axis, Direction, Layout, MAX_PANES, drop_preview_rect, drop_zone, outer_drop_preview_rect,
+        outer_drop_zone,
+    },
     render::TerminalView,
     tab_style::{TAB_COLORS, TabStyle},
 };
@@ -55,6 +58,8 @@ struct Tab {
     origin: Option<PathBuf>,
     /// The pane that fills the whole tab for now; the layout underneath is kept.
     zoomed: Option<u64>,
+    /// Mirror keyboard and paste input to every non-git pane in this tab.
+    sync_input: bool,
     /// Where each pane was drawn last frame, and the layout animation in progress:
     /// when it started and where each pane set out from.
     shown: HashMap<u64, egui::Rect>,
@@ -75,6 +80,47 @@ impl Tab {
             Some(id) if self.panes.iter().any(|p| p.id == id) => vec![(id, rect)],
             _ => self.layout.panes(rect, PANE_GAP),
         }
+    }
+    /// Live non-git panes in this tab that participate in synced input.
+    fn syncable_panes(&self) -> Vec<usize> {
+        self.panes
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.git_repo.is_none() && !p.session.has_exited())
+            .map(|(i, _)| i)
+            .collect()
+    }
+    /// Live non-git panes other than `source` that can receive sent output.
+    fn other_shell_panes(&self, source: usize) -> Vec<usize> {
+        self.panes
+            .iter()
+            .enumerate()
+            .filter(|&(i, p)| i != source && p.git_repo.is_none() && !p.session.has_exited())
+            .map(|(i, _)| i)
+            .collect()
+    }
+}
+
+/// An interaction from a pane's header buttons.
+pub(super) enum PaneCommand {
+    Action(usize, Action),
+    SendTo {
+        source: usize,
+        target: usize,
+        with_prefix: bool,
+    },
+    CopyOutput(usize),
+    ShowSendMenu {
+        source: usize,
+    },
+}
+
+fn format_cross_check(prefix: &str, answer: &str) -> String {
+    let prefix = prefix.trim();
+    if prefix.is_empty() {
+        answer.to_owned()
+    } else {
+        format!("{prefix}\n\n{answer}")
     }
 }
 /// Runs in the user's login shell, which can be zsh, bash or fish: only `exec` and one
@@ -100,6 +146,8 @@ pub struct LynApp {
     last_header_tab: Option<u64>,
     /// The tab being dragged along the track, and where in it the pointer grabbed it.
     tab_drag: Option<(u64, f32)>,
+    /// The pane being dragged by its header: `(pane_id, press_pos, threshold_crossed)`.
+    pane_drag: Option<(u64, egui::Pos2, bool)>,
     /// Windows beyond the first, and which window has focus (`None`: the first).
     windows: Vec<Window>,
     next_window: u64,
@@ -125,6 +173,9 @@ pub struct LynApp {
     restart_after_exit: bool,
     /// Lyn › Check for Updates… in progress, and what it found.
     update: Update,
+    /// True when the current update check was triggered from Settings (show status there,
+    /// not in an egui dialog hidden behind the Settings window).
+    update_from_settings: bool,
     pending_paste: Option<String>,
     ime: String,
     startup: std::time::Instant,
@@ -138,6 +189,10 @@ pub struct LynApp {
     bell_bounced: bool,
     /// The appearance last handed to egui and AppKit.
     applied_appearance: Option<lyn::settings::Appearance>,
+    /// Pane whose output was just copied via ⌥-click on ↗, for brief checkmark feedback.
+    copied_pane: Option<(u64, Instant)>,
+    /// Actions backing the open native macOS popup menu, with the window that opened it.
+    pending_popup: Option<(Option<u64>, Vec<PaneCommand>)>,
 }
 impl LynApp {
     pub fn new(cc: &eframe::CreationContext<'_>, cwd: Option<PathBuf>) -> Self {
@@ -163,6 +218,7 @@ impl LynApp {
             next_id: 1,
             last_header_tab: None,
             tab_drag: None,
+            pane_drag: None,
             windows: Vec::new(),
             next_window: 1,
             focused_window: None,
@@ -180,6 +236,7 @@ impl LynApp {
             quit_confirmed: false,
             restart_after_exit: false,
             update: Update::Idle,
+            update_from_settings: false,
             pending_paste: None,
             ime: String::new(),
             startup: std::time::Instant::now(),
@@ -191,6 +248,8 @@ impl LynApp {
             menu_installed: false,
             bell_bounced: false,
             applied_appearance: None,
+            copied_pane: None,
+            pending_popup: None,
         };
         crate::documents::set_context(&cc.egui_ctx);
         // Launched to open workspace files: they are the window, not the last session.
@@ -286,6 +345,7 @@ impl LynApp {
                 style: tab.style,
                 pane_bounds: None,
                 zoomed: None,
+                sync_input: false,
                 shown: HashMap::new(),
                 animation: None,
                 opening: None,
@@ -376,6 +436,7 @@ impl LynApp {
                     style: saved_tab.style.clone(),
                     pane_bounds: None,
                     zoomed: None,
+                    sync_input: false,
                     shown: HashMap::new(),
                     animation: None,
                     opening: None,
@@ -524,6 +585,7 @@ impl LynApp {
                 style: TabStyle::default(),
                 pane_bounds: None,
                 zoomed: None,
+                sync_input: false,
                 shown: HashMap::new(),
                 animation: None,
                 opening: animate.then(Instant::now),
@@ -575,6 +637,9 @@ impl LynApp {
         let removed = tab.panes.remove(index);
         if tab.zoomed == Some(removed.id) || tab.panes.len() < 2 {
             tab.zoomed = None;
+        }
+        if tab.syncable_panes().len() < 2 {
+            tab.sync_input = false;
         }
         tab.animate();
         tab.shown.remove(&removed.id);
@@ -698,8 +763,13 @@ impl LynApp {
             Action::NewTab => self.new_tab(ctx, None),
             Action::NewWindow => self.new_window(ctx, None),
             Action::CheckForUpdates => {
-                if matches!(self.update, Update::Idle) {
+                if matches!(
+                    self.update,
+                    Update::Idle | Update::UpToDate | Update::Failed(_)
+                ) {
+                    self.update_from_settings = false;
                     self.update = Update::Checking(crate::updater::check());
+                    crate::native_settings::sync_update_status("checking", None);
                 }
             }
             Action::EditTab => {
@@ -727,6 +797,9 @@ impl LynApp {
                     let id = t.panes[t.active].id;
                     t.animate();
                     t.zoomed = if t.zoomed == Some(id) { None } else { Some(id) };
+                    if t.zoomed.is_some() {
+                        t.sync_input = false;
+                    }
                 }
             }
             Action::SplitRight | Action::SplitBelow => {
@@ -784,6 +857,37 @@ impl LynApp {
                 self.search.focus = true;
             }
             Action::GitPane => self.toggle_git_pane(ctx),
+            Action::SyncPanes => {
+                if let Some(t) = self.tabs.get_mut(self.active) {
+                    if t.syncable_panes().len() > 1 {
+                        t.sync_input = !t.sync_input;
+                        if t.sync_input {
+                            t.zoomed = None;
+                        }
+                    } else {
+                        t.sync_input = false;
+                    }
+                }
+            }
+            Action::SendOutput | Action::SendOutputRaw => {
+                let with_prefix = matches!(action, Action::SendOutput);
+                if let Some(tab) = self.tabs.get(self.active) {
+                    let source = tab.active;
+                    let others = tab.other_shell_panes(source);
+                    if let Some(&target) = others
+                        .iter()
+                        .find(|&&i| i > source)
+                        .or_else(|| others.first())
+                    {
+                        self.send_pane_output(source, target, with_prefix);
+                    }
+                }
+            }
+            Action::CopyOutput => {
+                if let Some(tab) = self.tabs.get(self.active) {
+                    self.copy_pane_output(tab.active, ctx);
+                }
+            }
             Action::OpenWorkspace => {
                 if let Err(error) = crate::documents::open_panel(&self.cwd()) {
                     self.error = Some(error);
@@ -885,12 +989,272 @@ impl LynApp {
             self.error = Some(e);
         }
     }
+    fn input_targets(&self) -> Vec<usize> {
+        let Some(tab) = self.tabs.get(self.active) else {
+            return Vec::new();
+        };
+        if tab.sync_input && tab.zoomed.is_none() {
+            let synced = tab.syncable_panes();
+            if synced.len() > 1 {
+                return synced;
+            }
+        }
+        (tab.active < tab.panes.len())
+            .then_some(vec![tab.active])
+            .unwrap_or_default()
+    }
     fn send(&mut self, bytes: Vec<u8>) {
-        if let Some(p) = self.active_pane() {
+        let targets = self.input_targets();
+        let Some(tab) = self.tabs.get(self.active) else {
+            return;
+        };
+        let text = std::str::from_utf8(&bytes).ok();
+        let mut error = None;
+        for i in targets {
+            if let Some(p) = tab.panes.get(i) {
+                if let Some(s) = text {
+                    p.session.record_prompt_text(s);
+                }
+                if let Err(e) = p.session.write(bytes.clone()) {
+                    if error.is_none() {
+                        error = Some(e);
+                    }
+                } else {
+                    p.session.scroll(Scroll::Bottom);
+                }
+            }
+        }
+        if let Some(e) = error {
+            self.error = Some(e);
+        }
+    }
+    fn send_key(&mut self, key: Key, m: egui::Modifiers) {
+        let targets = self.input_targets();
+        let Some(tab) = self.tabs.get(self.active) else {
+            return;
+        };
+        let is_submit = key == Key::Enter && !m.shift && !m.alt && !m.ctrl;
+        let is_newline = key == Key::Enter && (m.shift || m.alt) && !m.ctrl;
+        let is_backspace = key == Key::Backspace && !m.ctrl && !m.alt;
+        let clears_draft = key == Key::Escape || (m.ctrl && matches!(key, Key::C | Key::U));
+        let option_as_alt = self.settings.option_as_alt;
+        let mut error = None;
+        for i in targets {
+            let Some(p) = tab.panes.get(i) else {
+                continue;
+            };
+            let mode = *p.session.terminal.lock().mode();
+            let Some(bytes) = input::key_bytes(key, m, mode, option_as_alt) else {
+                continue;
+            };
+            if is_submit {
+                p.session.mark_submit_line();
+            } else if is_newline {
+                p.session.record_prompt_text("\n");
+            } else if is_backspace {
+                p.session.record_prompt_backspace();
+            } else if clears_draft {
+                p.session.clear_prompt_draft();
+            }
             if let Err(e) = p.session.write(bytes) {
-                self.error = Some(e);
+                if error.is_none() {
+                    error = Some(e);
+                }
             } else {
                 p.session.scroll(Scroll::Bottom);
+            }
+        }
+        if let Some(e) = error {
+            self.error = Some(e);
+        }
+    }
+    fn send_paste_now(&mut self, text: &str) {
+        let targets = self.input_targets();
+        let Some(tab) = self.tabs.get(self.active) else {
+            return;
+        };
+        let mut error = None;
+        for i in targets {
+            let Some(p) = tab.panes.get(i) else {
+                continue;
+            };
+            p.session.record_prompt_text(text);
+            let mode = *p.session.terminal.lock().mode();
+            if let Err(e) = p.session.write(input::paste_bytes(text, mode)) {
+                if error.is_none() {
+                    error = Some(e);
+                }
+            } else {
+                p.session.scroll(Scroll::Bottom);
+            }
+        }
+        if let Some(e) = error {
+            self.error = Some(e);
+        }
+    }
+    fn send_pane_output(&mut self, source: usize, target: usize, with_prefix: bool) {
+        let Some(tab) = self.tabs.get_mut(self.active) else {
+            return;
+        };
+        if source >= tab.panes.len() || target >= tab.panes.len() || source == target {
+            return;
+        }
+        let Some(captured) = tab.panes[source].session.capture_output() else {
+            self.error = Some(t("No output to send from this pane.").into());
+            return;
+        };
+        let payload = if with_prefix {
+            format_cross_check(&self.settings.cross_check_prefix, &captured)
+        } else {
+            captured
+        };
+        // Focus the target pane and turn Sync off so pressing Return only submits there.
+        tab.sync_input = false;
+        tab.zoomed = None;
+        tab.active = target;
+        self.paste(payload);
+    }
+    fn copy_pane_output(&mut self, source: usize, ctx: &egui::Context) {
+        let Some(tab) = self.tabs.get(self.active) else {
+            return;
+        };
+        let Some(pane) = tab.panes.get(source) else {
+            return;
+        };
+        let Some(captured) = pane.session.capture_output() else {
+            self.error = Some(t("No output to copy from this pane.").into());
+            return;
+        };
+        let id = pane.id;
+        ctx.copy_text(captured);
+        self.copied_pane = Some((id, Instant::now()));
+        ctx.request_repaint();
+    }
+    fn open_send_menu(&mut self, source: usize, ctx: &egui::Context) {
+        let Some(tab) = self.tabs.get(self.active) else {
+            return;
+        };
+        let others = tab.other_shell_panes(source);
+        if others.is_empty() {
+            return;
+        }
+        let shell = folder(&self.settings.shell);
+        let raw_labels: Vec<(usize, String, String)> = others
+            .iter()
+            .map(|&idx| {
+                let label = pane_label(&tab.panes[idx], &shell);
+                (idx, label.name, label.detail)
+            })
+            .collect();
+        let mut counts: HashMap<&str, usize> = HashMap::new();
+        for (_, name, _) in &raw_labels {
+            *counts.entry(name.as_str()).or_insert(0) += 1;
+        }
+        let targets: Vec<(usize, String)> = raw_labels
+            .iter()
+            .enumerate()
+            .map(|(n, (idx, name, detail))| {
+                let display = if counts.get(name.as_str()).copied().unwrap_or(0) > 1 {
+                    if !detail.is_empty() {
+                        format!("{name} — {detail}")
+                    } else {
+                        format!("{name} #{}", n + 1)
+                    }
+                } else {
+                    name.clone()
+                };
+                (*idx, display)
+            })
+            .collect();
+
+        let mut commands = Vec::new();
+        let mut items = Vec::new();
+        for (target, name) in &targets {
+            let id = commands.len();
+            commands.push(PaneCommand::SendTo {
+                source,
+                target: *target,
+                with_prefix: true,
+            });
+            items.push(serde_json::json!({
+                "id": id,
+                "title": tf("Send to {pane}", &[("pane", name)]),
+                "symbol": "arrow.up.right"
+            }));
+        }
+        items.push(serde_json::json!({ "separator": true }));
+        if targets.len() == 1 {
+            let (target, name) = &targets[0];
+            let id = commands.len();
+            commands.push(PaneCommand::SendTo {
+                source,
+                target: *target,
+                with_prefix: false,
+            });
+            items.push(serde_json::json!({
+                "id": id,
+                "title": tf("Send Without Prefix to {pane}", &[("pane", name)]),
+                "symbol": "text.insert"
+            }));
+        } else {
+            let mut sub = Vec::new();
+            for (target, name) in &targets {
+                let id = commands.len();
+                commands.push(PaneCommand::SendTo {
+                    source,
+                    target: *target,
+                    with_prefix: false,
+                });
+                sub.push(serde_json::json!({
+                    "id": id,
+                    "title": name,
+                    "symbol": "arrow.up.right"
+                }));
+            }
+            items.push(serde_json::json!({
+                "title": t("Send Without Prefix"),
+                "symbol": "text.insert",
+                "submenu": sub
+            }));
+        }
+        items.push(serde_json::json!({ "separator": true }));
+        let copy_id = commands.len();
+        commands.push(PaneCommand::CopyOutput(source));
+        items.push(serde_json::json!({
+            "id": copy_id,
+            "title": t("Copy Answer"),
+            "symbol": "doc.on.doc"
+        }));
+
+        let json = serde_json::Value::Array(items).to_string();
+        if crate::menu::show_popup(&json, ctx) {
+            self.pending_popup = Some((self.focused_window, commands));
+        }
+    }
+    pub(super) fn run_pane_command(&mut self, cmd: PaneCommand, ctx: &egui::Context) -> bool {
+        match cmd {
+            PaneCommand::Action(index, action) => {
+                if let Some(tab) = self.tabs.get_mut(self.active) {
+                    tab.active = index;
+                }
+                self.act(action, ctx);
+                !self.tabs.is_empty()
+            }
+            PaneCommand::SendTo {
+                source,
+                target,
+                with_prefix,
+            } => {
+                self.send_pane_output(source, target, with_prefix);
+                true
+            }
+            PaneCommand::CopyOutput(source) => {
+                self.copy_pane_output(source, ctx);
+                true
+            }
+            PaneCommand::ShowSendMenu { source } => {
+                self.open_send_menu(source, ctx);
+                false
             }
         }
     }
@@ -911,22 +1275,33 @@ impl LynApp {
             lyn::session::clear_screen_and_scrollback(&mut term, busy);
         }
         p.session.metadata.lock().images.clear();
+        p.session.clear_submit_line();
         p.session.touch();
         if !busy {
-            self.send(vec![12]);
+            let _ = p.session.write(vec![12]);
         }
     }
     fn paste(&mut self, text: String) {
-        let mode = self
-            .active_pane()
-            .map(|p| *p.session.terminal.lock().mode())
-            .unwrap_or_default();
         if text.len() > 1_048_576 {
             self.error = Some(t("Paste exceeds 1 MiB. Use a file for larger input.").into());
-        } else if text.contains(['\n', '\r']) && !mode.contains(TermMode::BRACKETED_PASTE) {
+            return;
+        }
+        let targets = self.input_targets();
+        let unbracketed = self.tabs.get(self.active).is_some_and(|tab| {
+            targets.iter().any(|&i| {
+                tab.panes.get(i).is_some_and(|p| {
+                    !p.session
+                        .terminal
+                        .lock()
+                        .mode()
+                        .contains(TermMode::BRACKETED_PASTE)
+                })
+            })
+        });
+        if text.contains(['\n', '\r']) && unbracketed {
             self.pending_paste = Some(text);
         } else {
-            self.send(input::paste_bytes(&text, mode));
+            self.send_paste_now(&text);
         }
     }
     /// Files dragged from Finder (or anywhere) are typed into the active pane as
@@ -1031,6 +1406,8 @@ impl LynApp {
                     }),
                     Key::W => Some(Action::ClosePane),
                     Key::H if m.shift => Some(Action::History),
+                    Key::I if m.shift && !m.alt && !m.ctrl => Some(Action::SyncPanes),
+                    Key::E if m.shift && !m.alt && !m.ctrl => Some(Action::SendOutput),
                     Key::F => Some(Action::Find),
                     Key::G if !m.shift && !m.alt && !m.ctrl => Some(Action::GitPane),
                     Key::Comma => Some(Action::Preferences),
@@ -1120,10 +1497,7 @@ impl LynApp {
                         }
                         continue;
                     }
-                    if let Some(bytes) = input::key_bytes(key, m, mode, self.settings.option_as_alt)
-                    {
-                        self.send(bytes);
-                    }
+                    self.send_key(key, m);
                 }
                 egui::Event::Paste(text) => self.paste(text),
                 egui::Event::Copy => {
@@ -1140,7 +1514,11 @@ impl LynApp {
                 }
                 egui::Event::Ime(egui::ImeEvent::Disabled) => self.ime.clear(),
                 egui::Event::WindowFocused(focused) if mode.contains(TermMode::FOCUS_IN_OUT) => {
-                    self.send(if focused { b"\x1b[I" } else { b"\x1b[O" }.to_vec());
+                    if let Some(p) = self.active_pane() {
+                        let _ = p
+                            .session
+                            .write(if focused { b"\x1b[I" } else { b"\x1b[O" }.to_vec());
+                    }
                 }
                 _ => {}
             }
@@ -1188,6 +1566,26 @@ impl LynApp {
         }
         for path in crate::documents::take_saved() {
             self.save_workspace_file(&path);
+        }
+        if let Some(id) = crate::menu::take_popup_event()
+            && let Some((window_num, mut commands)) = self.pending_popup.take()
+            && let Ok(index) = usize::try_from(id)
+            && index < commands.len()
+        {
+            let cmd = commands.swap_remove(index);
+            if let Some(win_idx) =
+                window_num.and_then(|n| self.windows.iter().position(|w| w.number == n))
+            {
+                let mut window = self.windows.remove(win_idx);
+                self.swap_window(&mut window.state);
+                self.run_pane_command(cmd, ctx);
+                self.swap_window(&mut window.state);
+                if !window.state.tabs.is_empty() {
+                    self.windows.insert(win_idx.min(self.windows.len()), window);
+                }
+            } else {
+                self.run_pane_command(cmd, ctx);
+            }
         }
         for (action, text) in crate::menu::take_events() {
             match action {
@@ -1348,11 +1746,7 @@ impl LynApp {
                 t("Paste"),
             );
             if answer == Some(true) {
-                let mode = self
-                    .active_pane()
-                    .map(|p| *p.session.terminal.lock().mode())
-                    .unwrap_or_default();
-                self.send(input::paste_bytes(&text, mode));
+                self.send_paste_now(&text);
             }
             if answer.is_some() {
                 self.pending_paste = None;
@@ -1503,7 +1897,25 @@ impl eframe::App for LynApp {
             self.settings = settings;
         }
         if crate::native_settings::take_check_updates() {
-            self.act(Action::CheckForUpdates, ctx);
+            if matches!(
+                self.update,
+                Update::Idle | Update::UpToDate | Update::Failed(_)
+            ) {
+                self.update_from_settings = true;
+                self.update = Update::Checking(crate::updater::check());
+                crate::native_settings::sync_update_status("checking", None);
+            }
+        }
+        if crate::native_settings::take_install_update()
+            && let Update::Available(release) = &self.update
+        {
+            self.update = Update::Installing(crate::updater::install(release.clone()));
+            crate::native_settings::sync_update_status("installing", None);
+        }
+        if crate::native_settings::take_dismiss_update() {
+            self.update = Update::Idle;
+            self.update_from_settings = false;
+            crate::native_settings::sync_update_status("idle", None);
         }
         if crate::native_settings::take_restart() {
             // Quit the usual way ("Quit Lyn?" still asks while a command runs); on_exit
@@ -1553,12 +1965,8 @@ impl eframe::App for LynApp {
         self.journal(ctx);
         self.find(ctx);
         let (mut focus_terminal, pane_action) = self.panes(ctx);
-        if let Some((index, action)) = pane_action {
-            if let Some(tab) = self.tabs.get_mut(self.active) {
-                tab.active = index;
-            }
-            self.act(action, ctx);
-            focus_terminal = !self.tabs.is_empty();
+        if let Some(command) = pane_action {
+            focus_terminal = self.run_pane_command(command, ctx);
         }
         if focus_terminal {
             ctx.memory_mut(|m| m.surrender_focus(m.focused().unwrap_or(egui::Id::NULL)));
@@ -1623,15 +2031,33 @@ impl LynApp {
                         .map_or(0, |d| d.as_secs());
                     self.save();
                     self.update = match found {
-                        Some(release) => Update::Available(release),
-                        None => Update::UpToDate,
+                        Some(release) => {
+                            crate::native_settings::sync_update_status(
+                                "available",
+                                Some(&release.version),
+                            );
+                            Update::Available(release)
+                        }
+                        None => {
+                            crate::native_settings::sync_update_status("up_to_date", None);
+                            Update::UpToDate
+                        }
                     };
                 }
-                Ok(Err(error)) => self.update = Update::Failed(error),
+                Ok(Err(error)) => {
+                    crate::native_settings::sync_update_status("failed", Some(&error));
+                    self.update = Update::Failed(error);
+                }
                 Err(TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(100)),
-                Err(TryRecvError::Disconnected) => self.update = Update::Idle,
+                Err(TryRecvError::Disconnected) => {
+                    crate::native_settings::sync_update_status("idle", None);
+                    self.update = Update::Idle;
+                }
             },
             Update::Available(release) => {
+                if self.update_from_settings {
+                    return;
+                }
                 let answer = dialog(
                     ctx,
                     "update",
@@ -1649,13 +2075,20 @@ impl LynApp {
                 );
                 match answer {
                     Some(true) => {
-                        self.update = Update::Installing(crate::updater::install(release.clone()))
+                        crate::native_settings::sync_update_status("installing", None);
+                        self.update = Update::Installing(crate::updater::install(release.clone()));
                     }
-                    Some(false) => self.update = Update::Idle,
+                    Some(false) => {
+                        crate::native_settings::sync_update_status("idle", None);
+                        self.update = Update::Idle;
+                    }
                     None => {}
                 }
             }
             Update::UpToDate => {
+                if self.update_from_settings {
+                    return;
+                }
                 let answer = dialog(
                     ctx,
                     "update",
@@ -1677,24 +2110,35 @@ impl LynApp {
                     self.update = Update::Restarting;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
-                Ok(Err(error)) => self.update = Update::Failed(error),
+                Ok(Err(error)) => {
+                    crate::native_settings::sync_update_status("failed", Some(&error));
+                    self.update = Update::Failed(error);
+                }
                 Err(TryRecvError::Empty) => {
-                    dialog(
-                        ctx,
-                        "update",
-                        t("Installing the update…"),
-                        t(
-                            "Downloading and checking the new Lyn. It restarts by itself when it's ready.",
-                        ),
-                        None,
-                        "",
-                        t("Hide"),
-                    );
+                    if !self.update_from_settings {
+                        dialog(
+                            ctx,
+                            "update",
+                            t("Installing the update…"),
+                            t(
+                                "Downloading and checking the new Lyn. It restarts by itself when it's ready.",
+                            ),
+                            None,
+                            "",
+                            t("Hide"),
+                        );
+                    }
                     ctx.request_repaint_after(Duration::from_millis(100));
                 }
-                Err(TryRecvError::Disconnected) => self.update = Update::Idle,
+                Err(TryRecvError::Disconnected) => {
+                    crate::native_settings::sync_update_status("idle", None);
+                    self.update = Update::Idle;
+                }
             },
             Update::Failed(error) => {
+                if self.update_from_settings {
+                    return;
+                }
                 let answer = dialog(
                     ctx,
                     "update",
@@ -1769,7 +2213,10 @@ mod tests {
             "foreman start",
             "make dev",
         ] {
-            assert!(project_icon::is_dev_server(cmd), "expected dev server: {cmd}");
+            assert!(
+                project_icon::is_dev_server(cmd),
+                "expected dev server: {cmd}"
+            );
         }
         for cmd in [
             "claude",
@@ -1781,7 +2228,10 @@ mod tests {
             "bundle install",
             "npm install",
         ] {
-            assert!(!project_icon::is_dev_server(cmd), "unexpected dev server: {cmd}");
+            assert!(
+                !project_icon::is_dev_server(cmd),
+                "unexpected dev server: {cmd}"
+            );
         }
 
         // Localhost extraction including ANSI-colored banners
@@ -1801,13 +2251,21 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("lyn-proj-icon-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("public")).unwrap();
-        std::fs::write(dir.join("public/favicon.ico"), b"\x00\x00\x01\x00placeholder").unwrap();
+        std::fs::write(
+            dir.join("public/favicon.ico"),
+            b"\x00\x00\x01\x00placeholder",
+        )
+        .unwrap();
         assert_eq!(
             project_icon::find_local_icon(&dir),
             Some(dir.join("public/favicon.ico"))
         );
         // High-res apple-touch-icon wins over favicon.ico.
-        std::fs::write(dir.join("public/apple-touch-icon.png"), b"\x89PNG\r\n\x1a\nxxxx").unwrap();
+        std::fs::write(
+            dir.join("public/apple-touch-icon.png"),
+            b"\x89PNG\r\n\x1a\nxxxx",
+        )
+        .unwrap();
         assert_eq!(
             project_icon::find_local_icon(&dir),
             Some(dir.join("public/apple-touch-icon.png"))
@@ -1832,7 +2290,11 @@ mod tests {
             project_icon::find_project_url(&dir),
             Some("https://knipsmig.dk".into())
         );
-        std::fs::write(dir.join(".lyn-icon"), "https://odiary.app/apple-touch-icon.png\n").unwrap();
+        std::fs::write(
+            dir.join(".lyn-icon"),
+            "https://odiary.app/apple-touch-icon.png\n",
+        )
+        .unwrap();
         assert_eq!(
             project_icon::find_project_url(&dir),
             Some("https://odiary.app/apple-touch-icon.png".into())
@@ -2106,5 +2568,15 @@ mod tests {
             }
         }
         assert_eq!(Direction::shortcut(Key::D, command_option), None);
+    }
+
+    #[test]
+    fn format_cross_check_prepends_prefix_only_when_non_empty() {
+        assert_eq!(
+            format_cross_check("Another AI said:", "Use SQLite."),
+            "Another AI said:\n\nUse SQLite."
+        );
+        assert_eq!(format_cross_check("   ", "Use SQLite."), "Use SQLite.");
+        assert_eq!(format_cross_check("", "Use SQLite."), "Use SQLite.");
     }
 }

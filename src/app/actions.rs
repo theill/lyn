@@ -46,6 +46,10 @@ pub(crate) enum Action {
     PreviousTab,
     FocusPane(Direction),
     GitPane,
+    SyncPanes,
+    SendOutput,
+    SendOutputRaw,
+    CopyOutput,
     OpenWorkspace,
     SaveWorkspace,
     /// Menu-only: copy the selection.
@@ -98,6 +102,10 @@ pub(super) const ACTIONS: &[(&str, &str, Action)] = &[
     ("Toggle command journal", "⌘⇧H", Action::History),
     ("Find in scrollback", "⌘F", Action::Find),
     ("Git details", "⌘G", Action::GitPane),
+    ("Sync panes in tab", "⌘⇧I", Action::SyncPanes),
+    ("Send answer to other pane", "⌘⇧E", Action::SendOutput),
+    ("Send output without prefix", "", Action::SendOutputRaw),
+    ("Copy last output", "", Action::CopyOutput),
     ("Focus pane left", "⌘⌥←", Action::FocusPane(Direction::Left)),
     (
         "Focus pane right",
@@ -182,6 +190,26 @@ pub(super) fn command_catalog() -> Result<String, serde_json::Error> {
                     "Tools",
                     "arrow.triangle.branch",
                     "git gitglance repository branch status changes commit push pull fetch",
+                ),
+                Action::SyncPanes => (
+                    "Panes",
+                    "arrow.triangle.2.circlepath",
+                    "sync broadcast input mirror type all panes dual ai compare",
+                ),
+                Action::SendOutput => (
+                    "Panes",
+                    "arrow.up.right.square",
+                    "send answer output cross check compare handoff other pane ai",
+                ),
+                Action::SendOutputRaw => (
+                    "Panes",
+                    "arrow.up.right",
+                    "send raw output without prefix paste other pane",
+                ),
+                Action::CopyOutput => (
+                    "Tools",
+                    "doc.on.doc",
+                    "copy last output answer response clipboard",
                 ),
                 Action::FocusPane(Direction::Left) => {
                     ("Navigation", "arrow.left", "move switch left pane")

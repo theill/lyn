@@ -79,8 +79,12 @@ pub(super) fn header_icon_button(
 }
 /// Right to left in the pane header.
 /// The pane header's buttons, right to left. A zoomed pane only offers restore and
-/// close; zoom needs a second pane to make sense.
-pub(super) fn pane_buttons(panes: usize, zoomed: bool) -> Vec<(Action, &'static str)> {
+/// close; zoom and cross-pane send need a second pane to make sense.
+pub(super) fn pane_buttons(
+    panes: usize,
+    zoomed: bool,
+    can_send: bool,
+) -> Vec<(Action, &'static str)> {
     let mut buttons = vec![(Action::ClosePane, t("Close pane · ⌘W"))];
     if zoomed {
         buttons.push((Action::ZoomPane, t("Restore pane · ⌘⇧↩")));
@@ -89,15 +93,30 @@ pub(super) fn pane_buttons(panes: usize, zoomed: bool) -> Vec<(Action, &'static 
     if panes > 1 {
         buttons.push((Action::ZoomPane, t("Zoom pane · ⌘⇧↩")));
     }
+    if can_send {
+        buttons.push((Action::SendOutput, t("Send answer to other pane · ⌘⇧E")));
+    }
     buttons.push((Action::SplitBelow, t("Split below · ⌘⇧D")));
     buttons.push((Action::SplitRight, t("Split right · ⌘D")));
     buttons
+}
+/// Sync-panes icon drawn on the same 16-point grid as the pane buttons: two small
+/// panes linked by a horizontal bridge.
+pub(super) fn sync_panes_icon(painter: &egui::Painter, center: egui::Pos2, color: egui::Color32) {
+    let at = |x: f32, y: f32| center + Vec2::new(x - 8.0, y - 8.0);
+    let stroke = egui::Stroke::new(1.3_f32, color);
+    let left = egui::Rect::from_min_max(at(1.5, 4.0), at(6.5, 12.0));
+    let right = egui::Rect::from_min_max(at(9.5, 4.0), at(14.5, 12.0));
+    painter.rect_stroke(left, 1.5, stroke, egui::StrokeKind::Middle);
+    painter.rect_stroke(right, 1.5, stroke, egui::StrokeKind::Middle);
+    painter.line_segment([at(6.5, 8.0), at(9.5, 8.0)], stroke);
 }
 pub(super) fn pane_button_icon(
     painter: &egui::Painter,
     center: egui::Pos2,
     action: Action,
     zoomed: bool,
+    copied: bool,
     color: egui::Color32,
 ) {
     // Drawn on a 16-point grid centred on the button, like the design they come from.
@@ -113,6 +132,13 @@ pub(super) fn pane_button_icon(
         Action::ClosePane => {
             line(&[(4.5, 4.5), (11.5, 11.5)]);
             line(&[(11.5, 4.5), (4.5, 11.5)]);
+        }
+        Action::SendOutput if copied => {
+            line(&[(3.8, 8.2), (6.8, 11.2), (12.2, 4.8)]);
+        }
+        Action::SendOutput => {
+            line(&[(4.5, 11.5), (11.5, 4.5)]);
+            line(&[(6.5, 4.5), (11.5, 4.5), (11.5, 9.5)]);
         }
         // Four corner brackets, pointing out to zoom and in to restore.
         Action::ZoomPane if zoomed => {

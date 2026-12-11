@@ -639,7 +639,12 @@ fn normalize_site_url(raw: &str, allow_direct_file: bool) -> Option<String> {
     let rest = url
         .strip_prefix("https://")
         .or_else(|| url.strip_prefix("http://"))?;
-    let host = rest.split('/').next()?.split(':').next()?.to_ascii_lowercase();
+    let host = rest
+        .split('/')
+        .next()?
+        .split(':')
+        .next()?
+        .to_ascii_lowercase();
     if host.is_empty() || !host.contains('.') {
         return None;
     }
@@ -815,12 +820,7 @@ pub(super) fn classify_project_icon(pixels: &[u8], side: usize) -> (egui::Color3
     let full_uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
 
     // 1. Full-bleed square icon: all four outer edges and corners are opaque.
-    let outer_edges = [
-        at(0.04, 0.5),
-        at(0.5, 0.04),
-        at(0.96, 0.5),
-        at(0.5, 0.96),
-    ];
+    let outer_edges = [at(0.04, 0.5), at(0.5, 0.04), at(0.96, 0.5), at(0.5, 0.96)];
     let outer_corners = [
         at(0.06, 0.06),
         at(0.94, 0.06),
@@ -837,12 +837,7 @@ pub(super) fn classify_project_icon(pixels: &[u8], side: usize) -> (egui::Color3
     // 2. macOS squircle icon with ~10% transparent outer margin: all four inner edges
     //    AND all four inner corners are opaque (shaped cutout logos like a camera or
     //    wordmark have transparent corners and fall through to #3).
-    let inner_edges = [
-        at(0.16, 0.5),
-        at(0.5, 0.16),
-        at(0.84, 0.5),
-        at(0.5, 0.84),
-    ];
+    let inner_edges = [at(0.16, 0.5), at(0.5, 0.16), at(0.84, 0.5), at(0.5, 0.84)];
     let inner_corners = [
         at(0.20, 0.20),
         at(0.80, 0.20),

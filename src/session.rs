@@ -18,7 +18,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc,
-        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicI64, AtomicU64, AtomicUsize, Ordering},
         mpsc::{self, SyncSender},
     },
     thread,
@@ -781,6 +781,13 @@ pub struct Session {
     output: Option<thread::JoinHandle<()>>,
     size: Arc<Mutex<Size>>,
     cell: Arc<Mutex<CellPixels>>,
+    /// Absolute scrollback line (`history_size + cursor.line`) where Enter was last
+    /// pressed in this pane, or `-1` before any submission. Used to extract the latest
+    /// turn's output for cross-pane handoff.
+    last_submit_line: AtomicI64,
+    /// Draft text being typed/pasted before Enter, and the last submitted prompt.
+    prompt_draft: Mutex<String>,
+    last_prompt: Mutex<String>,
 }
 impl Session {
     pub fn spawn(settings: &Settings, cwd: &Path, ctx: egui::Context) -> Result<Self, String> {
@@ -1162,6 +1169,9 @@ impl Session {
             output: Some(output),
             size: shared_size,
             cell: shared_cell,
+            last_submit_line: AtomicI64::new(-1),
+            prompt_draft: Mutex::new(String::new()),
+            last_prompt: Mutex::new(String::new()),
         })
     }
     /// The pane id the host keeps this shell under, if it runs there.
@@ -1289,6 +1299,76 @@ impl Session {
     }
     pub fn has_exited(&self) -> bool {
         self.exited.load(Ordering::Acquire)
+    }
+    /// Records typed or pasted characters toward the current prompt draft.
+    pub fn record_prompt_text(&self, text: &str) {
+        let mut draft = self.prompt_draft.lock();
+        if draft.len() >= 16_384 {
+            return;
+        }
+        let room = 16_384 - draft.len();
+        if text.len() <= room {
+            draft.push_str(text);
+        } else {
+            let mut end = room;
+            while end > 0 && !text.is_char_boundary(end) {
+                end -= 1;
+            }
+            draft.push_str(&text[..end]);
+        }
+    }
+    pub fn record_prompt_backspace(&self) {
+        self.prompt_draft.lock().pop();
+    }
+    pub fn clear_prompt_draft(&self) {
+        self.prompt_draft.lock().clear();
+    }
+    /// Bookmarks the current cursor line and saves the submitted prompt so the next
+    /// cross-pane send can isolate the agent's latest answer cleanly.
+    pub fn mark_submit_line(&self) {
+        {
+            let mut draft = self.prompt_draft.lock();
+            let submitted = draft.trim().to_owned();
+            draft.clear();
+            if !submitted.is_empty() {
+                *self.last_prompt.lock() = submitted;
+            }
+        }
+        let term = self.terminal.lock();
+        if term
+            .mode()
+            .contains(alacritty_terminal::term::TermMode::ALT_SCREEN)
+        {
+            self.last_submit_line.store(-1, Ordering::Release);
+            return;
+        }
+        let grid = term.grid();
+        let line = grid.history_size() as i64 + i64::from(grid.cursor.point.line.0);
+        self.last_submit_line.store(line, Ordering::Release);
+    }
+    /// Clears the saved turn bookmark (for example after ⌘K clears scrollback).
+    pub fn clear_submit_line(&self) {
+        self.last_submit_line.store(-1, Ordering::Release);
+        self.prompt_draft.lock().clear();
+        self.last_prompt.lock().clear();
+    }
+    /// Extracts the selected text if the user highlighted something, or otherwise the
+    /// latest answer printed in this pane with TUI chrome stripped.
+    pub fn capture_output(&self) -> Option<String> {
+        let term = self.terminal.lock();
+        if let Some(selected) = term.selection_to_string() {
+            let cleaned = trim_blank_lines(&selected);
+            if !cleaned.is_empty() {
+                return Some(cleaned);
+            }
+        }
+        let marked = self.last_submit_line.load(Ordering::Acquire);
+        let prompt = self.last_prompt.lock().clone();
+        extract_output(
+            &term,
+            (marked >= 0).then_some(marked),
+            (!prompt.is_empty()).then_some(prompt.as_str()),
+        )
     }
 }
 impl Drop for Session {
@@ -1518,6 +1598,452 @@ pub fn clear_screen_and_scrollback<T: EventListener>(term: &mut Term<T>, keep_cu
     }
     // Last, so it also drops what clearing the screen pushed into history.
     term.clear_screen(ClearMode::Saved);
+}
+
+const MAX_CAPTURE_BYTES: usize = 512 * 1024;
+
+/// Removes leading and trailing blank lines while keeping indentation on content lines.
+fn trim_blank_lines(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
+    let Some(first) = lines.iter().position(|line| !line.is_empty()) else {
+        return String::new();
+    };
+    let last = lines
+        .iter()
+        .rposition(|line| !line.is_empty())
+        .unwrap_or(first);
+    let mut joined = lines[first..=last].join("\n");
+    if joined.len() > MAX_CAPTURE_BYTES {
+        let mut end = MAX_CAPTURE_BYTES;
+        while end > 0 && !joined.is_char_boundary(end) {
+            end -= 1;
+        }
+        joined.truncate(end);
+    }
+    joined
+}
+
+/// Extracts clean, unwrapped text from `term` isolating the latest answer:
+/// strips bottom TUI input boxes/footers, slices after the latest user prompt (matching
+/// `last_prompt` when known, or prompt chrome / `start_abs_line` otherwise), removes
+/// trailing timing footers and right-aligned timestamps, and dedents common left padding.
+pub fn extract_output<T: EventListener>(
+    term: &Term<T>,
+    start_abs_line: Option<i64>,
+    last_prompt: Option<&str>,
+) -> Option<String> {
+    use alacritty_terminal::term::TermMode;
+    if term.columns() == 0 {
+        return None;
+    }
+    let top = term.topmost_line().0;
+    let bottom = term.bottommost_line().0;
+    let history = term.grid().history_size() as i64;
+    let alt = term.mode().contains(TermMode::ALT_SCREEN);
+
+    // Read enough recent context to locate both the latest user prompt and the full reply
+    // (capped to the last 400 rows so large scrollbacks stay fast).
+    let scan_top = if alt {
+        0.clamp(top, bottom)
+    } else {
+        let mark_line = start_abs_line
+            .map(|abs| (abs - history).clamp(i64::from(top), i64::from(bottom)) as i32)
+            .unwrap_or(0.clamp(top, bottom));
+        mark_line.min(bottom.saturating_sub(400)).max(top)
+    };
+    let full_raw = grid_range_to_string(term, scan_top, bottom);
+    let all_lines: Vec<String> = full_raw.lines().map(|l| l.trim_end().to_owned()).collect();
+    if all_lines.iter().all(|l| l.is_empty()) {
+        return None;
+    }
+
+    // 1. Cut off the bottom TUI input box and status/shortcut footer.
+    let body_end = strip_bottom_input_chrome(&all_lines);
+    let body = &all_lines[..body_end];
+
+    // 2. Try to isolate everything after the latest submitted user prompt inside `body`.
+    if let Some(prompt_end) = find_last_prompt_end(body, last_prompt) {
+        let cleaned = clean_answer_lines(&body[prompt_end..]);
+        if !cleaned.is_empty() {
+            return Some(cleaned);
+        }
+    }
+
+    // 3. Otherwise, in normal screen use `start_abs_line` (when set) above the input box.
+    if !alt && let Some(abs) = start_abs_line {
+        let start = abs - history + 1;
+        if start <= i64::from(bottom) {
+            let start = start.clamp(i64::from(top), i64::from(bottom)) as i32;
+            let raw = grid_range_to_string(term, start, bottom);
+            let lines: Vec<String> = raw.lines().map(|l| l.trim_end().to_owned()).collect();
+            let cut = strip_bottom_input_chrome(&lines);
+            let cleaned = clean_answer_lines(&lines[..cut]);
+            if !cleaned.is_empty() {
+                return Some(cleaned);
+            }
+        }
+    }
+
+    // 4. Fallback: visible screen above the bottom input box, minus any top TUI header bar.
+    let visible_raw = grid_range_to_string(term, 0.clamp(top, bottom), bottom);
+    let visible: Vec<String> = visible_raw
+        .lines()
+        .map(|l| l.trim_end().to_owned())
+        .collect();
+    let cut = strip_bottom_input_chrome(&visible);
+    let cleaned = clean_answer_lines(&visible[..cut]);
+    (!cleaned.is_empty()).then_some(cleaned)
+}
+
+/// Reads grid rows `start..=end` as visual text, joining soft-wrapped lines (`WRAPLINE`)
+/// and rendering control cells (such as `\t` written by TUI cursor-movement optimizations)
+/// as single spaces so they match the grid's exact columns.
+fn grid_range_to_string<T: EventListener>(term: &Term<T>, start: i32, end: i32) -> String {
+    use alacritty_terminal::{
+        index::{Column, Line, Point},
+        term::cell::Flags,
+    };
+    let cols = term.columns();
+    if start > end || cols == 0 {
+        return String::new();
+    }
+    let grid = term.grid();
+    let mut out = String::new();
+    for line in start..=end {
+        let mut row = String::with_capacity(cols);
+        for col in 0..cols {
+            let cell = &grid[Point::new(Line(line), Column(col))];
+            if cell
+                .flags
+                .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
+            {
+                continue;
+            }
+            row.push(if cell.c.is_control() { ' ' } else { cell.c });
+            if let Some(zw) = cell.zerowidth() {
+                row.extend(zw);
+            }
+        }
+        let wrapped = grid[Point::new(Line(line), Column(cols - 1))]
+            .flags
+            .contains(Flags::WRAPLINE);
+        if wrapped {
+            out.push_str(&row);
+        } else {
+            out.push_str(row.trim_end_matches(' '));
+            if line < end {
+                out.push('\n');
+            }
+        }
+    }
+    out
+}
+
+fn is_box_rule(line: &str) -> bool {
+    let trimmed = line.trim();
+    if trimmed.len() < 3 {
+        return false;
+    }
+    let mut border_chars = 0usize;
+    let mut total_chars = 0usize;
+    for ch in trimmed.chars() {
+        total_chars += 1;
+        if matches!(
+            ch,
+            '─' | '━'
+                | '═'
+                | '┌'
+                | '┐'
+                | '└'
+                | '┘'
+                | '╭'
+                | '╮'
+                | '╰'
+                | '╯'
+                | '├'
+                | '┤'
+                | '┬'
+                | '┴'
+                | '┼'
+                | '╔'
+                | '╗'
+                | '╚'
+                | '╝'
+                | '-'
+                | '='
+        ) {
+            border_chars += 1;
+        }
+    }
+    // Pure horizontal rule, or a labelled box border like `└─── Grok 4.7 (high) ──┘`.
+    border_chars >= 3 && border_chars * 2 >= total_chars
+}
+
+/// Strips optional surrounding box vertical borders (`│` / `┃`) from a line.
+fn strip_box_sides(line: &str) -> &str {
+    let mut s = line.trim();
+    if let Some(rest) = s.strip_prefix(['│', '┃', '║']) {
+        s = rest;
+    }
+    if let Some(rest) = s.strip_suffix(['│', '┃', '║']) {
+        s = rest;
+    }
+    s.trim()
+}
+
+/// True if `line` is an idle/empty input prompt inside a TUI or shell (e.g. `❯`, `│ ❯ │`, `>`).
+fn is_empty_input_prompt(line: &str) -> bool {
+    let inner = strip_box_sides(line)
+        .trim_end_matches(['█', '▏', '▎', '▍', '▌', '▋', '▊', '▉', '▯', '▢'])
+        .trim();
+    matches!(inner, "❯" | ">" | "›" | "»" | "✦" | "$" | "%")
+        || inner
+            .strip_suffix(['❯', '›', '»', '%', '$'])
+            .is_some_and(|prefix| {
+                // Plain shell prompt at the bottom like `~/code/lyn ❯` (no spaces after glyph).
+                let p = prefix.trim();
+                !p.is_empty()
+                    && !p.contains("  ")
+                    && p.len() <= 60
+                    && line.trim_end().ends_with(['❯', '›', '»', '%', '$'])
+            })
+}
+
+/// Returns the end index (exclusive) of `lines` before any bottom TUI input box / status bar.
+fn strip_bottom_input_chrome(lines: &[String]) -> usize {
+    let last_non_empty = match lines.iter().rposition(|l| !l.trim().is_empty()) {
+        Some(idx) => idx,
+        None => return 0,
+    };
+    let search_start = last_non_empty.saturating_sub(10);
+    // Walk up from the bottom looking for an idle input prompt line.
+    for i in (search_start..=last_non_empty).rev() {
+        if !is_empty_input_prompt(&lines[i]) {
+            continue;
+        }
+        // Walk upward past any immediately preceding top border of the input box (e.g. `┌───┐` or `───`).
+        let mut cut = i;
+        while cut > 0 {
+            let prev = lines[cut - 1].trim();
+            if prev.is_empty() || is_box_rule(prev) {
+                cut -= 1;
+            } else {
+                break;
+            }
+        }
+        // Only strip if actual content remains above the input box.
+        if lines[..cut].iter().any(|l| !l.trim().is_empty()) {
+            return cut;
+        }
+    }
+    lines.len()
+}
+
+/// Strips a user-prompt prefix (`❯ `, `› `, `» `, `> `) and returns the prompt body.
+fn strip_prompt_prefix(line: &str) -> Option<(char, &str)> {
+    let trimmed = line.trim_start();
+    let mut chars = trimmed.chars();
+    let glyph = chars.next()?;
+    if !matches!(glyph, '❯' | '›' | '»' | '>' | '✦') {
+        return None;
+    }
+    let rest = chars.as_str();
+    if rest.is_empty() || !rest.starts_with(char::is_whitespace) {
+        return None;
+    }
+    Some((glyph, strip_trailing_timestamp(rest.trim())))
+}
+
+/// Normalizes whitespace for resilient prompt matching across soft/hard wraps.
+fn collapse_ws(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Finds the line index immediately after the latest submitted user prompt in `lines`.
+fn find_last_prompt_end(lines: &[String], last_prompt: Option<&str>) -> Option<usize> {
+    if let Some(prompt) = last_prompt {
+        let prompt_lines: Vec<String> = prompt
+            .lines()
+            .map(collapse_ws)
+            .filter(|l| !l.is_empty())
+            .collect();
+        if let Some(first_norm) = prompt_lines.first() {
+            // Take a stable prefix (up to 28 chars) so wrapped/truncated prompts still match.
+            let needle: String = first_norm.chars().take(28).collect();
+            for i in (0..lines.len()).rev() {
+                let Some((_, body)) = strip_prompt_prefix(&lines[i]) else {
+                    continue;
+                };
+                let body_norm = collapse_ws(body);
+                if body_norm.is_empty() {
+                    continue;
+                }
+                if body_norm.contains(&needle) || needle.starts_with(&body_norm) {
+                    // Advance past any wrapped continuation lines belonging to this prompt.
+                    let mut end = i + 1;
+                    let remaining_norm = collapse_ws(prompt);
+                    while end < lines.len() {
+                        let next_trim = lines[end].trim();
+                        if next_trim.is_empty() {
+                            break;
+                        }
+                        if next_trim.starts_with(['●', '⏺']) || is_box_rule(next_trim) {
+                            break;
+                        }
+                        let next_norm = collapse_ws(strip_trailing_timestamp(next_trim));
+                        if !next_norm.is_empty() && remaining_norm.contains(&next_norm) {
+                            end += 1;
+                        } else {
+                            break;
+                        }
+                    }
+                    return Some(end);
+                }
+            }
+        }
+    }
+
+    // Fallback when we don't have `last_prompt` (e.g. reattached session): look for the last
+    // unambiguous TUI user-prompt line (`❯ text`, `› text`, `» text`, or `───\n> text`).
+    for i in (0..lines.len()).rev() {
+        let Some((glyph, body)) = strip_prompt_prefix(&lines[i]) else {
+            continue;
+        };
+        if body.is_empty() {
+            continue;
+        }
+        let is_unambiguous = matches!(glyph, '❯' | '›' | '»' | '✦')
+            || (glyph == '>' && i > 0 && is_box_rule(&lines[i - 1]));
+        if is_unambiguous {
+            // Ensure there is actual answer text after this prompt line.
+            if lines[i + 1..].iter().any(|l| !l.trim().is_empty()) {
+                return Some(i + 1);
+            }
+        }
+    }
+    None
+}
+
+/// Strips a right-aligned timestamp (after 3+ spaces) such as `   4:19 PM` or `   16:19`.
+fn strip_trailing_timestamp(line: &str) -> &str {
+    let trimmed = line.trim_end();
+    let Some((prefix, tail)) = split_after_wide_gap(trimmed) else {
+        return trimmed;
+    };
+    if looks_like_timestamp(tail) {
+        prefix.trim_end()
+    } else {
+        trimmed
+    }
+}
+
+/// Splits `s` at the rightmost run of 3+ spaces into `(before, after)`.
+fn split_after_wide_gap(s: &str) -> Option<(&str, &str)> {
+    let bytes = s.as_bytes();
+    let mut i = bytes.len();
+    while i > 0 {
+        if bytes[i - 1] == b' ' {
+            let end = i;
+            while i > 0 && bytes[i - 1] == b' ' {
+                i -= 1;
+            }
+            if end - i >= 3 {
+                return Some((&s[..i], &s[end..]));
+            }
+        } else {
+            i -= 1;
+        }
+    }
+    None
+}
+
+fn looks_like_timestamp(s: &str) -> bool {
+    let core = s
+        .strip_suffix(" AM")
+        .or_else(|| s.strip_suffix(" PM"))
+        .or_else(|| s.strip_suffix(" am"))
+        .or_else(|| s.strip_suffix(" pm"))
+        .unwrap_or(s);
+    let mut parts = core.split(':');
+    let (Some(h), Some(m)) = (parts.next(), parts.next()) else {
+        return false;
+    };
+    let s_ok = match parts.next() {
+        None => true,
+        Some(sec) => sec.len() == 2 && sec.bytes().all(|b| b.is_ascii_digit()),
+    };
+    parts.next().is_none()
+        && s_ok
+        && (1..=2).contains(&h.len())
+        && h.bytes().all(|b| b.is_ascii_digit())
+        && m.len() == 2
+        && m.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// True for trailing agent timing lines like `Worked for 8.0s` or `✻ Cooked for 2s · done 4:19 PM`.
+fn is_timing_footer(line: &str) -> bool {
+    let trimmed = line.trim();
+    if trimmed.is_empty() || trimmed.len() > 80 {
+        return false;
+    }
+    let rest = trimmed
+        .trim_start_matches(|c: char| !c.is_alphanumeric())
+        .trim_start();
+    let mut words = rest.split_whitespace();
+    let (Some(verb), Some(for_word), Some(dur)) = (words.next(), words.next(), words.next()) else {
+        return false;
+    };
+    verb.chars().all(char::is_alphabetic)
+        && for_word.eq_ignore_ascii_case("for")
+        && dur.chars().next().is_some_and(|c| c.is_ascii_digit())
+        && (dur.ends_with("ms") || dur.ends_with('s') || dur.ends_with('m') || dur.ends_with('h'))
+}
+
+/// Cleans sliced answer lines: strips trailing timing footers, right-aligned timestamps,
+/// leading Claude response bullet (`● ` / `⏺ `), and common left-margin indentation.
+fn clean_answer_lines(raw: &[String]) -> String {
+    let mut lines: Vec<&str> = raw
+        .iter()
+        .map(|l| strip_trailing_timestamp(l.as_str()))
+        .collect();
+    while lines.first().is_some_and(|l| l.trim().is_empty()) {
+        lines.remove(0);
+    }
+    while let Some(&last) = lines.last() {
+        if last.trim().is_empty() || is_timing_footer(last) || is_box_rule(last) {
+            lines.pop();
+        } else {
+            break;
+        }
+    }
+    if lines.is_empty() {
+        return String::new();
+    }
+    // Dedent common leading spaces while keeping relative indentation intact.
+    let min_indent = lines
+        .iter()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| l.bytes().take_while(|&b| b == b' ').count())
+        .min()
+        .unwrap_or(0);
+    let mut out: Vec<String> = lines
+        .into_iter()
+        .map(|l| {
+            if l.len() >= min_indent {
+                l[min_indent..].to_owned()
+            } else {
+                String::new()
+            }
+        })
+        .collect();
+    if let Some(first) = out.first_mut()
+        && let Some(rest) = first
+            .strip_prefix("● ")
+            .or_else(|| first.strip_prefix("⏺ "))
+    {
+        *first = rest.to_owned();
+    }
+    trim_blank_lines(&out.join("\n"))
 }
 
 impl CommandRecord {
@@ -1775,5 +2301,198 @@ mod tests {
             p.advance(b"\x1b]777;command;true\x07\x1b]777;done;0\x07", &mut m);
         }
         assert_eq!(m.commands.len(), 500);
+    }
+    #[test]
+    fn extract_output_captures_only_text_after_submit_bookmark() {
+        use alacritty_terminal::event::VoidListener;
+        let mut term = Term::new(
+            alacritty_terminal::term::Config {
+                scrolling_history: 200,
+                ..Default::default()
+            },
+            &Size {
+                columns: 40,
+                rows: 6,
+            },
+            VoidListener,
+        );
+        let mut parser: ansi::Processor = ansi::Processor::new();
+        parser.advance(
+            &mut term,
+            b"> first question\r\nfirst answer\r\n> second question",
+        );
+        let mark = term.grid().history_size() as i64 + i64::from(term.grid().cursor.point.line.0);
+        parser.advance(
+            &mut term,
+            b"\r\nline one of answer\r\n  indented line two\r\nline three\r\nline four\r\nline five\r\n",
+        );
+        let captured = extract_output(&term, Some(mark), Some("second question")).unwrap();
+        assert_eq!(
+            captured,
+            "line one of answer\n  indented line two\nline three\nline four\nline five"
+        );
+    }
+    #[test]
+    fn extract_output_rejoins_soft_wraps_and_handles_alt_screen() {
+        use alacritty_terminal::event::VoidListener;
+        let mut term = Term::new(
+            alacritty_terminal::term::Config {
+                scrolling_history: 200,
+                ..Default::default()
+            },
+            &Size {
+                columns: 10,
+                rows: 6,
+            },
+            VoidListener,
+        );
+        let mut parser: ansi::Processor = ansi::Processor::new();
+        parser.advance(&mut term, b"abcdefghijklmno\r\nsecond");
+        assert_eq!(
+            extract_output(&term, None, None).as_deref(),
+            Some("abcdefghijklmno\nsecond")
+        );
+        // Enter alternate screen: bookmark from normal screen is ignored and visible screen is read.
+        parser.advance(&mut term, b"\x1b[?1049h\x1b[HALT OUTPUT");
+        assert_eq!(
+            extract_output(&term, Some(999), None).as_deref(),
+            Some("ALT OUTPUT")
+        );
+    }
+    #[test]
+    fn extract_output_isolates_grok_claude_and_antigravity_answers() {
+        use alacritty_terminal::event::VoidListener;
+        let feed = |cols: usize, rows: usize, bytes: &[u8]| {
+            let mut term = Term::new(
+                alacritty_terminal::term::Config {
+                    scrolling_history: 200,
+                    ..Default::default()
+                },
+                &Size {
+                    columns: cols,
+                    rows,
+                },
+                VoidListener,
+            );
+            let mut parser: ansi::Processor = ansi::Processor::new();
+            parser.advance(&mut term, bytes);
+            term
+        };
+
+        // 1. Grok in alternate screen: top token bar, prompt + timestamp, answer + timestamp,
+        //    timing footer, boxed input prompt, and shortcut footer.
+        let grok = feed(
+            60,
+            18,
+            concat!(
+                "\x1b[?1049h\x1b[H",
+                "/V/MARGE/code              21k / 256k | [Dashboard]\r\n\r\n",
+                "  › hvad er 2+2?                            4:19 PM\r\n\r\n",
+                "  2 + 2 er 4.                               4:19 PM\r\n\r\n",
+                "  Worked for 8.0s\r\n\r\n\r\n",
+                "┌──────────────────────────────────────────────────┐\r\n",
+                "│ ›                                                │\r\n",
+                "└─────────────────────────────── Grok 4.7 (high) ──┘\r\n",
+                "Shift+Tab:mode   |   Ctrl+x:shortcuts"
+            )
+            .as_bytes(),
+        );
+        assert_eq!(
+            extract_output(&grok, None, Some("hvad er 2+2?")).as_deref(),
+            Some("2 + 2 er 4.")
+        );
+        // Also works without `last_prompt` (e.g. after Lyn restarts and reattaches).
+        assert_eq!(
+            extract_output(&grok, None, None).as_deref(),
+            Some("2 + 2 er 4.")
+        );
+
+        // 2. Claude Code: banner, prompt, bulleted answer, timing footer, bottom ruled prompt.
+        let claude = feed(
+            60,
+            16,
+            concat!(
+                "  Claude Code v2.1.345\r\n",
+                "  Opus 5.5 with high effort\r\n\r\n",
+                "❯ hvad er 2+2?\r\n",
+                "● 2 + 2 = 4.\r\n",
+                "✻ Cooked for 2s · done 4:19 PM\r\n\r\n",
+                "──────────────────────────────────────────────\r\n",
+                "❯ \r\n",
+                "──────────────────────────────────────────────\r\n",
+                "▸▸ auto mode on (shift+tab to cycle)"
+            )
+            .as_bytes(),
+        );
+        assert_eq!(
+            extract_output(&claude, None, Some("hvad er 2+2?")).as_deref(),
+            Some("2 + 2 = 4.")
+        );
+        assert_eq!(
+            extract_output(&claude, None, None).as_deref(),
+            Some("2 + 2 = 4.")
+        );
+
+        // 3. Antigravity CLI (`agy`): header, ruled `> prompt`, indented answer, bottom prompt.
+        let agy = feed(
+            60,
+            16,
+            concat!(
+                "  Antigravity CLI 1.5.29\r\n\r\n",
+                "──────────────────────────────────────────────\r\n",
+                "> hvad er 2+2?\r\n\r\n",
+                "  4\r\n\r\n",
+                "──────────────────────────────────────────────\r\n",
+                "> \r\n",
+                "──────────────────────────────────────────────\r\n",
+                "? for shortcuts     auto · Gemini 4 Neon · high"
+            )
+            .as_bytes(),
+        );
+        assert_eq!(
+            extract_output(&agy, None, Some("hvad er 2+2?")).as_deref(),
+            Some("4")
+        );
+        assert_eq!(extract_output(&agy, None, None).as_deref(), Some("4"));
+
+        // 4. Multi-line answer containing a markdown blockquote (`> ...`) is not truncated.
+        let blockquote = feed(
+            60,
+            16,
+            concat!(
+                "❯ Explain lifetimes\r\n",
+                "Summary:\r\n",
+                "> Lifetimes keep references valid.\r\n",
+                "  code:\r\n",
+                "    fn foo<'a>(x: &'a str) {}\r\n",
+                "Worked for 3.2s\r\n",
+                "──────────────────────────────────────────────\r\n",
+                "❯ "
+            )
+            .as_bytes(),
+        );
+        assert_eq!(
+            extract_output(&blockquote, None, Some("Explain lifetimes")).as_deref(),
+            Some(
+                "Summary:\n> Lifetimes keep references valid.\n  code:\n    fn foo<'a>(x: &'a str) {}"
+            )
+        );
+
+        // 5. TUI cursor-movement `\t` optimization onto a tab stop renders/extracts as a space.
+        let tab_opt = feed(
+            60,
+            8,
+            concat!(
+                "❯ Check math\r\n",
+                "  \"√ betyder de\tpositive rod\"\r\n",
+                "──────────────────────────────────────────────\r\n",
+                "❯ "
+            )
+            .as_bytes(),
+        );
+        assert_eq!(
+            extract_output(&tab_opt, None, Some("Check math")).as_deref(),
+            Some("\"√ betyder de positive rod\"")
+        );
     }
 }

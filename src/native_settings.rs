@@ -24,6 +24,7 @@ struct Library {
     palette: Palette,
     show: Show,
     sync: Sync,
+    update_status: Option<Sync>,
 }
 struct Bridge {
     pending: Option<Settings>,
@@ -33,6 +34,10 @@ struct Bridge {
     restart: bool,
     /// Settings › General › Check for Updates was pressed.
     check_updates: bool,
+    /// Settings › General › Install and Restart was pressed.
+    install_update: bool,
+    /// Settings › General › Later was pressed.
+    dismiss_update: bool,
     ctx: Option<egui::Context>,
 }
 static BRIDGE: Mutex<Bridge> = Mutex::new(Bridge {
@@ -41,6 +46,8 @@ static BRIDGE: Mutex<Bridge> = Mutex::new(Bridge {
     tab_edit: None,
     restart: false,
     check_updates: false,
+    install_update: false,
+    dismiss_update: false,
     ctx: None,
 });
 static LIBRARY: OnceLock<Result<Library, String>> = OnceLock::new();
@@ -84,6 +91,7 @@ fn library() -> Result<&'static Library, String> {
                 let sync = libc::dlsym(handle, c"lyn_settings_sync".as_ptr());
                 let palette = libc::dlsym(handle, c"lyn_palette_show".as_ptr());
                 let tab_editor = libc::dlsym(handle, c"lyn_tab_editor_show".as_ptr());
+                let update_status = libc::dlsym(handle, c"lyn_settings_update_status".as_ptr());
                 if show.is_null() || sync.is_null() || palette.is_null() || tab_editor.is_null() {
                     return Err("Native Settings is missing its interface".into());
                 }
@@ -93,6 +101,8 @@ fn library() -> Result<&'static Library, String> {
                     palette: std::mem::transmute::<*mut c_void, Palette>(palette),
                     show: std::mem::transmute::<*mut c_void, Show>(show),
                     sync: std::mem::transmute::<*mut c_void, Sync>(sync),
+                    update_status: (!update_status.is_null())
+                        .then(|| std::mem::transmute::<*mut c_void, Sync>(update_status)),
                 })
             }
         })
@@ -123,6 +133,22 @@ pub fn sync(settings: &Settings) {
     };
     // SAFETY: Same main-thread, synchronous string-copy contract as show().
     unsafe { (library.sync)(json.as_ptr()) }
+}
+
+/// Pushes live update-check status into the native Settings window if it is loaded.
+pub fn sync_update_status(state: &str, detail: Option<&str>) {
+    let Some(Ok(library)) = LIBRARY.get() else {
+        return;
+    };
+    let Some(update_status) = library.update_status else {
+        return;
+    };
+    let json = serde_json::json!({ "state": state, "detail": detail }).to_string();
+    let Ok(json) = CString::new(json) else {
+        return;
+    };
+    // SAFETY: Same main-thread, synchronous string-copy contract as sync().
+    unsafe { update_status(json.as_ptr()) }
 }
 
 extern "C" fn save(json: *const c_char) -> i32 {
@@ -195,12 +221,15 @@ extern "C" fn palette_event(id: i32) {
     }
 }
 
-/// A button in Settings: 1 is Restart Lyn (Language), 2 is Check for Updates (General).
+/// A button in Settings: 1 is Restart Lyn (Language), 2 is Check for Updates (General),
+/// 3 is Install and Restart (General), 4 is Later (General).
 extern "C" fn act(action: i32) {
     let mut bridge = BRIDGE.lock();
     match action {
         1 => bridge.restart = true,
         2 => bridge.check_updates = true,
+        3 => bridge.install_update = true,
+        4 => bridge.dismiss_update = true,
         _ => return,
     }
     if let Some(ctx) = &bridge.ctx {
@@ -211,6 +240,16 @@ extern "C" fn act(action: i32) {
 /// Whether Settings asked for an update check since the last call.
 pub fn take_check_updates() -> bool {
     std::mem::take(&mut BRIDGE.lock().check_updates)
+}
+
+/// Whether Settings asked to install the available update since the last call.
+pub fn take_install_update() -> bool {
+    std::mem::take(&mut BRIDGE.lock().install_update)
+}
+
+/// Whether Settings dismissed the available-update banner since the last call.
+pub fn take_dismiss_update() -> bool {
+    std::mem::take(&mut BRIDGE.lock().dismiss_update)
 }
 
 /// Whether Settings asked Lyn to restart (to switch language) since the last call.

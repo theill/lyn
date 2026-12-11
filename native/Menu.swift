@@ -526,3 +526,67 @@ public func decodeImage(_ bytes: UnsafePointer<UInt8>, _ length: Int, _ width: I
     out.update(from: pixels, count: w * h * 4)
     return 1
 }
+
+// MARK: Native popup menu
+
+struct PopupItemSpec: Decodable {
+    let id: Int?
+    let title: String?
+    let separator: Bool?
+    let symbol: String?
+    let submenu: [PopupItemSpec]?
+}
+
+final class PopupMenuTarget: NSObject {
+    var chosen: Int32 = -1
+    @objc func pick(_ item: NSMenuItem) {
+        chosen = Int32(item.tag)
+    }
+}
+
+func buildPopupMenu(_ specs: [PopupItemSpec], target: PopupMenuTarget) -> NSMenu {
+    let menu = NSMenu(title: "")
+    menu.autoenablesItems = false
+    for spec in specs {
+        if spec.separator == true {
+            menu.addItem(.separator())
+            continue
+        }
+        let item = NSMenuItem(title: spec.title ?? "", action: nil, keyEquivalent: "")
+        if let symbol = spec.symbol {
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        }
+        if let children = spec.submenu {
+            item.submenu = buildPopupMenu(children, target: target)
+        } else if let id = spec.id {
+            item.tag = id
+            item.target = target
+            item.action = #selector(PopupMenuTarget.pick(_:))
+        }
+        menu.addItem(item)
+    }
+    return menu
+}
+
+public typealias PopupCallback = @convention(c) (Int32) -> Void
+
+/// Shows a native macOS popup menu at the current mouse location on the next main-queue
+/// turn (outside egui's layout/paint pass) and calls `callback` with the chosen item id
+/// (or -1 if dismissed without choosing).
+@_cdecl("lyn_popup_menu")
+public func showPopupMenu(_ json: UnsafePointer<CChar>?, _ callback: @escaping PopupCallback) -> Int32 {
+    precondition(Thread.isMainThread)
+    guard let json,
+          let data = String(cString: json).data(using: .utf8),
+          let specs = try? JSONDecoder().decode([PopupItemSpec].self, from: data)
+    else { return 0 }
+    var point = NSEvent.mouseLocation
+    point.y -= 6
+    DispatchQueue.main.async {
+        let target = PopupMenuTarget()
+        let menu = buildPopupMenu(specs, target: target)
+        menu.popUp(positioning: nil, at: point, in: nil)
+        callback(target.chosen)
+    }
+    return 1
+}

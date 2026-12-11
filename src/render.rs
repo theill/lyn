@@ -563,7 +563,7 @@ impl TerminalView {
                 run_flags = flags;
                 run_row = row;
             }
-            run.push(if c.flags.contains(Flags::HIDDEN) {
+            run.push(if c.flags.contains(Flags::HIDDEN) || c.c.is_control() {
                 ' '
             } else {
                 c.c
@@ -684,7 +684,7 @@ type Cell = alacritty_terminal::term::cell::Cell;
 type JoinedEmoji = std::collections::HashMap<(i32, usize), (String, usize)>;
 
 fn cell_text(cell: &Cell) -> String {
-    let mut text = String::from(cell.c);
+    let mut text = String::from(if cell.c.is_control() { ' ' } else { cell.c });
     text.extend(cell.zerowidth().unwrap_or(&[]));
     text
 }
@@ -937,6 +937,58 @@ mod tests {
         assert!(
             view.rebuilds > rebuilds,
             "display scale changes must refresh glyphs"
+        );
+    }
+    #[test]
+    fn tab_cells_render_as_single_spaces_without_expanding_runs() {
+        let ctx = egui::Context::default();
+        theme::install(&ctx);
+        let settings = lyn::settings::Settings {
+            shell: "/usr/bin/true".into(),
+            ..Default::default()
+        };
+        let mut session =
+            Session::spawn(&settings, std::path::Path::new("/tmp"), ctx.clone()).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while !session.has_exited() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        // Cursor at column 15 (`"  \"√ betyder de"` is 15 chars, 0..14) + `\t` jumps 1 cell to
+        // column 16 and leaves `cell.c == '\t'` in the grid. Rendering must not emit a raw tab.
+        let mut parser: alacritty_terminal::vte::ansi::Processor =
+            alacritty_terminal::vte::ansi::Processor::new();
+        parser.advance(
+            &mut *session.terminal.lock(),
+            "  \"√ betyder de\tpositive rod\"".as_bytes(),
+        );
+        session.touch();
+        let mut view = TerminalView::default();
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 500.0))),
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    view.show(ui, &mut session, &settings, true);
+                });
+            },
+        );
+        let rendered: String = view
+            .shapes
+            .iter()
+            .filter_map(|shape| match shape {
+                Shape::Text(t) => Some(t.galley.text()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            !rendered.contains('\t'),
+            "rendered text must not contain raw tab characters: {rendered:?}"
+        );
+        assert!(
+            rendered.contains("betyder de positive rod"),
+            "tab cell should render as a single space matching grid columns: {rendered:?}"
         );
     }
 }

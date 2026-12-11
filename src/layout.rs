@@ -1,4 +1,4 @@
-use eframe::egui::{Rect, pos2, vec2};
+use eframe::egui::{Pos2, Rect, pos2, vec2};
 
 /// The most panes one tab holds. Only a safety net against runaway files and loops;
 /// nobody splits a window this far by hand.
@@ -16,6 +16,105 @@ pub enum Direction {
 pub enum Axis {
     Right,
     Below,
+}
+
+/// Where a dragged pane lands on a target pane: swap in place, or dock on one side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DropZone {
+    Center,
+    Left,
+    Right,
+    Top,
+    Bottom,
+}
+
+/// Picks whether `pointer` inside `rect` means a center swap (middle 50% × 50%) or
+/// docking onto the nearest edge strip.
+pub fn drop_zone(rect: Rect, pointer: Pos2) -> DropZone {
+    if rect.width() <= 0.0 || rect.height() <= 0.0 {
+        return DropZone::Center;
+    }
+    let nx = ((pointer.x - rect.left()) / rect.width()).clamp(0.0, 1.0);
+    let ny = ((pointer.y - rect.top()) / rect.height()).clamp(0.0, 1.0);
+    const EDGE: f32 = 0.25;
+    if (EDGE..=1.0 - EDGE).contains(&nx) && (EDGE..=1.0 - EDGE).contains(&ny) {
+        return DropZone::Center;
+    }
+    let left = nx;
+    let right = 1.0 - nx;
+    let top = ny;
+    let bottom = 1.0 - ny;
+    let min = left.min(right).min(top).min(bottom);
+    if min == left {
+        DropZone::Left
+    } else if min == right {
+        DropZone::Right
+    } else if min == top {
+        DropZone::Top
+    } else {
+        DropZone::Bottom
+    }
+}
+
+/// Preview rectangle drawn over a target pane while dragging another pane onto it.
+pub fn drop_preview_rect(rect: Rect, zone: DropZone) -> Rect {
+    match zone {
+        DropZone::Center => rect,
+        DropZone::Left => Rect::from_min_max(rect.min, pos2(rect.center().x, rect.max.y)),
+        DropZone::Right => Rect::from_min_max(pos2(rect.center().x, rect.min.y), rect.max),
+        DropZone::Top => Rect::from_min_max(rect.min, pos2(rect.max.x, rect.center().y)),
+        DropZone::Bottom => Rect::from_min_max(pos2(rect.min.x, rect.center().y), rect.max),
+    }
+}
+
+/// Detects when `pointer` is within the outer edge strip of the tab's pane area so a
+/// dragged pane can dock as a full-height column or full-width row.
+pub fn outer_drop_zone(bounds: Rect, pointer: Pos2) -> Option<DropZone> {
+    if bounds.width() <= 0.0 || bounds.height() <= 0.0 || !bounds.contains(pointer) {
+        return None;
+    }
+    const OUTER_MARGIN: f32 = 22.0;
+    let left = pointer.x - bounds.left();
+    let right = bounds.right() - pointer.x;
+    let top = pointer.y - bounds.top();
+    let bottom = bounds.bottom() - pointer.y;
+    let min = left.min(right).min(top).min(bottom);
+    if min > OUTER_MARGIN {
+        return None;
+    }
+    Some(if min == left {
+        DropZone::Left
+    } else if min == right {
+        DropZone::Right
+    } else if min == top {
+        DropZone::Top
+    } else {
+        DropZone::Bottom
+    })
+}
+
+/// Full-height / full-width preview strip along an outer edge of the tab.
+pub fn outer_drop_preview_rect(bounds: Rect, zone: DropZone) -> Rect {
+    const SHARE: f32 = 0.28;
+    match zone {
+        DropZone::Left => Rect::from_min_max(
+            bounds.min,
+            pos2(bounds.left() + bounds.width() * SHARE, bounds.max.y),
+        ),
+        DropZone::Right => Rect::from_min_max(
+            pos2(bounds.right() - bounds.width() * SHARE, bounds.min.y),
+            bounds.max,
+        ),
+        DropZone::Top => Rect::from_min_max(
+            bounds.min,
+            pos2(bounds.max.x, bounds.top() + bounds.height() * SHARE),
+        ),
+        DropZone::Bottom => Rect::from_min_max(
+            pos2(bounds.min.x, bounds.bottom() - bounds.height() * SHARE),
+            bounds.max,
+        ),
+        DropZone::Center => bounds,
+    }
 }
 
 /// Stable pane IDs keep the split tree independent of session storage order.
@@ -42,7 +141,12 @@ impl Layout {
     /// thirds. Once a divider in that row has been moved, the sizes are the user's, and
     /// only the split pane is halved.
     pub fn split(&mut self, focused: u64, new: u64, axis: Axis) -> bool {
-        match self.split_in(focused, new, axis) {
+        self.split_side(focused, new, axis, false)
+    }
+
+    /// Splits `focused` along `axis`, putting `new` before (`before == true`) or after it.
+    fn split_side(&mut self, focused: u64, new: u64, axis: Axis, before: bool) -> bool {
+        match self.split_in(focused, new, axis, before) {
             Some(even) => {
                 if even == Some(true) {
                     self.even_out(axis);
@@ -55,15 +159,26 @@ impl Layout {
 
     /// `None` if `focused` is not in here. Otherwise whether this node is part of the run
     /// of `axis` splits holding the new pane and, if so, whether that run was even before.
-    fn split_in(&mut self, focused: u64, new: u64, axis: Axis) -> Option<Option<bool>> {
+    fn split_in(
+        &mut self,
+        focused: u64,
+        new: u64,
+        axis: Axis,
+        before: bool,
+    ) -> Option<Option<bool>> {
         let was_even = self.is_even(axis);
         match self {
             Self::Pane(id) if *id == focused => {
+                let (first, second) = if before {
+                    (Self::Pane(new), Self::Pane(focused))
+                } else {
+                    (Self::Pane(focused), Self::Pane(new))
+                };
                 *self = Self::Split {
                     axis,
                     ratio: 0.5,
-                    first: Box::new(Self::Pane(focused)),
-                    second: Box::new(Self::Pane(new)),
+                    first: Box::new(first),
+                    second: Box::new(second),
                 };
                 Some(Some(true))
             }
@@ -74,10 +189,10 @@ impl Layout {
                 second,
                 ..
             } => {
-                let (child, inner) = match first.split_in(focused, new, axis) {
+                let (child, inner) = match first.split_in(focused, new, axis, before) {
                     Some(inner) => (first, inner),
                     None => {
-                        let inner = second.split_in(focused, new, axis)?;
+                        let inner = second.split_in(focused, new, axis, before)?;
                         (second, inner)
                     }
                 };
@@ -92,6 +207,130 @@ impl Layout {
                 }
             }
         }
+    }
+
+    pub fn contains(&self, id: u64) -> bool {
+        match self {
+            Self::Pane(pane) => *pane == id,
+            Self::Split { first, second, .. } => first.contains(id) || second.contains(id),
+        }
+    }
+
+    /// Swaps two panes in place while keeping every split axis and ratio intact.
+    pub fn swap(&mut self, a: u64, b: u64) -> bool {
+        if a == b || !self.contains(a) || !self.contains(b) {
+            return false;
+        }
+        self.swap_ids(a, b);
+        true
+    }
+
+    fn swap_ids(&mut self, a: u64, b: u64) {
+        match self {
+            Self::Pane(id) if *id == a => *id = b,
+            Self::Pane(id) if *id == b => *id = a,
+            Self::Pane(_) => {}
+            Self::Split { first, second, .. } => {
+                first.swap_ids(a, b);
+                second.swap_ids(a, b);
+            }
+        }
+    }
+
+    /// Rearranges `source` onto `target`: Center swaps them in place; an edge removes
+    /// `source` from its old position and docks it beside `target` on that side.
+    pub fn move_pane(&mut self, source: u64, target: u64, zone: DropZone) -> bool {
+        if source == target || !self.contains(source) || !self.contains(target) {
+            return false;
+        }
+        if zone == DropZone::Center {
+            return self.swap(source, target);
+        }
+        let (axis, before) = match zone {
+            DropZone::Left => (Axis::Right, true),
+            DropZone::Right => (Axis::Right, false),
+            DropZone::Top => (Axis::Below, true),
+            DropZone::Bottom => (Axis::Below, false),
+            DropZone::Center => unreachable!(),
+        };
+        if self.remove(source).is_none() {
+            return false;
+        }
+        self.split_side(target, source, axis, before)
+    }
+
+    /// True if `source` already occupies the full-height/full-width outer edge `zone`.
+    pub fn is_outer_edge(&self, source: u64, zone: DropZone) -> bool {
+        match (self, zone) {
+            (
+                Self::Split {
+                    axis: Axis::Right,
+                    first,
+                    ..
+                },
+                DropZone::Left,
+            ) => matches!(first.as_ref(), Self::Pane(id) if *id == source),
+            (
+                Self::Split {
+                    axis: Axis::Right,
+                    second,
+                    ..
+                },
+                DropZone::Right,
+            ) => matches!(second.as_ref(), Self::Pane(id) if *id == source),
+            (
+                Self::Split {
+                    axis: Axis::Below,
+                    first,
+                    ..
+                },
+                DropZone::Top,
+            ) => matches!(first.as_ref(), Self::Pane(id) if *id == source),
+            (
+                Self::Split {
+                    axis: Axis::Below,
+                    second,
+                    ..
+                },
+                DropZone::Bottom,
+            ) => matches!(second.as_ref(), Self::Pane(id) if *id == source),
+            _ => false,
+        }
+    }
+
+    /// Docks `source` as a full-height column (Left/Right) or full-width row (Top/Bottom)
+    /// along the outer edge of the entire tab, keeping even runs even.
+    pub fn dock_outer(&mut self, source: u64, zone: DropZone) -> bool {
+        if zone == DropZone::Center || !self.contains(source) || self.is_outer_edge(source, zone) {
+            return false;
+        }
+        let (axis, before) = match zone {
+            DropZone::Left => (Axis::Right, true),
+            DropZone::Right => (Axis::Right, false),
+            DropZone::Top => (Axis::Below, true),
+            DropZone::Bottom => (Axis::Below, false),
+            DropZone::Center => unreachable!(),
+        };
+        if self.remove(source).is_none() {
+            return false;
+        }
+        let was_even = self.is_even(axis);
+        let rest = self.clone();
+        let (first, second) = if before {
+            (Self::Pane(source), rest)
+        } else {
+            (rest, Self::Pane(source))
+        };
+        *self = Self::Split {
+            axis,
+            ratio: 0.5,
+            first: Box::new(first),
+            second: Box::new(second),
+        };
+        if was_even {
+            self.even_out(axis);
+        }
+        true
     }
 
     /// How many panes sit side by side along `axis` in this node.
@@ -712,5 +951,94 @@ mod tests {
         assert_eq!(layout.remove(99), None);
         assert_eq!(layout, before);
         assert_eq!(layout.neighbor(4, Direction::Up), Some(2));
+    }
+
+    #[test]
+    fn swapping_panes_keeps_layout_and_ratios() {
+        let mut layout = right_then_below();
+        assert!(layout.move_pane(3, 1, DropZone::Center));
+        let placed = layout.panes(rect(0.0, 0.0, 1000.0, 800.0), 0.0);
+        assert_eq!(
+            placed,
+            vec![
+                (3, rect(0.0, 0.0, 500.0, 800.0)),
+                (2, rect(500.0, 0.0, 500.0, 400.0)),
+                (1, rect(500.0, 400.0, 500.0, 400.0)),
+            ]
+        );
+        assert!(!layout.move_pane(1, 1, DropZone::Center));
+        assert!(!layout.move_pane(1, 99, DropZone::Center));
+    }
+
+    #[test]
+    fn moving_pane_to_edge_docks_and_evens_runs() {
+        // Three even columns: [1 | 2 | 3]. Move 3 to the left of 1 -> [3 | 1 | 2], still even.
+        let mut layout = Layout::Pane(1);
+        assert!(layout.split(1, 2, Axis::Right));
+        assert!(layout.split(2, 3, Axis::Right));
+        assert!(layout.move_pane(3, 1, DropZone::Left));
+        let placed = layout.panes(rect(0.0, 0.0, 900.0, 600.0), 0.0);
+        assert_eq!(
+            placed.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+            vec![3, 1, 2]
+        );
+        for (_, r) in &placed {
+            assert!((r.width() - 300.0).abs() < 1.0, "width={}", r.width());
+        }
+        // Move 2 below 1 -> left column is 3 (450px), right column has 1 over 2 (450px).
+        assert!(layout.move_pane(2, 1, DropZone::Bottom));
+        let placed = layout.panes(rect(0.0, 0.0, 900.0, 600.0), 0.0);
+        assert_eq!(
+            placed,
+            vec![
+                (3, rect(0.0, 0.0, 450.0, 600.0)),
+                (1, rect(450.0, 0.0, 450.0, 300.0)),
+                (2, rect(450.0, 300.0, 450.0, 300.0)),
+            ]
+        );
+    }
+
+    #[test]
+    fn drop_zones_pick_center_and_edges() {
+        let r = rect(0.0, 0.0, 400.0, 200.0);
+        assert_eq!(drop_zone(r, pos2(200.0, 100.0)), DropZone::Center);
+        assert_eq!(drop_zone(r, pos2(20.0, 100.0)), DropZone::Left);
+        assert_eq!(drop_zone(r, pos2(380.0, 100.0)), DropZone::Right);
+        assert_eq!(drop_zone(r, pos2(200.0, 20.0)), DropZone::Top);
+        assert_eq!(drop_zone(r, pos2(200.0, 180.0)), DropZone::Bottom);
+    }
+
+    #[test]
+    fn docking_to_outer_right_edge_makes_full_height_rightmost_column() {
+        // [ 1 | (2 / 3 / 4) ] -> dock 4 to outer right -> [ 1 | (2 / 3) | 4 ] (3 even cols).
+        let mut layout = right_then_below();
+        assert!(layout.split(3, 4, Axis::Below));
+        assert!(layout.dock_outer(4, DropZone::Right));
+        let placed = layout.panes(rect(0.0, 0.0, 900.0, 600.0), 0.0);
+        let (_, r4) = placed.iter().find(|(id, _)| *id == 4).unwrap();
+        assert!((r4.left() - 600.0).abs() < 1.0);
+        assert!((r4.width() - 300.0).abs() < 1.0);
+        assert!((r4.height() - 600.0).abs() < 1.0);
+        // Already the full-height rightmost column -> docking Right again is a no-op.
+        assert!(!layout.dock_outer(4, DropZone::Right));
+        // Outer zone detection triggers near edges and returns None in the interior.
+        let bounds = rect(0.0, 0.0, 900.0, 600.0);
+        assert_eq!(
+            outer_drop_zone(bounds, pos2(890.0, 300.0)),
+            Some(DropZone::Right)
+        );
+        assert_eq!(
+            outer_drop_zone(bounds, pos2(10.0, 300.0)),
+            Some(DropZone::Left)
+        );
+        assert_eq!(
+            outer_drop_zone(bounds, pos2(450.0, 10.0)),
+            Some(DropZone::Top)
+        );
+        assert_eq!(
+            outer_drop_zone(bounds, pos2(450.0, 590.0)),
+            Some(DropZone::Bottom)
+        );
+        assert_eq!(outer_drop_zone(bounds, pos2(450.0, 300.0)), None);
     }
 }

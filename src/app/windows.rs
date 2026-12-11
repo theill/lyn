@@ -10,6 +10,7 @@ pub(super) struct WindowState {
     pub(super) active: usize,
     pub(super) last_header_tab: Option<u64>,
     pub(super) tab_drag: Option<(u64, f32)>,
+    pub(super) pane_drag: Option<(u64, egui::Pos2, bool)>,
     pub(super) stacks: HashMap<u64, Stack>,
 }
 
@@ -25,6 +26,7 @@ impl LynApp {
         std::mem::swap(&mut self.active, &mut state.active);
         std::mem::swap(&mut self.last_header_tab, &mut state.last_header_tab);
         std::mem::swap(&mut self.tab_drag, &mut state.tab_drag);
+        std::mem::swap(&mut self.pane_drag, &mut state.pane_drag);
         std::mem::swap(&mut self.stacks, &mut state.stacks);
     }
 
@@ -107,12 +109,8 @@ impl LynApp {
         self.journal(ctx);
         self.find(ctx);
         let (mut focus_terminal, pane_action) = self.panes(ctx);
-        if let Some((index, action)) = pane_action {
-            if let Some(tab) = self.tabs.get_mut(self.active) {
-                tab.active = index;
-            }
-            self.act(action, ctx);
-            focus_terminal = !self.tabs.is_empty();
+        if let Some(command) = pane_action {
+            focus_terminal = self.run_pane_command(command, ctx);
         }
         if focus_terminal {
             ctx.memory_mut(|m| m.surrender_focus(m.focused().unwrap_or(egui::Id::NULL)));

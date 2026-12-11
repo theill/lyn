@@ -24,6 +24,7 @@ impl LynApp {
     pub(super) fn header(&mut self, ctx: &egui::Context) {
         let mut new_tab = false;
         let mut palette = false;
+        let mut toggle_sync = false;
         let mut edit_tab = None;
         let mut move_tab = None;
         let mut close_tab = None;
@@ -57,6 +58,16 @@ impl LynApp {
             ctx.request_repaint();
         }
         let shell = folder(&self.settings.shell);
+        let (can_sync, is_synced) = self.tabs.get(self.active).map_or((false, false), |tab| {
+            let can = tab.syncable_panes().len() > 1;
+            (can, can && tab.sync_input && tab.zoomed.is_none())
+        });
+        let right_controls = if can_sync {
+            if is_synced { 148.0 } else { 114.0 }
+        } else {
+            84.0
+        };
+        let drag_reserve = right_controls - 16.0;
         egui::TopBottomPanel::top("titlebar")
             .exact_height(TAB_HEIGHT + 2.0 * TRACK_PAD + 4.0)
             .show_separator_line(false)
@@ -71,8 +82,8 @@ impl LynApp {
                 ui.horizontal_centered(|ui| {
                     // Leave room for the native macOS window controls.
                     ui.add_space(72.0);
-                    // The palette and new-tab buttons stay at the right edge.
-                    let available = (ui.available_width() - 84.0).max(80.0);
+                    // The sync, palette and new-tab buttons stay at the right edge.
+                    let available = (ui.available_width() - right_controls).max(80.0);
                     // Tabs share the track equally, up to a comfortable width; a new tab
                     // unfolds smoothly while existing tabs gently glide to make room.
                     let (tab_width, slot_widths) = tab_slot_widths(available, &opening);
@@ -493,13 +504,55 @@ impl LynApp {
                     // The empty rest of the bar acts as the title bar: drag it to move
                     // the window, double-click it to zoom like any Mac window.
                     let drag = ui.allocate_response(
-                        Vec2::new((ui.available_width() - 68.0).max(0.0), 26.0),
+                        Vec2::new((ui.available_width() - drag_reserve).max(0.0), 26.0),
                         egui::Sense::click_and_drag(),
                     );
                     if drag.double_clicked() {
                         crate::menu::title_bar_double_click();
                     } else if drag.drag_started() {
                         ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                    }
+                    if can_sync {
+                        if is_synced {
+                            let label = t("Synced");
+                            let response = ui
+                                .scope(|ui| {
+                                    let widgets = &mut ui.visuals_mut().widgets;
+                                    let fill = theme::p().accent.gamma_multiply(0.16);
+                                    let hover = theme::p().accent.gamma_multiply(0.24);
+                                    widgets.inactive.weak_bg_fill = fill;
+                                    widgets.hovered.weak_bg_fill = hover;
+                                    widgets.active.weak_bg_fill = hover;
+                                    for state in [
+                                        &mut widgets.inactive,
+                                        &mut widgets.hovered,
+                                        &mut widgets.active,
+                                    ] {
+                                        state.bg_stroke = egui::Stroke::new(
+                                            1.0_f32,
+                                            theme::p().accent.gamma_multiply(0.45),
+                                        );
+                                        state.expansion = 0.0;
+                                    }
+                                    ui.add_sized(
+                                        [66.0, 26.0],
+                                        egui::Button::new(
+                                            RichText::new(format!("● {label}"))
+                                                .size(11.5)
+                                                .color(theme::p().accent),
+                                        )
+                                        .corner_radius(13.0),
+                                    )
+                                })
+                                .inner
+                                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                .on_hover_text(t("Synced input is on · Click or ⌘⇧I to stop"));
+                            toggle_sync = response.clicked();
+                        } else {
+                            let (response, color) = header_icon_button(ui, t("Sync panes"));
+                            sync_panes_icon(ui.painter(), response.rect.center(), color);
+                            toggle_sync = response.on_hover_text(t("Sync panes · ⌘⇧I")).clicked();
+                        }
                     }
                     let (response, color) = header_icon_button(ui, t("Commands"));
                     ui.painter().text(
@@ -547,6 +600,8 @@ impl LynApp {
         } else if let Some(index) = edit_tab {
             self.active = index;
             self.act(Action::EditTab, ctx);
+        } else if toggle_sync {
+            self.act(Action::SyncPanes, ctx);
         } else if palette {
             self.act(Action::Palette, ctx);
         } else if new_tab {

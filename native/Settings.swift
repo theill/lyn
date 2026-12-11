@@ -36,6 +36,7 @@ struct SettingsState: Codable, Equatable {
     var bounceDock = true
     var notificationSound = true
     var lastUpdateCheck: UInt64 = 0
+    var crossCheckPrefix = "Another AI gave me this answer. Is it accurate, and where do you disagree?"
 
     static func decode(_ json: String) -> SettingsState? {
         let decoder = JSONDecoder()
@@ -105,11 +106,40 @@ let terminalFonts: [String] = {
     return families.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
 }()
 
+enum UpdateStatus: Equatable {
+    case idle
+    case checking
+    case upToDate
+    case available(String)
+    case installing
+    case failed(String)
+
+    static func decode(_ json: String) -> UpdateStatus? {
+        struct Payload: Decodable {
+            let state: String
+            let detail: String?
+        }
+        guard let payload = try? JSONDecoder().decode(Payload.self, from: Data(json.utf8)) else {
+            return nil
+        }
+        switch payload.state {
+        case "idle": return .idle
+        case "checking": return .checking
+        case "up_to_date": return .upToDate
+        case "available": return .available(payload.detail ?? "")
+        case "installing": return .installing
+        case "failed": return .failed(payload.detail ?? "")
+        default: return nil
+        }
+    }
+}
+
 final class SettingsModel: ObservableObject {
     @Published var state = SettingsState()
     @Published var shellDraft = "/bin/zsh"
     @Published var error: String?
     @Published var language = launchLanguage
+    @Published var updateStatus: UpdateStatus = .idle
     /// Hands Rust the settings as JSON; true when they were saved.
     var save: ((String) -> Bool)?
     var act: ((Int32) -> Void)?
@@ -165,7 +195,18 @@ final class SettingsModel: ObservableObject {
     }
     var canRestart: Bool { act != nil && Bundle.main.bundleURL.pathExtension == "app" }
     func restart() { act?(1) }
-    func checkForUpdates() { act?(2) }
+    func checkForUpdates() {
+        updateStatus = .checking
+        act?(2)
+    }
+    func installUpdate() {
+        updateStatus = .installing
+        act?(3)
+    }
+    func dismissUpdate() {
+        updateStatus = .idle
+        act?(4)
+    }
 
     func open(_ address: String) {
         if let url = URL(string: address) { NSWorkspace.shared.open(url) }
@@ -231,17 +272,31 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .appearance: return "paintpalette.fill"
         case .terminal: return "terminal.fill"
         case .notifications: return "bell.badge.fill"
-        case .keyboard: return "keyboard.fill"
+        case .keyboard: return "command"
         }
     }
-    /// Slate, Lavender, Sage, Rose and Sky from src/tab_style.rs, a shade deeper for white symbols.
-    var tint: Color {
+    var keywords: String {
         switch self {
-        case .general: return Color(red: 0.45, green: 0.53, blue: 0.65)
-        case .appearance: return Color(red: 0.55, green: 0.47, blue: 0.78)
-        case .terminal: return Color(red: 0.36, green: 0.62, blue: 0.47)
-        case .notifications: return Color(red: 0.80, green: 0.45, blue: 0.51)
-        case .keyboard: return Color(red: 0.33, green: 0.58, blue: 0.76)
+        case .general: return "general about version update github language icons"
+        case .appearance: return "appearance light dark theme system font size text line height menlo"
+        case .terminal: return "terminal shell zsh cursor block bar underline blink scrollback journal history"
+        case .notifications: return "notifications bell dock bounce sound alert finished command"
+        case .keyboard: return "keyboard shortcuts keys option alt meta sync panes send split tab"
+        }
+    }
+    /// Native macOS System Settings tile gradients and foreground glyph colors.
+    var tileStyle: (colors: [Color], foreground: Color, darkBorder: Bool) {
+        switch self {
+        case .general:
+            return ([Color(red: 0.60, green: 0.63, blue: 0.68), Color(red: 0.42, green: 0.45, blue: 0.50)], .white, false)
+        case .appearance:
+            return ([Color(red: 1.00, green: 0.39, blue: 0.52), Color(red: 0.62, green: 0.36, blue: 0.98), Color(red: 0.18, green: 0.66, blue: 1.00)], .white, false)
+        case .terminal:
+            return ([Color(red: 0.17, green: 0.19, blue: 0.23), Color(red: 0.07, green: 0.09, blue: 0.11)], Color(red: 0.22, green: 0.84, blue: 0.43), true)
+        case .notifications:
+            return ([Color(red: 1.00, green: 0.40, blue: 0.30), Color(red: 0.91, green: 0.19, blue: 0.24)], .white, false)
+        case .keyboard:
+            return ([Color(red: 0.99, green: 0.99, blue: 1.00), Color(red: 0.89, green: 0.90, blue: 0.93)], Color(red: 0.28, green: 0.30, blue: 0.34), false)
         }
     }
 }
@@ -255,27 +310,29 @@ struct SidebarMaterial: NSViewRepresentable {
     func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
-struct GlassSidebar: ViewModifier {
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20))
-        } else {
-            content.background(SidebarMaterial()).clipShape(RoundedRectangle(cornerRadius: 16))
-        }
-    }
-}
-
-/// A rounded tile with a white symbol, the way Lyn marks a section.
+/// A macOS System Settings-style squircle icon tile.
 struct SectionTile: View {
     let symbol: String
-    let tint: Color
+    let colors: [Color]
+    var foreground: Color = .white
+    var darkBorder = false
     var size: CGFloat = 22
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-            .fill(LinearGradient(colors: [tint.opacity(0.92), tint], startPoint: .top, endPoint: .bottom))
+        let shape = RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+        shape
+            .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
             .frame(width: size, height: size)
-            .overlay(Image(systemName: symbol).font(.system(size: size * 0.52, weight: .semibold)).foregroundColor(.white))
-            .overlay(RoundedRectangle(cornerRadius: size * 0.27, style: .continuous).stroke(Color.black.opacity(0.08)))
+            .overlay(
+                Image(systemName: symbol)
+                    .font(.system(size: size * 0.54, weight: .semibold))
+                    .foregroundColor(foreground)
+            )
+            .overlay(
+                shape.strokeBorder(
+                    darkBorder ? Color.white.opacity(0.14) : Color.black.opacity(0.10),
+                    lineWidth: 0.6
+                )
+            )
     }
 }
 
@@ -348,6 +405,9 @@ struct KeyCaps: View {
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
     @State private var selection = SettingsSection.general
+    @State private var history: [SettingsSection] = [.general]
+    @State private var historyIndex = 0
+    @State private var search = ""
     @Environment(\.colorScheme) private var scheme
     // The previews use the terminal's own palette (src/theme.rs).
     private var dark: Bool { scheme == .dark }
@@ -357,16 +417,77 @@ struct SettingsView: View {
     private var previewMuted: Color { dark ? Color(red: 0.56, green: 0.63, blue: 0.71) : Color(red: 0.38, green: 0.44, blue: 0.51) }
     private var previewBackground: Color { dark ? Color(red: 0.09, green: 0.114, blue: 0.153) : Color(red: 0.976, green: 0.98, blue: 0.984) }
 
+    private var filteredSections: [SettingsSection] {
+        let q = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return SettingsSection.allCases }
+        return SettingsSection.allCases.filter {
+            $0.title.lowercased().contains(q) || $0.keywords.contains(q)
+        }
+    }
+
+    private func navigate(to next: SettingsSection) {
+        guard next != selection else { return }
+        if historyIndex + 1 < history.count {
+            history.removeSubrange((historyIndex + 1)...)
+        }
+        history.append(next)
+        historyIndex = history.count - 1
+        selection = next
+    }
+
+    private func goBack() {
+        guard historyIndex > 0 else { return }
+        historyIndex -= 1
+        selection = history[historyIndex]
+    }
+
+    private func goForward() {
+        guard historyIndex + 1 < history.count else { return }
+        historyIndex += 1
+        selection = history[historyIndex]
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             sidebar
+            Divider().ignoresSafeArea()
             VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(selection.title).font(.system(size: 22, weight: .semibold))
-                    Text(selection.subtitle).font(.system(size: 13)).foregroundStyle(.secondary)
-                }.padding(.horizontal, 30).padding(.bottom, 18)
+                // Native macOS System Settings toolbar bar: back/forward capsule + section title.
+                HStack(spacing: 12) {
+                    HStack(spacing: 0) {
+                        Button { goBack() } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 12, weight: .medium))
+                                .frame(width: 28, height: 26)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(historyIndex == 0)
+                        .foregroundStyle(historyIndex == 0 ? .tertiary : .primary)
+
+                        Divider().frame(height: 14)
+
+                        Button { goForward() } label: {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .medium))
+                                .frame(width: 28, height: 26)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(historyIndex + 1 >= history.count)
+                        .foregroundStyle(historyIndex + 1 >= history.count ? .tertiary : .primary)
+                    }
+                    .background(Color.primary.opacity(dark ? 0.08 : 0.045), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75))
+
+                    Text(selection.title).font(.system(size: 15, weight: .semibold))
+                    Spacer()
+                }
+                .padding(.horizontal, 22)
+                .frame(height: 52)
+
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 22) {
+                    VStack(alignment: .leading, spacing: 20) {
                         switch selection {
                         case .general: general
                         case .appearance: appearance
@@ -380,73 +501,180 @@ struct SettingsView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityLabel(L("Settings error: {error}", ["error": error]))
                         }
-                    }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 30).padding(.bottom, 24)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 22)
+                    .padding(.top, 4)
+                    .padding(.bottom, 22)
                 }
-            }.padding(.top, 50)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(nsColor: .windowBackgroundColor))
         }
-        .frame(width: 820, height: 640)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .frame(minWidth: 680, idealWidth: 780, maxWidth: .infinity,
+               minHeight: 480, idealHeight: 580, maxHeight: .infinity)
         .ignoresSafeArea()
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 10) {
-                appIcon(size: 36)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Lyn").font(.system(size: 16, weight: .semibold))
-                    Text("Settings").font(.system(size: 12)).foregroundStyle(.secondary)
-                }
-            }.padding(.horizontal, 10).padding(.top, 10)
-            VStack(spacing: 3) {
-                ForEach(SettingsSection.allCases) { section in
-                    Button { selection = section } label: {
-                        HStack(spacing: 10) {
-                            SectionTile(symbol: section.symbol, tint: section.tint)
-                            Text(section.title).font(.system(size: 13, weight: selection == section ? .semibold : .regular))
-                                .foregroundColor(.primary)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.horizontal, 8).padding(.vertical, 7)
-                        .background(selection == section ? Color.primary.opacity(0.09) : Color.clear)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityAddTraits(selection == section ? .isSelected : [])
+        VStack(alignment: .leading, spacing: 12) {
+            // Search bar directly beneath the macOS traffic lights.
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                TextField(L("Search Settings"), text: $search)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .accessibilityLabel("Search Settings")
+                if !search.isEmpty {
+                    Button { search = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.tertiary)
+                    }.buttonStyle(.plain)
                 }
             }
-            Spacer()
-            Text(verbatim: model.version).font(.system(size: 11)).foregroundStyle(.tertiary).padding(10)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.primary.opacity(dark ? 0.10 : 0.06), in: Capsule())
+            .padding(.horizontal, 12)
+            .padding(.top, 44)
+
+            // Section list grouped like macOS System Settings.
+            VStack(alignment: .leading, spacing: 2) {
+                let items = filteredSections
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, section in
+                    if search.isEmpty && (section == .appearance || section == .notifications) && index > 0 {
+                        Spacer().frame(height: 10)
+                    }
+                    sidebarRow(section)
+                }
+            }
+            .padding(.horizontal, 10)
+
+            Spacer(minLength: 0)
+
+            Text(verbatim: model.version)
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
         }
-        .padding(10).frame(width: 210).modifier(GlassSidebar())
-        .padding(.leading, 12).padding(.top, 42).padding(.bottom, 12)
+        .frame(width: 214)
+        .frame(maxHeight: .infinity)
+        .background(SidebarMaterial().ignoresSafeArea())
+    }
+
+    private func sidebarRow(_ section: SettingsSection) -> some View {
+        let style = section.tileStyle
+        let active = selection == section
+        return Button { navigate(to: section) } label: {
+            HStack(spacing: 10) {
+                SectionTile(symbol: section.symbol, colors: style.colors, foreground: style.foreground, darkBorder: style.darkBorder)
+                Text(section.title)
+                    .font(.system(size: 13, weight: active ? .semibold : .regular))
+                    .foregroundColor(.primary)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(active ? Color.primary.opacity(dark ? 0.12 : 0.08) : Color.clear)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     @ViewBuilder private func appIcon(size: CGFloat) -> some View {
         if let path = Bundle.main.path(forResource: "Lyn", ofType: "icns"), let icon = NSImage(contentsOfFile: path) {
             Image(nsImage: icon).resizable().frame(width: size, height: size)
         } else {
-            SectionTile(symbol: "bolt.fill", tint: Color(red: 0.12, green: 0.16, blue: 0.24), size: size * 0.8)
+            SectionTile(
+                symbol: "bolt.fill",
+                colors: [Color(red: 0.19, green: 0.26, blue: 0.39), Color(red: 0.10, green: 0.14, blue: 0.22)],
+                size: size * 0.85
+            )
         }
     }
 
     // MARK: General
 
+    private var updateHeadline: String {
+        switch model.updateStatus {
+        case .idle: return "Lyn"
+        case .checking: return L("Checking for updates…")
+        case .upToDate: return L("Lyn is up to date")
+        case .available(let version): return L("Lyn {version} is available", ["version": version])
+        case .installing: return L("Installing update…")
+        case .failed: return L("Couldn't check for updates")
+        }
+    }
+
+    private var updateCaption: String {
+        switch model.updateStatus {
+        case .idle: return "\(model.version) · \(model.lastChecked)"
+        case .checking: return L("Contacting GitHub…")
+        case .upToDate: return model.lastChecked
+        case .available: return L("Downloads, checks signature, and restarts with your shells running.")
+        case .installing: return L("Downloading and checking the new Lyn. It restarts by itself when it's ready.")
+        case .failed(let message): return message
+        }
+    }
+
     private var general: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 20) {
             SettingsGroup(title: nil, footer: L("Lyn only contacts GitHub when you check for updates.")) {
-                HStack(spacing: 14) {
-                    appIcon(size: 52)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Lyn").font(.system(size: 15, weight: .semibold))
-                        Text(verbatim: model.version).font(.system(size: 12)).foregroundStyle(.secondary)
-                        Text(verbatim: model.lastChecked).font(.system(size: 11)).foregroundStyle(.tertiary)
+                HStack(spacing: 12) {
+                    ZStack(alignment: .bottomTrailing) {
+                        appIcon(size: 40)
+                        switch model.updateStatus {
+                        case .upToDate:
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(.white, .green)
+                                .offset(x: 3, y: 2)
+                        case .available:
+                            Image(systemName: "arrow.down.circle.fill")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(.white, Color.accentColor)
+                                .offset(x: 3, y: 2)
+                        case .failed:
+                            Image(systemName: "exclamationmark.circle.fill")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(.white, .red)
+                                .offset(x: 3, y: 2)
+                        case .idle, .checking, .installing:
+                            EmptyView()
+                        }
                     }
-                    Spacer()
-                    Button("Check for Updates") { model.checkForUpdates() }.disabled(model.act == nil)
-                }.padding(14)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: updateHeadline).font(.system(size: 13, weight: .semibold))
+                        Text(verbatim: updateCaption)
+                            .font(.system(size: 11))
+                            .foregroundStyle(ifFailed ? Color.red : Color.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 8)
+                    switch model.updateStatus {
+                    case .checking, .installing:
+                        ProgressView().controlSize(.small).padding(.horizontal, 8)
+                    case .available:
+                        HStack(spacing: 8) {
+                            Button("Later") { model.dismissUpdate() }
+                            Button("Install and Restart") { model.installUpdate() }
+                                .buttonStyle(.borderedProminent)
+                        }
+                    case .failed:
+                        Button("Try Again") { model.checkForUpdates() }.disabled(model.act == nil)
+                    case .idle, .upToDate:
+                        Button("Check Now") { model.checkForUpdates() }.disabled(model.act == nil)
+                    }
+                }.padding(.horizontal, 14).padding(.vertical, 12)
             }
-            SettingsGroup(title: nil) {
-                SettingsRow(title: L("Language"),
+            SettingsGroup(title: L("Language")) {
+                SettingsRow(title: L("Interface language"),
                             caption: model.language != launchLanguage ? L("Lyn changes language when it restarts. Your shells keep running.") : nil,
                             divider: model.language == launchLanguage) {
                     HStack(spacing: 10) {
@@ -476,6 +704,11 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    private var ifFailed: Bool {
+        if case .failed = model.updateStatus { return true }
+        return false
     }
 
     // MARK: Appearance
@@ -721,6 +954,8 @@ struct SettingsView: View {
                 shortcut("Rename tab", ["⌘", "⇧", "R"])
                 shortcut("Previous / next tab", ["⌘", "⇧", "[", "/", "]"])
                 shortcut("Split right / below", ["⌘", "D", "/", "⌘", "⇧", "D"])
+                shortcut("Sync panes in tab", ["⌘", "⇧", "I"])
+                shortcut("Send answer to other pane", ["⌘", "⇧", "E"])
                 shortcut("Grow / shrink pane", ["⌘", "⌥", "+", "/", "−"])
                 shortcut("Move between panes", ["⌘", "⌥", "←↑↓→"])
                 shortcut("Command palette", ["⌘", "P"])
@@ -782,8 +1017,9 @@ public func showSettings(_ json: UnsafePointer<CChar>, _ save: @escaping SaveSet
         settingsModel.sync(state)
     }
     if settingsWindow == nil {
-        let window = SettingsWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 640),
-                                    styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        let window = SettingsWindow(contentRect: NSRect(x: 0, y: 0, width: 780, height: 580),
+                                    styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.minSize = NSSize(width: 680, height: 480)
         window.title = L("Lyn Settings")
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
@@ -799,4 +1035,12 @@ public func showSettings(_ json: UnsafePointer<CChar>, _ save: @escaping SaveSet
 public func syncSettings(_ json: UnsafePointer<CChar>) {
     precondition(Thread.isMainThread)
     if let state = SettingsState.decode(String(cString: json)) { settingsModel.sync(state) }
+}
+
+@_cdecl("lyn_settings_update_status")
+public func syncUpdateStatus(_ json: UnsafePointer<CChar>) {
+    precondition(Thread.isMainThread)
+    if let status = UpdateStatus.decode(String(cString: json)) {
+        settingsModel.updateStatus = status
+    }
 }

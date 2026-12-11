@@ -38,6 +38,10 @@ pub enum CursorStyle {
     Underline,
 }
 
+/// Default prompt prepended when sending one pane's output to another pane for cross-checking.
+pub const DEFAULT_CROSS_CHECK_PREFIX: &str =
+    "Another AI gave me this answer. Is it accurate, and where do you disagree?";
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -67,6 +71,8 @@ pub struct Settings {
     pub notification_sound: bool,
     /// When Lyn › Check for Updates… last got an answer, in seconds since 1970; 0 for never.
     pub last_update_check: u64,
+    /// Prefix added when sending one pane's output to another pane. Set empty for raw paste.
+    pub cross_check_prefix: String,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -88,12 +94,13 @@ impl Default for Settings {
             bounce_dock: true,
             notification_sound: true,
             last_update_check: 0,
+            cross_check_prefix: DEFAULT_CROSS_CHECK_PREFIX.into(),
         }
     }
 }
 impl Settings {
     /// The field names config.toml and native/Settings.swift share, in order.
-    pub const FIELDS: [&'static str; 17] = [
+    pub const FIELDS: [&'static str; 18] = [
         "font_size",
         "scrollback",
         "shell",
@@ -111,6 +118,7 @@ impl Settings {
         "bounce_dock",
         "notification_sound",
         "last_update_check",
+        "cross_check_prefix",
     ];
     pub fn directory() -> PathBuf {
         PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
