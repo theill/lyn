@@ -2,6 +2,7 @@
 /dist
 .DS_Store
 /.claude/worktrees/
+/.claude/launch.json
 
 # Generated icon comparison download bundles
 /assets/icon-concepts/*.zip

@@ -1,0 +1,17 @@
+# Lyn
+
+> Lyn is a free, open-source terminal for macOS, written in Rust: real program icons in tabs and panes, shells that survive restarts, no accounts or telemetry.
+
+- Platform: Mac, macOS 12 or later, Apple Silicon and Intel (GitHub releases and Homebrew: brew install --cask theill/lyn/lyn)
+- Price: free. Open source under the MIT license, source at https://github.com/theill/lyn
+- Privacy: no account, no telemetry, no analytics. The only network request is the update check the user starts from the Lyn menu, which asks GitHub for the newest release.
+- Built with: Rust, a Metal renderer, native macOS windows and a real PTY. Shells run in a small helper (lyn-host), so they survive quitting, crashing or updating Lyn.
+- Website languages: English
+- Full text of every page: https://lyn.theill.com/llms-full.txt
+
+## Pages
+- [Lyn – a quiet, quick, open-source terminal for the Mac](https://lyn.theill.com/): Lyn is a free, open-source terminal for macOS, written in Rust: real program icons in tabs and panes, shells that survive restarts, no accounts or telemetry.
+
+## Optional
+- [Lyn support – help with the open-source Mac terminal](https://lyn.theill.com/support)
+- [Lyn privacy policy – no account, no telemetry, no network](https://lyn.theill.com/privacy)

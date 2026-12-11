@@ -1,0 +1,282 @@
+# Lyn – a quiet, quick, open-source terminal for the Mac
+
+URL: https://lyn.theill.com/
+Language: English
+
+For Mac · Open source
+
+# Lyn
+
+A quiet, quick terminal.
+
+Lyn keeps the window calm and puts what runs in it first. Every tab and pane shows the real icon of its program, your shells keep running when Lyn quits, and nothing leaves your Mac. Lyn is Danish for lightning.
+
+[Download for MacFree · version 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [View the sourceMIT licensed, on GitHub](https://github.com/theill/lyn)
+
+Or with Homebrew
+
+brew install --cask theill/lyn/lyn
+
+macOS 12 or later · Apple Silicon and Intel · signed and notarized by Apple
+
+Tabs and panes
+
+## See what runs where.
+
+Each tab is named after what runs in it and carries that program's own icon. Run claude and you get Claude's; a tab with three panes fans out three small cards, one per pane.
+
+- Icons come from the program's app, or from a PNG you drop into Lyn's icons folder
+
+- Every pane is a rounded card with a header to split, zoom and close it
+
+- Panes without focus are washed out, so the one you type into stands out
+
+- Splits stay even until you drag a divider yourself, up to 32 panes a tab
+
+Shells survive
+
+## Quit. Reopen. Still running.
+
+A small helper keeps your shells running when Lyn quits, crashes or updates. Open Lyn again and every pane is back with its output: vim, your dev server and the agent you left mid-sentence are where they were.
+
+- Tabs, names, colours, splits and folders come back on their own
+
+- The last 4 MB of each shell's output is shown again
+
+- Updating Lyn restarts it without ending a single shell
+
+- Save a window as a workspace file and commit it with your project
+
+Quick, and measured
+
+## Written in Rust, drawn with Metal.
+
+Lyn reads your shell on its own thread, paints only what changed, and answers a program's questions from the thread that read them. With Lyn, Ghostty and Rex taking turns on the same Mac, these are the medians.
+
+- **27 µs**to answer a program's question to the terminal. Ghostty took 44 µs, Rex 47 µs.
+
+- **141 ms**from launch to a shell that's ready for you to type.
+
+- **A tie**printing 20,000 lines: all three within 3 ms of each other.
+
+[How it was measured, with the raw numbers](https://github.com/theill/lyn/blob/main/docs/PERFORMANCE.md)
+
+Light and dark
+
+## Programs set the colour.
+
+Lyn follows your Mac between light and dark, or stays on the one you pick. A full-screen program that paints its own background, like vim with a dark colour scheme, fills its whole card with it, header and all.
+
+- San Francisco for the interface, Menlo or any font you name for the terminal
+
+- Six quiet colours to mark a tab, and nothing else that shouts
+
+- Native Settings and a native menu bar with every command in it
+
+Keyboard first
+
+## Everything is a shortcut away.
+
+- ⌘TNew tab
+
+- ⌘DSplit right
+
+- ⌘⇧DSplit below
+
+- ⌘⇧↩Zoom a pane
+
+- ⌘PCommand palette
+
+- ⌘FSearch scrollback
+
+- ⌘GGit pane
+
+- ⌘⇧HCommand journal
+
+Also in there
+
+## The things a terminal should just do.
+
+- Inline images and colour emoji, flags and 👩‍💻 included
+
+- The Kitty keyboard protocol, so Shift-Return reaches Claude Code
+
+- A command journal with each command's result and how long it took
+
+- A notification when a long command finishes in a pane you can't see
+
+- Search that finds matches across wrapped lines and all of the scrollback
+
+- More than one window; move a tab to a new one, shells and all
+
+- Drop files on the window to type their paths
+
+- Commands turn green as you type them, once zsh can run them
+
+- Bracketed paste, with a preview before a multi-line paste
+
+Privacy
+
+## No account. No telemetry. No network.
+
+Lyn makes no network requests of its own. It asks GitHub for a newer version when you choose Check for Updates, and at no other time. What you type and what your programs print stays between you and them.
+
+[Read the privacy policy →](https://lyn.theill.com/privacy)
+
+- No account, no analytics, no web views
+
+- The command journal lives in memory and goes when the pane closes
+
+- The shell helper only answers a Lyn signed by Lyn's developer
+
+- Updates are checked against Lyn's signature and Gatekeeper before they're installed
+
+## A terminal, not a subscription.
+
+Lyn is free, and open source.
+
+No account, no paid tier, nothing held back for later. The code is MIT licensed on GitHub, and everything in it is what runs on your Mac.
+
+### Made for one person. Yours to take apart.
+
+Lyn started as Peter's own terminal, shaped around how he works, and was his everyday terminal two hours after the first line. He calls it selfware. It's open source so you can build yours from it: issues and pull requests are welcome, and a fork is welcome too.
+
+[View the sourceMIT licensed, on GitHub](https://github.com/theill/lyn)
+
+## Questions and answers
+
+What does Lyn cost?
+
+Nothing. Lyn is free and open source under the MIT license, with no account and no paid version.
+
+Which Macs does it run on?
+
+macOS 12 Monterey or later, on Apple Silicon and Intel. The app is signed with Developer ID and notarized by Apple, so it opens without a warning.
+
+How do I keep it up to date?
+
+Choose Lyn › Check for Updates…. Lyn downloads the new version on your OK, checks its signature, swaps it in and restarts, and your shells keep running. With Homebrew, brew upgrade --cask lyn does the same.
+
+Will my shell setup still work?
+
+Yes. Lyn starts your login shell with your own configuration and doesn't edit it. zsh gets the command journal and command colouring with no setup, fish 4 works by itself, and bash needs one line in .bashrc (see Support).
+
+Does it work with Claude Code?
+
+Yes. Claude Code gets its own icon in the tab and pane, Shift-Return works through the Kitty keyboard protocol, and Lyn turns Claude's requests for attention into macOS notifications.
+
+What's missing?
+
+Lyn is version 0.4 and behaves like one. Kitty graphics and Sixel images aren't there yet, and right-to-left and other complex scripts need work.
+
+Who makes it?
+
+Peter Theill, in Denmark, as his own everyday terminal. Lyn is part of Lokal, small apps that keep your data on your device.
+
+Something else? See [Support](https://lyn.theill.com/support) or open an issue on [GitHub](https://github.com/theill/lyn/issues).
+
+## Quiet, quick, yours.
+
+Free · Open source · Nothing leaves your Mac.
+
+[Download for MacFree · version 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [View the sourceMIT licensed, on GitHub](https://github.com/theill/lyn)
+
+Or with Homebrew
+
+brew install --cask theill/lyn/lyn
+
+macOS 12 or later · Apple Silicon and Intel · signed and notarized by Apple
+
+---
+
+# Lyn support – help with the open-source Mac terminal
+
+URL: https://lyn.theill.com/support
+Language: English
+
+# Support
+
+Lyn is open source, so questions and bugs are best raised as [GitHub issues](https://github.com/theill/lyn/issues), where others can find the answer too. You can also email [lyn@theill.com](mailto:lyn@theill.com).
+
+[github.com/theill/lyn/issuesBugs, questions and ideas](https://github.com/theill/lyn/issues)[lyn@theill.comAnything you’d rather not post](mailto:lyn@theill.com)
+
+## macOS asks whether Lyn may open a folder
+
+Programs you run in Lyn ask for protected folders through Lyn, so macOS names Lyn. Choose Allow for the folders you work in. You can change it later in System Settings › Privacy & Security › Files and Folders.
+
+## The command journal in bash
+
+zsh needs no setup and fish 4 works by itself. For bash, add this line to ~/.bashrc:
+
+[[$TERM_PROGRAM == Lyn]] && source "$HOME/Library/Application Support/Lyn/shell/lyn.bash"
+
+## Giving a program an icon
+
+Lyn takes the icon of the app a program lives in, or of an installed app with the program's name. For anything else, put a PNG named after the program (for example htop.png) in ~/Library/Application Support/Lyn/icons. It shows after you restart Lyn.
+
+## Notifications from Claude Code
+
+In Claude Code, choose /config › notifications › iTerm2 (OSC 9). Lyn then posts a macOS notification when Claude needs you in a pane you're not looking at, and clicking it takes you there.
+
+## Changing the font
+
+Add font_family = "JetBrains Mono" (or any installed family) to ~/Library/Application Support/Lyn/config.toml. Lyn uses Menlo when it can't find the font. Text size is ⌘+ and ⌘−.
+
+## The Option key as Meta
+
+Open Settings (⌘,) and turn on Option as Alt under Keyboard if you use Meta shortcuts in Emacs or your shell.
+
+## Where did my shells go?
+
+After Lyn quits, its helper keeps your shells for 10 minutes. Open Lyn within that time and every pane comes back as it was; after that, panes start fresh in their saved folders.
+
+---
+
+# Lyn privacy policy – no account, no telemetry, no network
+
+URL: https://lyn.theill.com/privacy
+Language: English
+
+# Privacy policy
+
+In short: Lyn collects nothing about you. It has no account, no telemetry and no server of its own.
+
+## What Lyn sends over the network
+
+Nothing by itself. When you choose Lyn › Check for Updates…, Lyn asks GitHub for the newest release and, on your OK, downloads it from GitHub. That is the only connection Lyn makes, and GitHub's [privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) applies to it.
+
+The programs you run in Lyn make their own connections. Lyn doesn't see, log or relay them; it only draws the text they print.
+
+## What stays on your Mac
+
+Your settings, the saved workspace (tabs, names, colours, splits and folders), Lyn's shell integration files and any program icons you add are kept in ~/Library/Application Support/Lyn.
+
+The command journal and the output it captures are kept in memory only, per pane, and are gone when the pane closes or Lyn quits.
+
+The shell helper, lyn-host, keeps the last 4 MB of each shell's output in memory so a reopened Lyn can show it again. A shell nobody reattaches to within 10 minutes is ended, and its output with it.
+
+Your shell may keep its own history, as it does in any terminal.
+
+## How Lyn is protected
+
+Lyn is signed with an Apple Developer ID and notarized by Apple, so your Mac can check that it is the app we made and that nobody has changed it.
+
+lyn-host only serves your own Lyn: the same user on the Mac, and a process macOS confirms is signed by Lyn's developer with Lyn's bundle identifier. No other program can start shells through it.
+
+An update is installed only if it is signed by Lyn's developer and accepted by Gatekeeper.
+
+macOS asks you before programs in Lyn reach protected folders, the camera, the microphone or other apps, and you decide.
+
+If you find a security problem, write to [lyn@theill.com](mailto:lyn@theill.com).
+
+## Downloads
+
+Lyn is downloaded from GitHub, directly or through Homebrew, under their own terms. GitHub counts how often a release file is downloaded, without telling us who downloaded it.
+
+## This website
+
+This website sets no cookies and has no analytics or tracking. It is served by Cloudflare.
+
+## Contact
+
+Questions about privacy go to [lyn@theill.com](mailto:lyn@theill.com).

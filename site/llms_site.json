@@ -1,0 +1,8 @@
+{
+  "platform": "Mac, macOS 12 or later, Apple Silicon and Intel (GitHub releases and Homebrew: brew install --cask theill/lyn/lyn)",
+  "facts": [
+    "- Price: {price}. Open source under the MIT license, source at https://github.com/theill/lyn",
+    "- Privacy: no account, no telemetry, no analytics. The only network request is the update check the user starts from the Lyn menu, which asks GitHub for the newest release.",
+    "- Built with: Rust, a Metal renderer, native macOS windows and a real PTY. Shells run in a small helper (lyn-host), so they survive quitting, crashing or updating Lyn."
+  ]
+}

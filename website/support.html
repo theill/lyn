@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lyn support – help with the open-source Mac terminal</title>
+<meta name="description" content="Help with Lyn for Mac: folder access, bash integration, program icons, Claude Code notifications, fonts, the Option key and where Lyn keeps its files.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f5f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1520" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://lyn.theill.com/support">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site-69f009cb4e.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lyn">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Lyn support – help with the open-source Mac terminal">
+<meta property="og:description" content="Help with Lyn for Mac: folder access, bash integration, program icons, Claude Code notifications, fonts, the Option key and where Lyn keeps its files.">
+<meta property="og:url" content="https://lyn.theill.com/support">
+<meta property="og:image" content="https://lyn.theill.com/media/og-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Lyn – A quiet, quick terminal for the Mac.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lyn support – help with the open-source Mac terminal">
+<meta name="twitter:description" content="Help with Lyn for Mac: folder access, bash integration, program icons, Claude Code notifications, fonts, the Option key and where Lyn keeps its files.">
+<meta name="twitter:image" content="https://lyn.theill.com/media/og-en.png">
+<link rel="stylesheet" href="/lokal-footer/lokal-footer.css?v=0b59c43d">
+</head>
+<body class="">
+<header class="site-header"><div class="wrap">
+  <a class="logo" href="/"><img src="/media/icon-64.png" width="32" height="32" alt="">Lyn</a>
+  <nav aria-label="Main menu"><a href="/#features">Features</a><a href="/#privacy">Privacy</a><a href="/#faq">FAQ</a><a href="/support">Support</a><a class="gh" href="https://github.com/theill/lyn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5"/></svg>GitHub</a></nav>
+</div></header>
+<main>
+<section class="page"><div class="wrap prose"><h1>Support</h1><p class="lead">Lyn is open source, so questions and bugs are best raised as <a href="https://github.com/theill/lyn/issues">GitHub issues</a>, where others can find the answer too. You can also email <a href="mailto:lyn@theill.com">lyn@theill.com</a>.</p><div class="contacts"><a class="contact" href="https://github.com/theill/lyn/issues"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5"/><circle cx="12" cy="16" r=".6" fill="currentColor"/></svg><span>github.com/theill/lyn/issues<small>Bugs, questions and ideas</small></span></a><a class="contact" href="mailto:lyn@theill.com"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4 7l8 6 8-6"/></svg><span>lyn@theill.com<small>Anything you’d rather not post</small></span></a></div><h2>macOS asks whether Lyn may open a folder</h2><p>Programs you run in Lyn ask for protected folders through Lyn, so macOS names Lyn. Choose Allow for the folders you work in. You can change it later in System Settings › Privacy & Security › Files and Folders.</p><h2>The command journal in bash</h2><p>zsh needs no setup and fish 4 works by itself. For bash, add this line to ~/.bashrc:</p><p><code>[[ $TERM_PROGRAM == Lyn ]] &amp;&amp; source "$HOME/Library/Application Support/Lyn/shell/lyn.bash"</code></p><h2>Giving a program an icon</h2><p>Lyn takes the icon of the app a program lives in, or of an installed app with the program's name. For anything else, put a PNG named after the program (for example <code>htop.png</code>) in ~/Library/Application Support/Lyn/icons. It shows after you restart Lyn.</p><h2>Notifications from Claude Code</h2><p>In Claude Code, choose /config › notifications › iTerm2 (OSC 9). Lyn then posts a macOS notification when Claude needs you in a pane you're not looking at, and clicking it takes you there.</p><h2>Changing the font</h2><p>Add <code>font_family = "JetBrains Mono"</code> (or any installed family) to ~/Library/Application Support/Lyn/config.toml. Lyn uses Menlo when it can't find the font. Text size is ⌘+ and ⌘−.</p><h2>The Option key as Meta</h2><p>Open Settings (⌘,) and turn on Option as Alt under Keyboard if you use Meta shortcuts in Emacs or your shell.</p><h2>Where did my shells go?</h2><p>After Lyn quits, its helper keeps your shells for 10 minutes. Open Lyn within that time and every pane comes back as it was; after that, panes start fresh in their saved folders.</p></div></section>
+</main>
+<footer class="site-footer"><div class="wrap">
+  <div class="footer-top"><div class="footer-main"><div class="footer-product"><a class="footer-brand" href="/"><img src="/media/icon-64.png" alt="" width="20" height="20">Lyn</a><p class="footer-tagline">A quiet, quick terminal for the Mac.</p></div><div class="footer-side"></div></div><form class="footer-lokal" method="post" action="https://lokal.theill.com/api/newsletter/subscribe" data-invalid="That email doesn't look right" data-error="That didn't work"><input type="hidden" name="lang" value="en"><input type="hidden" name="source" value="lyn.theill.com"><a class="footer-lokal-apps" href="https://lokal.theill.com/" title="All Lokal apps" data-self="lyn"><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/fjernbetjening.png" alt="" title="Fjernbetjening" data-slug="fjernbetjening" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/arv.png" alt="" title="Arv" data-slug="arv" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/heltebog.png" alt="" title="Heltebog" data-slug="heltebog" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/levende.png" alt="" title="Levende" data-slug="levende" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/sporloes.png" alt="" title="Sporløs" data-slug="sporloes" width="26" height="26" loading="lazy"></span><span class="footer-lokal-card"><img crossorigin="anonymous" src="https://lokal.theill.com/img/apps/pandeleg.png" alt="" title="Pandeleg" data-slug="pandeleg" width="26" height="26" loading="lazy"></span><span class="footer-lokal-next" title="The next one" aria-hidden="true"><svg class="plus" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.75v8.5M1.75 6h8.5"/></svg><svg class="done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.25 6.4l2.5 2.5 5-5.4"/></svg></span></a><p class="footer-lokal-text footer-made">Made by <a href="https://theill.com/?utm_source=lyn.theill.com&amp;utm_medium=referral&amp;utm_campaign=footer" title="theill.com">Peter Theill</a> as part of <a href="https://lokal.theill.com/?utm_source=lyn.theill.com&amp;utm_medium=referral&amp;utm_campaign=footer" title="lokal.theill.com">Lokal</a>, small apps that keep your data on your device. <b>Hear when the next one is out.</b></p><label class="footer-news-label" for="footer-news-email">Your email</label><div class="footer-news-field"><input id="footer-news-email" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"><button type="submit"><span class="lbl">Subscribe</span><svg class="plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 1.8 10.2l8 2.6z"/><path d="M22 2 9.8 12.8l4.6 9z" opacity=".78"/><path d="m9.8 12.8.5 6.6 3-3.1z" opacity=".55"/></svg></button></div><label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label><p class="footer-news-done" role="status">Almost there. Check your inbox to confirm.</p><p class="footer-news-error" role="alert"></p></form></div>
+</div></footer>
+<script src="/assets/copy-29bed6a221.js" defer></script>
+<script src="/lokal-footer/lokal-footer.js?v=0b59c43d" defer></script>
+</body>
+</html>
