@@ -1896,15 +1896,15 @@ impl eframe::App for LynApp {
             crate::menu::set_notification_sound(settings.notification_sound);
             self.settings = settings;
         }
-        if crate::native_settings::take_check_updates() {
-            if matches!(
+        if crate::native_settings::take_check_updates()
+            && matches!(
                 self.update,
                 Update::Idle | Update::UpToDate | Update::Failed(_)
-            ) {
-                self.update_from_settings = true;
-                self.update = Update::Checking(crate::updater::check());
-                crate::native_settings::sync_update_status("checking", None);
-            }
+            )
+        {
+            self.update_from_settings = true;
+            self.update = Update::Checking(crate::updater::check());
+            crate::native_settings::sync_update_status("checking", None);
         }
         if crate::native_settings::take_install_update()
             && let Update::Available(release) = &self.update

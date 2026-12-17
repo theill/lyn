@@ -856,7 +856,7 @@ pub(super) fn classify_project_icon(pixels: &[u8], side: usize) -> (egui::Color3
     //    marks so they stay high-contrast.
     let mut luma_sum = 0.0_f64;
     let mut weight_sum = 0.0_f64;
-    for chunk in pixels.chunks_exact(4) {
+    for chunk in pixels.as_chunks::<4>().0 {
         let a = chunk[3];
         if a > 64 {
             let af = a as f64 / 255.0;
