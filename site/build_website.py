@@ -81,7 +81,7 @@ MADE_BY = {
 }
 FOOTER_LABEL = {"en": "Footer", "da": "Sidefod", "ja": "フッター", "de": "Fußzeile", "fr": "Pied de page", "es": "Pie de página",
                 "ko": "바닥글", "it": "Piè di pagina", "nl": "Voettekst", "sv": "Sidfot", "nb": "Bunntekst", "pt": "Rodapé"}
-MADE_BY_URL = f"https://theill.com/?utm_source={HOST}&amp;utm_medium=referral&amp;utm_campaign=footer"
+MADE_BY_URL = f"https://www.theill.com/?utm_source={HOST}&amp;utm_medium=referral&amp;utm_campaign=footer"
 
 
 def lokal_url(lang):
@@ -919,7 +919,7 @@ def app_jsonld(t):
         "operatingSystem": "macOS 12 or later", "applicationCategory": "DeveloperApplication",
         "softwareVersion": VERSION, "downloadUrl": DOWNLOAD_URL, "license": "https://opensource.org/licenses/MIT",
         "inLanguage": html_lang(t["lang"]),
-        "author": {"@type": "Person", "name": "Peter Theill", "url": "https://theill.com"},
+        "author": {"@type": "Person", "name": "Peter Theill", "url": "https://www.theill.com"},
         "brand": {"@type": "Brand", "name": "Peter Theill"},
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD", "availability": "https://schema.org/InStock",
                    "url": DOWNLOAD_URL},
