@@ -125,7 +125,7 @@ T = {
     "cta_title": "Rolig, rask, din.",
     "cta_text": "Gratis · Åpen kildekode · Ingenting forlater Macen.",
     "footer_tagline": "En rolig, rask terminal for Mac.",
-    "privacy_seo_title": "Personvern i Lyn – ingen konto, ingen telemetri, intet nettverk",
+    "privacy_seo_title": "Personvern i Lyn – ingen konto, telemetri eller nettverk",
     "privacy_seo_description": "Lyn samler ikke inn noe: ingen konto, ingen statistikk og ingen nettverkskall utenom "
                                "oppdateringssjekken du selv starter. Det den lagrer, blir på Macen.",
     "privacy_title": "Personvernerklæring",

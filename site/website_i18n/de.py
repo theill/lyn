@@ -1,7 +1,7 @@
 # German website text for site/build_website.py (same keys as TEXT["en"]). SUPPORT_MAIL, M, ISSUES and REPO come from build_website.
 T = {
     "lang": "de", "locale": "de_DE", "prefix": "/de/",
-    "title": "Lyn – ein ruhiges, schnelles Open-Source-Terminal für den Mac",
+    "title": "Lyn – ruhiges, schnelles Open-Source-Terminal für den Mac",
     "description": "Lyn ist ein kostenloses Open-Source-Terminal für macOS in Rust: echte Programm-Icons in Tabs und "
                    "Bereichen, Shells, die Neustarts überstehen, keine Telemetrie.",
     "og_tagline": "Ein ruhiges, schnelles Terminal für den Mac.",
@@ -126,7 +126,7 @@ T = {
     "cta_title": "Ruhig, schnell, deins.",
     "cta_text": "Kostenlos · Open Source · Nichts verlässt deinen Mac.",
     "footer_tagline": "Ein ruhiges, schnelles Terminal für den Mac.",
-    "privacy_seo_title": "Datenschutz bei Lyn – kein Konto, keine Telemetrie, kein Netzwerk",
+    "privacy_seo_title": "Datenschutz bei Lyn – ohne Konto, Telemetrie und Netzwerk",
     "privacy_seo_description": "Lyn sammelt nichts: kein Konto, keine Analyse, keine Netzwerkanfragen außer der "
                                "Update-Prüfung, die du startest. Was es speichert, bleibt auf deinem Mac.",
     "privacy_title": "Datenschutzerklärung",

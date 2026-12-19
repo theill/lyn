@@ -137,7 +137,7 @@ T = {
     "cta_title": "Calme, rapide, à vous.",
     "cta_text": "Gratuit · Open source · Rien ne quitte votre Mac.",
     "footer_tagline": "Un terminal calme et rapide pour Mac.",
-    "privacy_seo_title": "Confidentialité de Lyn – sans compte, sans télémétrie, sans réseau",
+    "privacy_seo_title": "Confidentialité de Lyn – sans compte, télémétrie ni réseau",
     "privacy_seo_description": "Lyn ne collecte rien : pas de compte, pas d’analytics, aucune requête réseau hormis "
                                "la recherche de mises à jour que vous lancez. Tout reste sur votre Mac.",
     "privacy_title": "Politique de confidentialité",

@@ -2,7 +2,7 @@
 T = {
     "lang": "ko", "locale": "ko_KR", "prefix": "/ko/",
     "title": "Lyn – Mac용 조용하고 빠른 오픈 소스 터미널",
-    "description": "Lyn은 Rust로 작성한 무료 오픈 소스 macOS 터미널입니다. 탭과 창마다 프로그램의 실제 아이콘이 보이고, "
+    "description": "Lyn은 Rust로 작성하고 Metal로 그리는 무료 오픈 소스 macOS 터미널입니다. 탭과 창마다 프로그램의 실제 아이콘이 보이고, "
                    "Lyn을 다시 시작해도 셸은 계속 실행되며, 계정도 텔레메트리도 없습니다.",
     "og_tagline": "Mac용 조용하고 빠른 터미널.",
     "og_lines": ["조용하고 빠른", "Mac용 터미널."],
@@ -118,7 +118,7 @@ T = {
     "footer_tagline": "Mac용 조용하고 빠른 터미널.",
     "privacy_seo_title": "Lyn 개인정보 처리방침 – 계정, 텔레메트리, 네트워크 없음",
     "privacy_seo_description": "Lyn은 아무것도 수집하지 않습니다. 계정도 분석도 없으며, 직접 시작하는 업데이트 확인 외에는 "
-                               "네트워크 요청을 보내지 않습니다. Lyn이 보관하는 것은 모두 여러분의 Mac에 남습니다.",
+                               "네트워크 요청을 보내지 않고, 자체 서버도 없습니다. Lyn이 보관하는 것은 모두 여러분의 Mac에 남습니다.",
     "privacy_title": "개인정보 처리방침",
     "privacy_lead": "요약하면, Lyn은 여러분에 대해 아무것도 수집하지 않습니다. 계정도, 텔레메트리도, 자체 서버도 없습니다.",
     "privacy_body": [

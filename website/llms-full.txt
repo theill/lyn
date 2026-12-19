@@ -517,7 +517,7 @@ Når Lyn er lukket, holder hjælperen på dine shells i 10 minutter. Åbn Lyn in
 
 ---
 
-# Lyns privatlivspolitik – ingen konto, telemetri eller netværk
+# Lyns privatlivspolitik – ingen konto, ingen telemetri
 
 URL: https://lyn.theill.com/da/privacy
 Language: Danish
@@ -759,7 +759,7 @@ macOS 12以降 · Apple SiliconとIntel · 署名済み、Appleの公証済み
 
 ---
 
-# Lyn – ein ruhiges, schnelles Open-Source-Terminal für den Mac
+# Lyn – ruhiges, schnelles Open-Source-Terminal für den Mac
 
 URL: https://lyn.theill.com/de/
 Language: German
@@ -1141,7 +1141,7 @@ macOS 12 ou ultérieur · Apple Silicon et Intel · signé et notarié par Apple
 
 ---
 
-# Lyn – un terminal tranquilo, rápido y de código abierto para Mac
+# Lyn – terminal tranquilo y rápido de código abierto para Mac
 
 URL: https://lyn.theill.com/es/
 Language: Spanish
@@ -2287,7 +2287,7 @@ macOS 12 eller nyere · Apple Silicon og Intel · signert og notarisert av Apple
 
 ---
 
-# Lyn – um terminal tranquilo, rápido e de código aberto para Mac
+# Lyn – terminal tranquilo, rápido e de código aberto para Mac
 
 URL: https://lyn.theill.com/pt/
 Language: Brazilian Portuguese
@@ -2607,7 +2607,7 @@ Après la fermeture de Lyn, son processus auxiliaire garde vos shells pendant 10
 
 ---
 
-# Soporte de Lyn – ayuda con el terminal de código abierto para Mac
+# Soporte de Lyn – ayuda con el terminal Mac de código abierto
 
 URL: https://lyn.theill.com/es/support
 Language: Spanish
@@ -2865,7 +2865,7 @@ Etter at Lyn er avsluttet, tar hjelperen vare på skallene dine i 10 minutter. �
 
 ---
 
-# Suporte do Lyn – ajuda com o terminal de código aberto para Mac
+# Suporte do Lyn – ajuda com o terminal Mac de código aberto
 
 URL: https://lyn.theill.com/pt/support
 Language: Brazilian Portuguese
@@ -2959,7 +2959,7 @@ LynはGitHubから、直接またはHomebrew経由で、それぞれの規約の
 
 ---
 
-# Datenschutz bei Lyn – kein Konto, keine Telemetrie, kein Netzwerk
+# Datenschutz bei Lyn – ohne Konto, Telemetrie und Netzwerk
 
 URL: https://lyn.theill.com/de/privacy
 Language: German
@@ -3010,7 +3010,7 @@ Fragen zum Datenschutz gehen an [lyn@theill.com](mailto:lyn@theill.com).
 
 ---
 
-# Confidentialité de Lyn – sans compte, sans télémétrie, sans réseau
+# Confidentialité de Lyn – sans compte, télémétrie ni réseau
 
 URL: https://lyn.theill.com/fr/privacy
 Language: French
@@ -3163,7 +3163,7 @@ Lyn은 GitHub에서 직접 또는 Homebrew를 통해, 각 서비스의 약관에
 
 ---
 
-# Privacy di Lyn – niente account, niente telemetria, niente rete
+# Privacy di Lyn – niente account, telemetria o rete
 
 URL: https://lyn.theill.com/it/privacy
 Language: Italian
@@ -3214,7 +3214,7 @@ Per domande sulla privacy scrivi a [lyn@theill.com](mailto:lyn@theill.com).
 
 ---
 
-# Privacybeleid van Lyn – geen account, geen telemetrie, geen netwerk
+# Privacybeleid van Lyn – geen account, telemetrie of netwerk
 
 URL: https://lyn.theill.com/nl/privacy
 Language: Dutch
@@ -3265,7 +3265,7 @@ Vragen over privacy kun je sturen naar [lyn@theill.com](mailto:lyn@theill.com).
 
 ---
 
-# Lyns integritetspolicy – inget konto, ingen telemetri, inget nätverk
+# Lyns integritetspolicy – inget konto, ingen telemetri
 
 URL: https://lyn.theill.com/sv/privacy
 Language: Swedish
@@ -3316,7 +3316,7 @@ Frågor om integritet skickas till [lyn@theill.com](mailto:lyn@theill.com).
 
 ---
 
-# Personvern i Lyn – ingen konto, ingen telemetri, intet nettverk
+# Personvern i Lyn – ingen konto, telemetri eller nettverk
 
 URL: https://lyn.theill.com/nb/privacy
 Language: Norwegian Bokmål

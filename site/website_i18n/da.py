@@ -123,7 +123,7 @@ T = {
     "cta_title": "Stille, hurtig, din.",
     "cta_text": "Gratis · Åben kildekode · Intet forlader din Mac.",
     "footer_tagline": "En stille, hurtig terminal til Mac.",
-    "privacy_seo_title": "Lyns privatlivspolitik – ingen konto, telemetri eller netværk",
+    "privacy_seo_title": "Lyns privatlivspolitik – ingen konto, ingen telemetri",
     "privacy_seo_description": "Lyn indsamler intet: ingen konto, ingen statistik og ingen netværkskald ud over det "
                                "opdateringstjek, du selv starter. Det, den gemmer, bliver på din Mac.",
     "privacy_title": "Privatlivspolitik",

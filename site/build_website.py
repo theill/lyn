@@ -914,13 +914,15 @@ def home(t, assets):
 
 def app_jsonld(t):
     data = {
-        "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Lyn",
+        "@context": "https://schema.org", "@type": ["SoftwareApplication", "Product"], "name": "Lyn",
         "description": t["description"], "url": f"{SITE}{t['prefix']}", "image": f"{SITE}/media/icon-296.png",
         "operatingSystem": "macOS 12 or later", "applicationCategory": "DeveloperApplication",
         "softwareVersion": VERSION, "downloadUrl": DOWNLOAD_URL, "license": "https://opensource.org/licenses/MIT",
         "inLanguage": html_lang(t["lang"]),
         "author": {"@type": "Person", "name": "Peter Theill", "url": "https://theill.com"},
-        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD", "url": DOWNLOAD_URL},
+        "brand": {"@type": "Brand", "name": "Peter Theill"},
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD", "availability": "https://schema.org/InStock",
+                   "url": DOWNLOAD_URL},
         "sameAs": [REPO],
     }
     return f'<script type="application/ld+json">{json.dumps(data, ensure_ascii=False)}</script>\n'

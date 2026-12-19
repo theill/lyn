@@ -1,7 +1,7 @@
 # Spanish website text for site/build_website.py (same keys as TEXT["en"]). SUPPORT_MAIL, M, ISSUES and REPO come from build_website.
 T = {
     "lang": "es", "locale": "es_ES", "prefix": "/es/",
-    "title": "Lyn – un terminal tranquilo, rápido y de código abierto para Mac",
+    "title": "Lyn – terminal tranquilo y rápido de código abierto para Mac",
     "description": "Lyn es un terminal gratis y de código abierto para macOS, en Rust: iconos reales en pestañas "
                    "y paneles, shells que sobreviven al reinicio y sin telemetría.",
     "og_tagline": "Un terminal tranquilo y rápido para Mac.",
@@ -173,7 +173,7 @@ T = {
         ]),
         ("Contacto", [f"Si tienes preguntas sobre privacidad, escribe a {M}."]),
     ],
-    "support_seo_title": "Soporte de Lyn – ayuda con el terminal de código abierto para Mac",
+    "support_seo_title": "Soporte de Lyn – ayuda con el terminal Mac de código abierto",
     "support_seo_description": "Ayuda con Lyn para Mac: acceso a carpetas, bash, iconos de programas, notificaciones "
                                "de Claude Code, fuentes, la tecla Opción y dónde guarda Lyn sus archivos.",
     "support_title": "Soporte",
