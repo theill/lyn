@@ -582,6 +582,7 @@ public func showPopupMenu(_ json: UnsafePointer<CChar>?, _ callback: @escaping P
     else { return 0 }
     var point = NSEvent.mouseLocation
     point.y -= 6
+    NativeTooltipController.shared.suppressAndHide()
     DispatchQueue.main.async {
         let target = PopupMenuTarget()
         let menu = buildPopupMenu(specs, target: target)
@@ -589,4 +590,498 @@ public func showPopupMenu(_ json: UnsafePointer<CChar>?, _ callback: @escaping P
         callback(target.chosen)
     }
     return 1
+}
+
+// MARK: Native tooltips
+
+/// A non-activating floating panel that displays native macOS tooltips using AppKit's
+/// `.toolTip` vibrancy material and `NSFont.toolTipsFont`.
+final class TooltipPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
+final class TooltipEffectView: NSVisualEffectView {
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateBorder()
+    }
+
+    func updateBorder() {
+        let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        layer?.borderWidth = 0.5
+        layer?.borderColor = (dark
+            ? NSColor.white.withAlphaComponent(0.14)
+            : NSColor.black.withAlphaComponent(0.10)).cgColor
+    }
+}
+
+func formatTooltipText(_ text: String) -> NSAttributedString {
+    let font = NSFont.toolTipsFont(ofSize: 0)
+    let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+    let paragraph = NSMutableParagraphStyle()
+    paragraph.lineBreakMode = .byWordWrapping
+    paragraph.lineSpacing = lines.count > 1 ? 2.0 : 0.0
+    let result = NSMutableAttributedString()
+    for (index, line) in lines.enumerated() {
+        if index > 0 {
+            result.append(NSAttributedString(string: "\n"))
+        }
+        let color: NSColor = index == 0 ? .labelColor : .secondaryLabelColor
+        result.append(NSAttributedString(
+            string: line,
+            attributes: [
+                .font: font,
+                .foregroundColor: color,
+                .paragraphStyle: paragraph,
+            ]
+        ))
+    }
+    return result
+}
+
+/// Computes the screen origin for a tooltip anchored to `anchor`, clamped inside `visibleFrame`.
+func computeTooltipOrigin(
+    anchor: NSRect,
+    mouse: NSPoint,
+    tipSize: NSSize,
+    visibleFrame: NSRect
+) -> NSPoint {
+    let margin: CGFloat = 8
+    let gap: CGFloat = 6
+    let bounds = visibleFrame.insetBy(dx: margin, dy: margin)
+    // Small buttons center the tooltip beneath themselves; wide elements (tabs, journal rows)
+    // anchor near the pointer so the tooltip stays close to where the user is looking.
+    let rawX: CGFloat = anchor.width <= 96
+        ? anchor.midX - tipSize.width / 2
+        : mouse.x - min(24, tipSize.width / 3)
+    let maxX = max(bounds.minX, bounds.maxX - tipSize.width)
+    let x = min(max(rawX, bounds.minX), maxX)
+    let belowY = anchor.minY - gap - tipSize.height
+    let aboveY = anchor.maxY + gap
+    let rawY = belowY >= bounds.minY ? belowY : aboveY
+    let maxY = max(bounds.minY, bounds.maxY - tipSize.height)
+    let y = min(max(rawY, bounds.minY), maxY)
+    return NSPoint(x: x.rounded(), y: y.rounded())
+}
+
+struct TooltipRequest: Equatable {
+    let text: String
+    let x: Int
+    let y: Int
+    let w: Int
+    let h: Int
+    var rawRect: NSRect { NSRect(x: x, y: y, width: w, height: h) }
+}
+
+final class NativeTooltipController {
+    static let shared = NativeTooltipController()
+
+    private var panel: TooltipPanel?
+    private var effectView: TooltipEffectView?
+    private var label: NSTextField?
+    private var timer: Timer?
+    private var current: TooltipRequest?
+    private var suppressed: TooltipRequest?
+    private var lastVisibleAt: CFAbsoluteTime = 0
+    private var monitorsInstalled = false
+
+    private var initialDelay: TimeInterval {
+        if let ms = UserDefaults.standard.object(forKey: "NSInitialToolTipDelay") as? NSNumber {
+            let seconds = ms.doubleValue / 1000.0
+            if seconds >= 0.05 && seconds <= 5.0 { return seconds }
+        }
+        return 0.55
+    }
+
+    private func installMonitorsIfNeeded() {
+        guard !monitorsInstalled else { return }
+        monitorsInstalled = true
+        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown, .scrollWheel]) { [weak self] event in
+            self?.suppressAndHide()
+            return event
+        }
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.hide(immediate: true)
+        }
+    }
+
+    private func ensurePanel() -> (TooltipPanel, TooltipEffectView, NSTextField) {
+        if let panel, let effectView, let label {
+            return (panel, effectView, label)
+        }
+        let cornerRadius: CGFloat
+        if #available(macOS 26.0, *) { cornerRadius = 8 } else { cornerRadius = 6 }
+
+        let panel = TooltipPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 100, height: 24),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue + 1)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.ignoresMouseEvents = true
+        panel.hidesOnDeactivate = true
+        panel.isReleasedWhenClosed = false
+        panel.animationBehavior = .none
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .transient]
+
+        let effect = TooltipEffectView(frame: .zero)
+        effect.material = .toolTip
+        effect.blendingMode = .behindWindow
+        effect.state = .active
+        effect.wantsLayer = true
+        effect.layer?.cornerRadius = cornerRadius
+        effect.layer?.cornerCurve = .continuous
+        effect.layer?.masksToBounds = true
+        effect.updateBorder()
+
+        let field = NSTextField(wrappingLabelWithString: "")
+        field.isEditable = false
+        field.isSelectable = false
+        field.drawsBackground = false
+        field.isBezeled = false
+        field.lineBreakMode = .byWordWrapping
+        field.maximumNumberOfLines = 0
+        field.preferredMaxLayoutWidth = 320
+        effect.addSubview(field)
+
+        panel.contentView = effect
+        self.panel = panel
+        self.effectView = effect
+        self.label = field
+        return (panel, effect, field)
+    }
+
+    func update(_ request: TooltipRequest?) {
+        installMonitorsIfNeeded()
+        guard let request, !request.text.isEmpty else {
+            current = nil
+            suppressed = nil
+            hide(immediate: false)
+            return
+        }
+        if request == suppressed {
+            return
+        }
+        if request == current {
+            return
+        }
+        suppressed = nil
+        current = request
+        timer?.invalidate()
+        timer = nil
+
+        guard NSApp.isActive else {
+            hide(immediate: true)
+            return
+        }
+
+        let alreadyVisible = panel?.isVisible == true && (panel?.alphaValue ?? 0) > 0.05
+        let recentlyVisible = (CFAbsoluteTimeGetCurrent() - lastVisibleAt) < 0.28
+        if alreadyVisible {
+            present(request, animate: false)
+        } else {
+            let delay = recentlyVisible ? 0.12 : initialDelay
+            timer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+                guard let self, self.current == request, NSApp.isActive else { return }
+                self.present(request, animate: true)
+            }
+        }
+    }
+
+    func suppressAndHide() {
+        suppressed = current
+        hide(immediate: true)
+    }
+
+    func hide(immediate: Bool) {
+        timer?.invalidate()
+        timer = nil
+        guard let panel, panel.isVisible else { return }
+        lastVisibleAt = CFAbsoluteTimeGetCurrent()
+        if immediate {
+            panel.orderOut(nil)
+            panel.alphaValue = 0
+        } else {
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = 0.08
+                panel.animator().alphaValue = 0
+            }, completionHandler: { [weak self] in
+                guard let self, self.current == nil else { return }
+                self.panel?.orderOut(nil)
+            })
+        }
+    }
+
+    private func windowUnderMouse() -> NSWindow? {
+        let mouse = NSEvent.mouseLocation
+        let number = NSWindow.windowNumber(at: mouse, belowWindowWithWindowNumber: 0)
+        if let win = NSApp.windows.first(where: { $0.windowNumber == number && $0 !== panel }) {
+            return win
+        }
+        return NSApp.keyWindow ?? NSApp.mainWindow
+    }
+
+    private func present(_ request: TooltipRequest, animate: Bool) {
+        guard let owner = windowUnderMouse(),
+              owner.attachedSheet == nil,
+              let contentView = owner.contentView else {
+            return
+        }
+        let (panel, effect, field) = ensurePanel()
+        panel.appearance = NSApp.appearance
+
+        let attributed = formatTooltipText(request.text)
+        let multiline = request.text.contains("\n")
+        let padX: CGFloat = multiline ? 10 : 8
+        let padY: CGFloat = multiline ? 6 : 4
+        let maxTextWidth: CGFloat = 320
+
+        field.attributedStringValue = attributed
+        field.preferredMaxLayoutWidth = maxTextWidth
+        let fitted = field.sizeThatFits(NSSize(width: maxTextWidth, height: 400))
+        let textWidth = ceil(min(maxTextWidth, fitted.width))
+        let textHeight = ceil(fitted.height)
+        let panelSize = NSSize(width: textWidth + padX * 2, height: textHeight + padY * 2)
+
+        field.frame = NSRect(x: padX, y: padY, width: textWidth, height: textHeight)
+        effect.frame = NSRect(origin: .zero, size: panelSize)
+        effect.updateBorder()
+
+        let bounds = contentView.bounds
+        let rect = request.rawRect
+        let localRect = contentView.isFlipped
+            ? rect
+            : NSRect(x: rect.minX, y: bounds.height - rect.maxY, width: rect.width, height: rect.height)
+        let windowRect = contentView.convert(localRect, to: nil)
+        let anchorScreen = owner.convertToScreen(windowRect)
+        let mouse = NSEvent.mouseLocation
+        let screenFrame = (owner.screen ?? NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main)?.visibleFrame
+            ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let origin = computeTooltipOrigin(
+            anchor: anchorScreen,
+            mouse: mouse,
+            tipSize: panelSize,
+            visibleFrame: screenFrame
+        )
+
+        panel.setFrame(NSRect(origin: origin, size: panelSize), display: true)
+        panel.invalidateShadow()
+        lastVisibleAt = CFAbsoluteTimeGetCurrent()
+
+        if animate && !panel.isVisible {
+            panel.alphaValue = 0
+            panel.orderFront(nil)
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.12
+                panel.animator().alphaValue = 1
+            }
+        } else {
+            panel.alphaValue = 1
+            panel.orderFront(nil)
+        }
+    }
+}
+
+/// Sets or clears the native macOS tooltip for the currently hovered element.
+@_cdecl("lyn_tooltip_set")
+public func setTooltip(
+    _ text: UnsafePointer<CChar>?,
+    _ x: Double, _ y: Double, _ w: Double, _ h: Double
+) {
+    precondition(Thread.isMainThread)
+    guard let text else {
+        NativeTooltipController.shared.update(nil)
+        return
+    }
+    let string = String(cString: text)
+    if string.isEmpty {
+        NativeTooltipController.shared.update(nil)
+        return
+    }
+    let request = TooltipRequest(
+        text: string,
+        x: Int(x.rounded()),
+        y: Int(y.rounded()),
+        w: Int(w.rounded()),
+        h: Int(h.rounded())
+    )
+    NativeTooltipController.shared.update(request)
+}
+
+// MARK: Native alert sheets
+
+struct DialogSpec: Decodable {
+    let id: String
+    let title: String
+    let message: String
+    let confirm: String
+    let cancel: String?
+    let preview: String?
+    let style: String?
+    let progress: Bool?
+}
+
+public typealias DialogCallback = @convention(c) (UnsafePointer<CChar>, Int32) -> Void
+
+final class PreviewBoxView: NSView {
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateColors()
+    }
+
+    func updateColors() {
+        let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        layer?.backgroundColor = (dark
+            ? NSColor.white.withAlphaComponent(0.06)
+            : NSColor.black.withAlphaComponent(0.04)).cgColor
+        layer?.borderColor = (dark
+            ? NSColor.white.withAlphaComponent(0.12)
+            : NSColor.black.withAlphaComponent(0.10)).cgColor
+        layer?.borderWidth = 0.5
+    }
+}
+
+func makeDialogPreview(_ text: String) -> NSView {
+    let width: CGFloat = 264
+    let font = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular)
+    let measured = (text as NSString).boundingRect(
+        with: NSSize(width: width - 20, height: 1000),
+        options: [.usesLineFragmentOrigin, .usesFontLeading],
+        attributes: [.font: font]
+    )
+    let height = min(max(ceil(measured.height) + 18, 44), 148)
+
+    let container = PreviewBoxView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+    container.wantsLayer = true
+    container.layer?.cornerRadius = 8
+    container.layer?.cornerCurve = .continuous
+    container.layer?.masksToBounds = true
+    container.updateColors()
+
+    let scroll = NSScrollView(frame: container.bounds)
+    scroll.autoresizingMask = [.width, .height]
+    scroll.hasVerticalScroller = height >= 148
+    scroll.hasHorizontalScroller = false
+    scroll.drawsBackground = false
+    scroll.borderType = .noBorder
+    scroll.autohidesScrollers = true
+
+    let textView = NSTextView(frame: scroll.bounds)
+    textView.isEditable = false
+    textView.isSelectable = true
+    textView.drawsBackground = false
+    textView.font = font
+    textView.textColor = .labelColor
+    textView.textContainerInset = NSSize(width: 8, height: 6)
+    textView.textContainer?.widthTracksTextView = true
+    textView.isHorizontallyResizable = false
+    textView.isVerticallyResizable = true
+    textView.autoresizingMask = [.width]
+    textView.string = text
+
+    scroll.documentView = textView
+    container.addSubview(scroll)
+    return container
+}
+
+func buildAlert(_ spec: DialogSpec) -> NSAlert {
+    let alert = NSAlert()
+    alert.messageText = spec.title
+    alert.informativeText = spec.message
+    alert.alertStyle = spec.style == "warning" ? .warning : .informational
+
+    let primary = alert.addButton(withTitle: spec.confirm)
+    primary.keyEquivalent = "\r"
+    if let cancel = spec.cancel, !cancel.isEmpty {
+        let secondary = alert.addButton(withTitle: cancel)
+        secondary.keyEquivalent = "\u{1b}"
+    }
+
+    if let preview = spec.preview, !preview.isEmpty {
+        alert.accessoryView = makeDialogPreview(preview)
+    } else if spec.progress == true {
+        let indicator = NSProgressIndicator(frame: NSRect(x: 0, y: 0, width: 228, height: 16))
+        indicator.style = .bar
+        indicator.isIndeterminate = true
+        indicator.startAnimation(nil)
+        alert.accessoryView = indicator
+    }
+    return alert
+}
+
+private final class ActiveDialog {
+    let id: String
+    let alert: NSAlert
+    weak var owner: NSWindow?
+    var dismissedByCode = false
+
+    init(id: String, alert: NSAlert, owner: NSWindow?) {
+        self.id = id
+        self.alert = alert
+        self.owner = owner
+    }
+}
+
+private var activeDialog: ActiveDialog?
+
+@_cdecl("lyn_dialog_show")
+public func showDialog(_ json: UnsafePointer<CChar>?, _ callback: @escaping DialogCallback) -> Int32 {
+    precondition(Thread.isMainThread)
+    guard activeDialog == nil,
+          let json,
+          let data = String(cString: json).data(using: .utf8),
+          let spec = try? JSONDecoder().decode(DialogSpec.self, from: data)
+    else { return 0 }
+
+    NativeTooltipController.shared.suppressAndHide()
+    let alert = buildAlert(spec)
+    let owner = NSApp.keyWindow
+        ?? NSApp.mainWindow
+        ?? NSApp.windows.first(where: { NSStringFromClass(type(of: $0)) == "WinitWindow" && $0.isVisible })
+    let state = ActiveDialog(id: spec.id, alert: alert, owner: (owner?.attachedSheet == nil) ? owner : nil)
+    activeDialog = state
+
+    DispatchQueue.main.async {
+        guard activeDialog === state else { return }
+        let finish: (NSApplication.ModalResponse) -> Void = { response in
+            if activeDialog === state {
+                activeDialog = nil
+            }
+            let code: Int32 = state.dismissedByCode ? -1 : (response == .alertFirstButtonReturn ? 1 : 0)
+            spec.id.withCString { callback($0, code) }
+        }
+        if let owner = state.owner, owner.attachedSheet == nil {
+            alert.beginSheetModal(for: owner, completionHandler: finish)
+        } else {
+            NSApp.activate(ignoringOtherApps: true)
+            let response = alert.runModal()
+            finish(response)
+        }
+    }
+    return 1
+}
+
+@_cdecl("lyn_dialog_dismiss")
+public func dismissDialog(_ id: UnsafePointer<CChar>?) {
+    precondition(Thread.isMainThread)
+    guard let state = activeDialog else { return }
+    if let id {
+        let wanted = String(cString: id)
+        if !wanted.isEmpty && state.id != wanted { return }
+    }
+    state.dismissedByCode = true
+    if let owner = state.owner {
+        owner.endSheet(state.alert.window, returnCode: .abort)
+    } else {
+        NSApp.abortModal()
+    }
 }

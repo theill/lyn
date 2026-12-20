@@ -236,6 +236,17 @@ impl PaneColors {
         }
     }
 }
+/// Records a native tooltip candidate when `response` is hovered (and not pressed).
+pub(super) fn record_tooltip(
+    slot: &mut Option<(String, egui::Rect)>,
+    response: &egui::Response,
+    text: impl Into<String>,
+) {
+    if response.hovered() && !response.is_pointer_button_down_on() {
+        *slot = Some((text.into(), response.rect));
+    }
+}
+
 /// `a` moved `t` of the way toward `b`.
 pub(super) fn mix(a: egui::Color32, b: egui::Color32, t: f32) -> egui::Color32 {
     let channel = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;

@@ -249,6 +249,9 @@ type TakeClick = unsafe extern "C" fn() -> u64;
 type RenderEmoji = unsafe extern "C" fn(*const c_char, i32, i32, *mut u8) -> i32;
 type DecodeImage = unsafe extern "C" fn(*const u8, usize, i32, i32, *mut u8) -> i32;
 type PopupMenu = unsafe extern "C" fn(*const c_char, extern "C" fn(i32)) -> i32;
+type SetTooltip = unsafe extern "C" fn(*const c_char, f64, f64, f64, f64);
+type ShowDialog = unsafe extern "C" fn(*const c_char, extern "C" fn(*const c_char, i32)) -> i32;
+type DismissDialog = unsafe extern "C" fn(*const c_char);
 struct Library {
     set_appearance: SetAppearance,
     title_bar_double_click: TitleBarDoubleClick,
@@ -258,20 +261,26 @@ struct Library {
     render_emoji: RenderEmoji,
     decode_image: DecodeImage,
     popup_menu: Option<PopupMenu>,
+    set_tooltip: Option<SetTooltip>,
+    dialog_show: Option<ShowDialog>,
+    dialog_dismiss: Option<DismissDialog>,
     /// Whether notifications play their sound (Settings › Notifications).
     notify_sound: Option<unsafe extern "C" fn(i32)>,
 }
 static NOTIFY_SOUND: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+static LAST_TOOLTIP: Mutex<Option<(String, [i32; 4])>> = Mutex::new(None);
 static LIBRARY: OnceLock<Library> = OnceLock::new();
 static ACTIONS: OnceLock<Vec<Action>> = OnceLock::new();
 struct Queue {
     events: Vec<(i32, Option<String>)>,
     popup: Option<i32>,
+    dialog: Option<(String, i32)>,
     ctx: Option<egui::Context>,
 }
 static QUEUE: Mutex<Queue> = Mutex::new(Queue {
     events: Vec::new(),
     popup: None,
+    dialog: None,
     ctx: None,
 });
 
@@ -332,18 +341,29 @@ pub fn install(ctx: &egui::Context) -> Result<(), String> {
         return Err("The menu layout was rejected".into());
     }
     // SAFETY: Optional symbols from our own library; checked for null before use.
-    let (notify_sound, popup_menu) = unsafe {
+    let (notify_sound, popup_menu, set_tooltip, dialog_show, dialog_dismiss) = unsafe {
         let sound = libc::dlsym(handle, c"lyn_notify_sound".as_ptr());
         let popup = libc::dlsym(handle, c"lyn_popup_menu".as_ptr());
+        let tooltip = libc::dlsym(handle, c"lyn_tooltip_set".as_ptr());
+        let dialog_show = libc::dlsym(handle, c"lyn_dialog_show".as_ptr());
+        let dialog_dismiss = libc::dlsym(handle, c"lyn_dialog_dismiss".as_ptr());
         (
             (!sound.is_null())
                 .then(|| std::mem::transmute::<*mut c_void, unsafe extern "C" fn(i32)>(sound)),
             (!popup.is_null()).then(|| std::mem::transmute::<*mut c_void, PopupMenu>(popup)),
+            (!tooltip.is_null()).then(|| std::mem::transmute::<*mut c_void, SetTooltip>(tooltip)),
+            (!dialog_show.is_null())
+                .then(|| std::mem::transmute::<*mut c_void, ShowDialog>(dialog_show)),
+            (!dialog_dismiss.is_null())
+                .then(|| std::mem::transmute::<*mut c_void, DismissDialog>(dialog_dismiss)),
         )
     };
     let _ = LIBRARY.set(Library {
         notify_sound,
         popup_menu,
+        set_tooltip,
+        dialog_show,
+        dialog_dismiss,
         set_appearance,
         title_bar_double_click,
         program_icon,
@@ -378,6 +398,53 @@ extern "C" fn popup_event(id: i32) {
     }
 }
 
+extern "C" fn dialog_event(id: *const c_char, result: i32) {
+    let id = if id.is_null() {
+        String::new()
+    } else {
+        // SAFETY: Swift's withCString keeps `id` valid during this callback.
+        unsafe { CStr::from_ptr(id) }.to_string_lossy().into_owned()
+    };
+    let mut queue = QUEUE.lock();
+    queue.dialog = Some((id, result));
+    if let Some(ctx) = &queue.ctx {
+        ctx.request_repaint();
+    }
+}
+
+/// Shows a native macOS NSAlert sheet described by JSON. Returns true when scheduled.
+pub fn show_dialog(json: &str, ctx: &egui::Context) -> bool {
+    let Some(show) = LIBRARY.get().and_then(|l| l.dialog_show) else {
+        return false;
+    };
+    let Ok(json) = CString::new(json) else {
+        return false;
+    };
+    {
+        let mut queue = QUEUE.lock();
+        queue.ctx = Some(ctx.clone());
+        queue.dialog = None;
+    }
+    // SAFETY: Main thread; Swift decodes the JSON synchronously before returning.
+    unsafe { show(json.as_ptr(), dialog_event) != 0 }
+}
+
+/// Programmatically dismisses the active native dialog if its id matches (or any when `None`).
+pub fn dismiss_dialog(id: Option<&str>) {
+    let Some(dismiss) = LIBRARY.get().and_then(|l| l.dialog_dismiss) else {
+        return;
+    };
+    let c_id = id.and_then(|s| CString::new(s).ok());
+    // SAFETY: Main thread; pointer is null or a valid C string for the call.
+    unsafe { dismiss(c_id.as_ref().map_or(std::ptr::null(), |s| s.as_ptr())) }
+}
+
+/// The result of the last native dialog: `(id, code)` where `1` = confirmed, `0` = cancelled,
+/// `-1` = dismissed programmatically.
+pub fn take_dialog_event() -> Option<(String, i32)> {
+    QUEUE.lock().dialog.take()
+}
+
 /// Shows a native macOS popup menu described by JSON at the mouse location.
 pub fn show_popup(json: &str, ctx: &egui::Context) -> bool {
     let Some(popup) = LIBRARY.get().and_then(|l| l.popup_menu) else {
@@ -398,6 +465,45 @@ pub fn show_popup(json: &str, ctx: &egui::Context) -> bool {
 /// The item id chosen from the last native popup menu (`-1` if dismissed).
 pub fn take_popup_event() -> Option<i32> {
     QUEUE.lock().popup.take()
+}
+
+/// Updates the native macOS tooltip for the hovered element (or clears it with `None`).
+/// Only crosses FFI when the text or rounded anchor rectangle changes.
+pub fn set_tooltip(tip: Option<(&str, egui::Rect)>) {
+    let Some(set) = LIBRARY.get().and_then(|l| l.set_tooltip) else {
+        return;
+    };
+    let next = tip.and_then(|(text, rect)| {
+        (!text.is_empty()).then(|| {
+            (
+                text.to_owned(),
+                [
+                    rect.min.x.round() as i32,
+                    rect.min.y.round() as i32,
+                    rect.width().round() as i32,
+                    rect.height().round() as i32,
+                ],
+            )
+        })
+    });
+    let mut last = LAST_TOOLTIP.lock();
+    if *last == next {
+        return;
+    }
+    *last = next.clone();
+    drop(last);
+    match next {
+        Some((text, [x, y, w, h])) => {
+            if let Ok(c_text) = CString::new(text) {
+                // SAFETY: Main thread; Swift copies the string before returning.
+                unsafe { set(c_text.as_ptr(), x as f64, y as f64, w as f64, h as f64) }
+            }
+        }
+        None => {
+            // SAFETY: Main thread; null clears any active or scheduled tooltip.
+            unsafe { set(std::ptr::null(), 0.0, 0.0, 0.0, 0.0) }
+        }
+    }
 }
 
 /// Menu items chosen since the last frame, with the pasteboard text for Paste.

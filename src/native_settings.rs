@@ -15,12 +15,14 @@ type Show = unsafe extern "C" fn(*const c_char, Save, Act);
 type Sync = unsafe extern "C" fn(*const c_char);
 type Palette = unsafe extern "C" fn(*const c_char, extern "C" fn(i32));
 type TabEditor = unsafe extern "C" fn(*const c_char, extern "C" fn(u64, *const c_char, i32));
+type OutputViewer = unsafe extern "C" fn(*const c_char, extern "C" fn()) -> i32;
 pub struct TabEdit {
     pub id: u64,
     pub style: Option<TabStyle>,
 }
 struct Library {
     tab_editor: TabEditor,
+    output_viewer: Option<OutputViewer>,
     palette: Palette,
     show: Show,
     sync: Sync,
@@ -30,6 +32,7 @@ struct Bridge {
     pending: Option<Settings>,
     palette_event: Option<i32>,
     tab_edit: Option<TabEdit>,
+    output_viewer_closed: bool,
     /// Settings › Language › Restart Lyn was pressed.
     restart: bool,
     /// Settings › General › Check for Updates was pressed.
@@ -44,6 +47,7 @@ static BRIDGE: Mutex<Bridge> = Mutex::new(Bridge {
     pending: None,
     palette_event: None,
     tab_edit: None,
+    output_viewer_closed: false,
     restart: false,
     check_updates: false,
     install_update: false,
@@ -91,6 +95,7 @@ fn library() -> Result<&'static Library, String> {
                 let sync = libc::dlsym(handle, c"lyn_settings_sync".as_ptr());
                 let palette = libc::dlsym(handle, c"lyn_palette_show".as_ptr());
                 let tab_editor = libc::dlsym(handle, c"lyn_tab_editor_show".as_ptr());
+                let output_viewer = libc::dlsym(handle, c"lyn_output_viewer_show".as_ptr());
                 let update_status = libc::dlsym(handle, c"lyn_settings_update_status".as_ptr());
                 if show.is_null() || sync.is_null() || palette.is_null() || tab_editor.is_null() {
                     return Err("Native Settings is missing its interface".into());
@@ -98,6 +103,8 @@ fn library() -> Result<&'static Library, String> {
 
                 Ok(Library {
                     tab_editor: std::mem::transmute::<*mut c_void, TabEditor>(tab_editor),
+                    output_viewer: (!output_viewer.is_null())
+                        .then(|| std::mem::transmute::<*mut c_void, OutputViewer>(output_viewer)),
                     palette: std::mem::transmute::<*mut c_void, Palette>(palette),
                     show: std::mem::transmute::<*mut c_void, Show>(show),
                     sync: std::mem::transmute::<*mut c_void, Sync>(sync),
@@ -293,4 +300,31 @@ extern "C" fn tab_edit(id: u64, name: *const c_char, color: i32) {
 }
 pub fn take_tab_edit() -> Option<TabEdit> {
     BRIDGE.lock().tab_edit.take()
+}
+
+pub fn show_output_viewer(data: &str, ctx: &egui::Context) -> Result<bool, String> {
+    let library = library()?;
+    let Some(show) = library.output_viewer else {
+        return Ok(false);
+    };
+    let data = CString::new(data).map_err(|e| e.to_string())?;
+    {
+        let mut bridge = BRIDGE.lock();
+        bridge.ctx = Some(ctx.clone());
+        bridge.output_viewer_closed = false;
+    }
+    // SAFETY: Main-thread Swift entry point copies the JSON before returning.
+    Ok(unsafe { show(data.as_ptr(), output_viewer_closed) != 0 })
+}
+
+extern "C" fn output_viewer_closed() {
+    let mut bridge = BRIDGE.lock();
+    bridge.output_viewer_closed = true;
+    if let Some(ctx) = &bridge.ctx {
+        ctx.request_repaint();
+    }
+}
+
+pub fn take_output_viewer_closed() -> bool {
+    std::mem::take(&mut BRIDGE.lock().output_viewer_closed)
 }

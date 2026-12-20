@@ -26,6 +26,7 @@ impl LynApp {
         let records = self.journal_cache.clone();
         let mut insert = None;
         let mut preview = None;
+        let mut tooltip: Option<(String, egui::Rect)> = None;
         egui::SidePanel::left("journal").resizable(true).default_width(248.0).width_range(210.0..=380.0)
             .frame(egui::Frame::new().fill(theme::p().panel).inner_margin(16)).show(ctx, |ui| {
             ui.add_space(10.0);
@@ -63,14 +64,21 @@ impl LynApp {
                                         ui.label(RichText::new(record.duration.map(duration).unwrap_or_else(||t("Running").into())).small().color(theme::p().muted));
                                         if let Some(code)=record.exit_code.filter(|c|*c!=0) { ui.label(RichText::new(tf("exit {code}", &[("code", &code.to_string())])).small().color(theme::p().red)); }
                                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui| {
-                                            if ui.small_button("↗").on_hover_text(t("Insert into prompt for editing")).clicked() { insert=Some(record.command.clone()); }
-                                            if ui.small_button("⧉").on_hover_text(t("Copy command")).clicked() { ctx.copy_text(record.command.clone()); }
+                                            let insert_btn = ui.small_button("↗");
+                                            insert_btn.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, t("Insert into prompt for editing")));
+                                            record_tooltip(&mut tooltip, &insert_btn, t("Insert into prompt for editing"));
+                                            if insert_btn.clicked() { insert=Some(record.command.clone()); }
+                                            let copy_btn = ui.small_button("⧉");
+                                            copy_btn.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, t("Copy command")));
+                                            record_tooltip(&mut tooltip, &copy_btn, t("Copy command"));
+                                            if copy_btn.clicked() { ctx.copy_text(record.command.clone()); }
                                         });
                                     });
                                     let mut job=egui::text::LayoutJob::simple(record.command.clone(),FontId::monospace(11.0),theme::p().text,ui.available_width());
                                     job.wrap.max_rows=2;
                                     let galley=ui.fonts_mut(|f|f.layout_job(job));
-                                    ui.add(egui::Label::new(galley)).on_hover_text(&record.command);
+                                    let cmd_label = ui.add(egui::Label::new(galley));
+                                    record_tooltip(&mut tooltip, &cmd_label, &record.command);
                                     ui.horizontal(|ui| {
                                         ui.add(egui::Label::new(RichText::new(truncate(&folder(&record.cwd),15)).size(10.0).color(theme::p().muted)).truncate());
                                         if record.duration.is_some() && ui.add(egui::Button::new(RichText::new(t("View output")).size(10.0).color(theme::p().accent)).frame(false)).clicked() {
@@ -88,6 +96,9 @@ impl LynApp {
                 ui.add(egui::Label::new(RichText::new(short_path(&cwd)).size(11.0).color(theme::p().muted)).truncate());
             });
         });
+        if tooltip.is_some() {
+            self.hovered_tooltip = tooltip;
+        }
         if preview.is_some() {
             self.output_preview = preview;
         }

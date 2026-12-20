@@ -5,6 +5,7 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=native/CommandPalette.swift");
     println!("cargo:rerun-if-changed=native/TabEditor.swift");
+    println!("cargo:rerun-if-changed=native/OutputViewer.swift");
     println!("cargo:rerun-if-changed=native/Menu.swift");
     println!("cargo:rerun-if-changed=native/ProgramIcons.swift");
     // The Developer ID team release builds are signed by; lyn-host then accepts only
@@ -57,6 +58,7 @@ fn main() {
             "native/Settings.swift",
             "native/CommandPalette.swift",
             "native/TabEditor.swift",
+            "native/OutputViewer.swift",
         ],
         "LynSettings",
     );

@@ -162,6 +162,8 @@ pub struct LynApp {
     stacks: HashMap<u64, Stack>,
     palette: bool,
     tab_editor: bool,
+    output_viewer_open: bool,
+    active_dialog: Option<String>,
     history_filter: String,
     search: Search,
     search_worker: lyn::search::SearchWorker,
@@ -174,8 +176,10 @@ pub struct LynApp {
     /// Lyn › Check for Updates… in progress, and what it found.
     update: Update,
     /// True when the current update check was triggered from Settings (show status there,
-    /// not in an egui dialog hidden behind the Settings window).
+    /// not in a sheet behind the Settings window).
     update_from_settings: bool,
+    /// True after the user clicks "Hide" on the "Installing the update…" sheet.
+    update_install_hidden: bool,
     pending_paste: Option<String>,
     ime: String,
     startup: std::time::Instant,
@@ -193,6 +197,8 @@ pub struct LynApp {
     copied_pane: Option<(u64, Instant)>,
     /// Actions backing the open native macOS popup menu, with the window that opened it.
     pending_popup: Option<(Option<u64>, Vec<PaneCommand>)>,
+    /// The hovered element's tooltip for the current frame, forwarded to native macOS.
+    hovered_tooltip: Option<(String, egui::Rect)>,
 }
 impl LynApp {
     pub fn new(cc: &eframe::CreationContext<'_>, cwd: Option<PathBuf>) -> Self {
@@ -228,6 +234,8 @@ impl LynApp {
             stacks: HashMap::new(),
             palette: false,
             tab_editor: false,
+            output_viewer_open: false,
+            active_dialog: None,
             history_filter: String::new(),
             search: Search::default(),
             search_worker: lyn::search::SearchWorker::new(cc.egui_ctx.clone()),
@@ -237,6 +245,7 @@ impl LynApp {
             restart_after_exit: false,
             update: Update::Idle,
             update_from_settings: false,
+            update_install_hidden: false,
             pending_paste: None,
             ime: String::new(),
             startup: std::time::Instant::now(),
@@ -250,6 +259,7 @@ impl LynApp {
             applied_appearance: None,
             copied_pane: None,
             pending_popup: None,
+            hovered_tooltip: None,
         };
         crate::documents::set_context(&cc.egui_ctx);
         // Launched to open workspace files: they are the window, not the last session.
@@ -1304,6 +1314,15 @@ impl LynApp {
             self.send_paste_now(&text);
         }
     }
+    fn has_modal(&self) -> bool {
+        self.palette
+            || self.tab_editor
+            || self.output_viewer_open
+            || self.active_dialog.is_some()
+            || self.confirm_quit
+            || self.pending_paste.is_some()
+            || self.output_preview.is_some()
+    }
     /// Files dragged from Finder (or anywhere) are typed into the active pane as
     /// escaped paths, like other terminals. TUIs such as Claude Code then pick
     /// the path up as an attachment.
@@ -1318,12 +1337,7 @@ impl LynApp {
                     .collect::<Vec<_>>(),
             )
         });
-        let blocked = self.palette
-            || self.tab_editor
-            || self.confirm_quit
-            || self.pending_paste.is_some()
-            || self.output_preview.is_some();
-        if blocked {
+        if self.has_modal() {
             return;
         }
         if hovering && let Some(rect) = self.active_pane_rect() {
@@ -1365,7 +1379,7 @@ impl LynApp {
             .map(|(_, rect)| rect)
     }
     fn shortcuts(&mut self, ctx: &egui::Context) {
-        if self.tab_editor {
+        if self.tab_editor || self.output_viewer_open || self.active_dialog.is_some() {
             return;
         }
         let events = ctx.input(|i| i.events.clone());
@@ -1443,13 +1457,7 @@ impl LynApp {
         }
     }
     fn terminal_input(&mut self, ctx: &egui::Context) {
-        if self.palette
-            || self.tab_editor
-            || self.confirm_quit
-            || self.pending_paste.is_some()
-            || self.output_preview.is_some()
-            || ctx.wants_keyboard_input()
-        {
+        if self.has_modal() || ctx.wants_keyboard_input() {
             return;
         }
         let Some(p) = self.active_pane() else {
@@ -1698,35 +1706,131 @@ impl LynApp {
             ));
         }
     }
+    fn confirm_quit_now(&mut self, ctx: &egui::Context) {
+        for pane in self.tabs.iter().flat_map(|t| &t.panes) {
+            pane.session.detach();
+        }
+        self.save_workspace();
+        if let Some(store) = &self.workspace {
+            store.flush();
+        }
+        // Keep the tabs: on_exit saves the workspace once more, and an empty
+        // tab list there would replace the one just saved.
+        self.quit_confirmed = true;
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+    fn clear_error(&mut self) {
+        self.error = None;
+        for tab in &self.tabs {
+            for pane in &tab.panes {
+                pane.session.metadata.lock().error = None;
+            }
+        }
+    }
+    fn present_alert(&mut self, ctx: &egui::Context, spec: &AlertSpec<'_>) -> Option<bool> {
+        if self.active_dialog.as_deref() == Some(spec.id) {
+            return None;
+        }
+        if self.active_dialog.is_some() || self.tab_editor || self.output_viewer_open {
+            return None;
+        }
+        if !self.menu_installed {
+            ctx.request_repaint();
+            return None;
+        }
+        if show_native_alert(ctx, spec) {
+            self.active_dialog = Some(spec.id.to_owned());
+            return None;
+        }
+        // Fallback if the native menu library failed to load.
+        dialog(
+            ctx,
+            spec.id,
+            spec.title,
+            spec.message,
+            spec.preview,
+            spec.cancel,
+            spec.confirm,
+        )
+    }
+    fn handle_native_dialog_events(&mut self, ctx: &egui::Context) {
+        if let Some((id, code)) = crate::menu::take_dialog_event() {
+            if self.active_dialog.as_deref() == Some(id.as_str()) {
+                self.active_dialog = None;
+            }
+            match id.as_str() {
+                "quit" => {
+                    if code == 1 {
+                        self.confirm_quit_now(ctx);
+                    } else if code == 0 {
+                        // Keep working also calls off a restart for a new language.
+                        self.restart_after_exit = false;
+                    }
+                    self.confirm_quit = false;
+                }
+                "paste" => {
+                    if code == 1
+                        && let Some(text) = self.pending_paste.take()
+                    {
+                        self.send_paste_now(&text);
+                    } else {
+                        self.pending_paste = None;
+                    }
+                }
+                "update_available" => {
+                    if code == 1
+                        && let Update::Available(release) = &self.update
+                    {
+                        crate::native_settings::sync_update_status("installing", None);
+                        self.update_install_hidden = false;
+                        self.update = Update::Installing(crate::updater::install(release.clone()));
+                    } else if code == 0 {
+                        crate::native_settings::sync_update_status("idle", None);
+                        self.update = Update::Idle;
+                    }
+                }
+                "update_up_to_date" | "update_failed" => {
+                    self.update = Update::Idle;
+                }
+                "update_installing" => {
+                    if code >= 0 {
+                        self.update_install_hidden = true;
+                    }
+                }
+                "error" => {
+                    self.clear_error();
+                }
+                _ => {}
+            }
+        }
+        if crate::native_settings::take_output_viewer_closed() {
+            self.output_viewer_open = false;
+            self.output_preview = None;
+            ctx.memory_mut(|m| m.surrender_focus(m.focused().unwrap_or(egui::Id::NULL)));
+        }
+    }
     fn overlays(&mut self, ctx: &egui::Context) {
+        self.handle_native_dialog_events(ctx);
         self.update_dialogs(ctx);
         if self.confirm_quit {
-            let answer = dialog(
+            let answer = self.present_alert(
                 ctx,
-                "quit",
-                t("Quit Lyn?"),
-                t(
-                    "A command is still running. Lyn keeps your shells for 10 minutes after it quits, so reopening it picks up where you left off; after that they end.",
-                ),
-                None,
-                t("Keep working"),
-                t("Quit"),
+                &AlertSpec {
+                    id: "quit",
+                    title: t("Quit Lyn?"),
+                    message: t(
+                        "A command is still running. Lyn keeps your shells for 10 minutes after it quits, so reopening it picks up where you left off; after that they end.",
+                    ),
+                    preview: None,
+                    cancel: t("Keep working"),
+                    confirm: t("Quit"),
+                    warning: false,
+                    progress: false,
+                },
             );
             if answer == Some(true) {
-                for pane in self.tabs.iter().flat_map(|t| &t.panes) {
-                    pane.session.detach();
-                }
-                self.save_workspace();
-                if let Some(store) = &self.workspace {
-                    store.flush();
-                }
-                // Keep the tabs: on_exit saves the workspace once more, and an empty
-                // tab list there would replace the one just saved.
-                self.quit_confirmed = true;
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            }
-            if answer == Some(false) {
-                // Keep working also calls off a restart for a new language.
+                self.confirm_quit_now(ctx);
+            } else if answer == Some(false) {
                 self.restart_after_exit = false;
             }
             if answer.is_some() {
@@ -1734,16 +1838,21 @@ impl LynApp {
             }
         }
         if let Some(text) = self.pending_paste.clone() {
-            let answer = dialog(
+            let preview = truncate(&text, 500);
+            let answer = self.present_alert(
                 ctx,
-                "paste",
-                t("Paste several lines?"),
-                t(
-                    "This program hasn't turned on bracketed paste, so each line may run as soon as it arrives.",
-                ),
-                Some(&truncate(&text, 500)),
-                t("Cancel"),
-                t("Paste"),
+                &AlertSpec {
+                    id: "paste",
+                    title: t("Paste several lines?"),
+                    message: t(
+                        "This program hasn't turned on bracketed paste, so each line may run as soon as it arrives.",
+                    ),
+                    preview: Some(&preview),
+                    cancel: t("Cancel"),
+                    confirm: t("Paste"),
+                    warning: true,
+                    progress: false,
+                },
             );
             if answer == Some(true) {
                 self.send_paste_now(&text);
@@ -1752,70 +1861,93 @@ impl LynApp {
                 self.pending_paste = None;
             }
         }
-        if let Some((command, output, truncated)) = self.output_preview.clone() {
-            let mut close = false;
-            egui::Modal::new(egui::Id::new("command_output")).show(ctx, |ui| {
-                ui.set_width(650.0);
-                ui.heading(t("Command output"));
-                ui.add_space(8.0);
-                ui.monospace(truncate(&command, 180));
-                ui.separator();
-                egui::ScrollArea::both().max_height(380.0).show(ui, |ui| {
-                    if output.is_empty() {
-                        ui.label(
-                            RichText::new(t("This command produced no output."))
-                                .color(theme::p().muted),
-                        );
-                    } else {
-                        let mut text = output.as_str();
-                        ui.add(
-                            egui::TextEdit::multiline(&mut text)
-                                .font(FontId::monospace(12.0))
-                                .desired_width(f32::INFINITY)
-                                .frame(false),
-                        );
-                    }
-                });
-                if truncated {
-                    ui.label(
-                        RichText::new(t("Showing the first 32 KiB of output."))
-                            .small()
-                            .color(theme::p().muted),
-                    );
-                }
-                ui.horizontal(|ui| {
-                    if ui.button(t("Copy output")).clicked() {
-                        ctx.copy_text(output.clone());
-                    }
-                    if ui.button(t("Done")).clicked() {
-                        close = true;
-                    }
-                });
-                if ui.input(|i| i.key_pressed(Key::Escape)) {
-                    close = true;
-                }
+        if let Some((command, output, truncated)) = self.output_preview.clone()
+            && !self.output_viewer_open
+            && self.active_dialog.is_none()
+            && !self.tab_editor
+        {
+            let payload = serde_json::json!({
+                "title": t("Command output"),
+                "command": truncate(&command, 180),
+                "output": output,
+                "emptyText": t("This command produced no output."),
+                "truncatedText": truncated.then(|| t("Showing the first 32 KiB of output.")),
+                "copyLabel": t("Copy output"),
+                "doneLabel": t("Done"),
             });
-            if close {
-                self.output_preview = None;
-                ctx.memory_mut(|m| m.surrender_focus(m.focused().unwrap_or(egui::Id::NULL)));
+            match crate::native_settings::show_output_viewer(&payload.to_string(), ctx) {
+                Ok(true) => {
+                    self.output_viewer_open = true;
+                }
+                _ => {
+                    let mut close = false;
+                    egui::Modal::new(egui::Id::new("command_output")).show(ctx, |ui| {
+                        ui.set_width(650.0);
+                        ui.heading(t("Command output"));
+                        ui.add_space(8.0);
+                        ui.monospace(truncate(&command, 180));
+                        ui.separator();
+                        egui::ScrollArea::both().max_height(380.0).show(ui, |ui| {
+                            if output.is_empty() {
+                                ui.label(
+                                    RichText::new(t("This command produced no output."))
+                                        .color(theme::p().muted),
+                                );
+                            } else {
+                                let mut text = output.as_str();
+                                ui.add(
+                                    egui::TextEdit::multiline(&mut text)
+                                        .font(FontId::monospace(12.0))
+                                        .desired_width(f32::INFINITY)
+                                        .frame(false),
+                                );
+                            }
+                        });
+                        if truncated {
+                            ui.label(
+                                RichText::new(t("Showing the first 32 KiB of output."))
+                                    .small()
+                                    .color(theme::p().muted),
+                            );
+                        }
+                        ui.horizontal(|ui| {
+                            if ui.button(t("Copy output")).clicked() {
+                                ctx.copy_text(output.clone());
+                            }
+                            if ui.button(t("Done")).clicked() {
+                                close = true;
+                            }
+                        });
+                        if ui.input(|i| i.key_pressed(Key::Escape)) {
+                            close = true;
+                        }
+                    });
+                    if close {
+                        self.output_preview = None;
+                        ctx.memory_mut(|m| {
+                            m.surrender_focus(m.focused().unwrap_or(egui::Id::NULL))
+                        });
+                    }
+                }
             }
         }
         if let Some(error) = self.error.clone() {
-            egui::Window::new(t("Lyn needs your attention"))
-                .collapsible(false)
-                .resizable(false)
-                .show(ctx, |ui| {
-                    ui.set_max_width(440.0);
-                    ui.label(error);
-                    if ui.button(t("Dismiss")).clicked() {
-                        self.error = None;
-                        for tab in &self.tabs {
-                            for pane in &tab.panes {
-                                pane.session.metadata.lock().error = None;
-                            }
-                        }
-                    }
-                });
+            let answer = self.present_alert(
+                ctx,
+                &AlertSpec {
+                    id: "error",
+                    title: t("Lyn needs your attention"),
+                    message: &error,
+                    preview: None,
+                    cancel: "",
+                    confirm: t("Dismiss"),
+                    warning: true,
+                    progress: false,
+                },
+            );
+            if answer.is_some() {
+                self.clear_error();
+            }
         }
     }
 }
@@ -1850,13 +1982,7 @@ impl eframe::App for LynApp {
             driver.inject(raw);
         }
         self.terminal_events.clear();
-        if !self.palette
-            && !self.tab_editor
-            && !self.confirm_quit
-            && self.pending_paste.is_none()
-            && self.output_preview.is_none()
-            && !ctx.wants_keyboard_input()
-        {
+        if !self.has_modal() && !ctx.wants_keyboard_input() {
             self.input_modifiers = raw.modifiers;
             self.terminal_events = input::capture_terminal_events(&mut raw.events);
             // Dispatch before layout/painting instead of adding a whole GUI frame
@@ -1909,6 +2035,7 @@ impl eframe::App for LynApp {
         if crate::native_settings::take_install_update()
             && let Update::Available(release) = &self.update
         {
+            self.update_install_hidden = false;
             self.update = Update::Installing(crate::updater::install(release.clone()));
             crate::native_settings::sync_update_status("installing", None);
         }
@@ -1955,6 +2082,7 @@ impl eframe::App for LynApp {
         if ctx.input(|i| i.viewport().focused == Some(true)) {
             self.focused_window = None;
         }
+        self.hovered_tooltip = None;
         self.appearance(ctx);
         self.menu_events(ctx);
         self.tend_git_panes(ctx);
@@ -1987,6 +2115,25 @@ impl eframe::App for LynApp {
                 });
         }
         self.draw_windows(ctx);
+        let dragging = self.tab_drag.is_some()
+            || self.pane_drag.is_some()
+            || self
+                .windows
+                .iter()
+                .any(|w| w.state.tab_drag.is_some() || w.state.pane_drag.is_some());
+        if self.has_modal()
+            || dragging
+            || self.pending_popup.is_some()
+            || egui::Popup::is_any_open(ctx)
+        {
+            crate::menu::set_tooltip(None);
+        } else {
+            crate::menu::set_tooltip(
+                self.hovered_tooltip
+                    .as_ref()
+                    .map(|(text, rect)| (text.as_str(), *rect)),
+            );
+        }
         self.save_workspace();
         if self.startup.elapsed() < Duration::from_millis(150) {
             ctx.request_repaint_after(Duration::from_millis(50));
@@ -2058,25 +2205,33 @@ impl LynApp {
                 if self.update_from_settings {
                     return;
                 }
-                let answer = dialog(
+                let release = release.clone();
+                let title = tf(
+                    "Lyn {version} is available",
+                    &[("version", &release.version)],
+                );
+                let message = tf(
+                    "You have {current}. Lyn downloads it from GitHub, checks it is signed by its developer, and restarts. Your shells keep running.",
+                    &[("current", current)],
+                );
+                let answer = self.present_alert(
                     ctx,
-                    "update",
-                    &tf(
-                        "Lyn {version} is available",
-                        &[("version", &release.version)],
-                    ),
-                    &tf(
-                        "You have {current}. Lyn downloads it from GitHub, checks it is signed by its developer, and restarts. Your shells keep running.",
-                        &[("current", current)],
-                    ),
-                    None,
-                    t("Later"),
-                    t("Install and Restart"),
+                    &AlertSpec {
+                        id: "update_available",
+                        title: &title,
+                        message: &message,
+                        preview: None,
+                        cancel: t("Later"),
+                        confirm: t("Install and Restart"),
+                        warning: false,
+                        progress: false,
+                    },
                 );
                 match answer {
                     Some(true) => {
                         crate::native_settings::sync_update_status("installing", None);
-                        self.update = Update::Installing(crate::updater::install(release.clone()));
+                        self.update_install_hidden = false;
+                        self.update = Update::Installing(crate::updater::install(release));
                     }
                     Some(false) => {
                         crate::native_settings::sync_update_status("idle", None);
@@ -2089,17 +2244,22 @@ impl LynApp {
                 if self.update_from_settings {
                     return;
                 }
-                let answer = dialog(
+                let message = tf(
+                    "You have the newest version, {current}.",
+                    &[("current", current)],
+                );
+                let answer = self.present_alert(
                     ctx,
-                    "update",
-                    t("Lyn is up to date"),
-                    &tf(
-                        "You have the newest version, {current}.",
-                        &[("current", current)],
-                    ),
-                    None,
-                    "",
-                    t("OK"),
+                    &AlertSpec {
+                        id: "update_up_to_date",
+                        title: t("Lyn is up to date"),
+                        message: &message,
+                        preview: None,
+                        cancel: "",
+                        confirm: t("OK"),
+                        warning: false,
+                        progress: false,
+                    },
                 );
                 if answer.is_some() {
                     self.update = Update::Idle;
@@ -2107,30 +2267,49 @@ impl LynApp {
             }
             Update::Installing(rx) => match rx.try_recv() {
                 Ok(Ok(())) => {
+                    if self.active_dialog.as_deref() == Some("update_installing") {
+                        crate::menu::dismiss_dialog(Some("update_installing"));
+                        self.active_dialog = None;
+                    }
                     self.update = Update::Restarting;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
                 Ok(Err(error)) => {
+                    if self.active_dialog.as_deref() == Some("update_installing") {
+                        crate::menu::dismiss_dialog(Some("update_installing"));
+                        self.active_dialog = None;
+                    }
                     crate::native_settings::sync_update_status("failed", Some(&error));
                     self.update = Update::Failed(error);
                 }
                 Err(TryRecvError::Empty) => {
-                    if !self.update_from_settings {
-                        dialog(
+                    if !self.update_from_settings && !self.update_install_hidden {
+                        let answer = self.present_alert(
                             ctx,
-                            "update",
-                            t("Installing the update…"),
-                            t(
-                                "Downloading and checking the new Lyn. It restarts by itself when it's ready.",
-                            ),
-                            None,
-                            "",
-                            t("Hide"),
+                            &AlertSpec {
+                                id: "update_installing",
+                                title: t("Installing the update…"),
+                                message: t(
+                                    "Downloading and checking the new Lyn. It restarts by itself when it's ready.",
+                                ),
+                                preview: None,
+                                cancel: "",
+                                confirm: t("Hide"),
+                                warning: false,
+                                progress: true,
+                            },
                         );
+                        if answer.is_some() {
+                            self.update_install_hidden = true;
+                        }
                     }
                     ctx.request_repaint_after(Duration::from_millis(100));
                 }
                 Err(TryRecvError::Disconnected) => {
+                    if self.active_dialog.as_deref() == Some("update_installing") {
+                        crate::menu::dismiss_dialog(Some("update_installing"));
+                        self.active_dialog = None;
+                    }
                     crate::native_settings::sync_update_status("idle", None);
                     self.update = Update::Idle;
                 }
@@ -2139,14 +2318,19 @@ impl LynApp {
                 if self.update_from_settings {
                     return;
                 }
-                let answer = dialog(
+                let error = error.clone();
+                let answer = self.present_alert(
                     ctx,
-                    "update",
-                    t("Couldn't update Lyn"),
-                    error,
-                    None,
-                    "",
-                    t("OK"),
+                    &AlertSpec {
+                        id: "update_failed",
+                        title: t("Couldn't update Lyn"),
+                        message: &error,
+                        preview: None,
+                        cancel: "",
+                        confirm: t("OK"),
+                        warning: true,
+                        progress: false,
+                    },
                 );
                 if answer.is_some() {
                     self.update = Update::Idle;

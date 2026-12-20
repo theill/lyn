@@ -30,6 +30,7 @@ impl LynApp {
         let mut close_tab = None;
         let mut move_out = None;
         let mut focus_terminal = false;
+        let mut tooltip: Option<(String, egui::Rect)> = None;
         let active_tab = self.tabs.get(self.active).map(|tab| tab.id);
         let reveal_active = active_tab != self.last_header_tab;
         self.last_header_tab = active_tab;
@@ -406,19 +407,26 @@ impl LynApp {
                                                     egui::CursorIcon::Grabbing
                                                 } else {
                                                     egui::CursorIcon::PointingHand
-                                                })
-                                                .on_hover_text(format!(
-                                                    "{name}\n{cwd}\n{}{}",
-                                                    if bell {
-                                                        format!(
-                                                            "{}\n",
-                                                            t("A program rang the bell")
-                                                        )
-                                                    } else {
-                                                        String::new()
-                                                    },
-                                                    t("Double-click to rename · ⌘⇧R")
+                                                });
+                                            if response.hovered()
+                                                && !response.is_pointer_button_down_on()
+                                            {
+                                                tooltip = Some((
+                                                    format!(
+                                                        "{name}\n{cwd}\n{}{}",
+                                                        if bell {
+                                                            format!(
+                                                                "{}\n",
+                                                                t("A program rang the bell")
+                                                            )
+                                                        } else {
+                                                            String::new()
+                                                        },
+                                                        t("Double-click to rename · ⌘⇧R")
+                                                    ),
+                                                    response.rect,
                                                 ));
+                                            }
                                             if selected && (reveal_active || open < 1.0) {
                                                 response.scroll_to_me(Some(egui::Align::Center));
                                             }
@@ -545,13 +553,18 @@ impl LynApp {
                                     )
                                 })
                                 .inner
-                                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                .on_hover_text(t("Synced input is on · Click or ⌘⇧I to stop"));
+                                .on_hover_cursor(egui::CursorIcon::PointingHand);
+                            record_tooltip(
+                                &mut tooltip,
+                                &response,
+                                t("Synced input is on · Click or ⌘⇧I to stop"),
+                            );
                             toggle_sync = response.clicked();
                         } else {
                             let (response, color) = header_icon_button(ui, t("Sync panes"));
                             sync_panes_icon(ui.painter(), response.rect.center(), color);
-                            toggle_sync = response.on_hover_text(t("Sync panes · ⌘⇧I")).clicked();
+                            record_tooltip(&mut tooltip, &response, t("Sync panes · ⌘⇧I"));
+                            toggle_sync = response.clicked();
                         }
                     }
                     let (response, color) = header_icon_button(ui, t("Commands"));
@@ -562,7 +575,8 @@ impl LynApp {
                         FontId::proportional(14.0),
                         color,
                     );
-                    palette = response.on_hover_text(t("Commands · ⌘P")).clicked();
+                    record_tooltip(&mut tooltip, &response, t("Commands · ⌘P"));
+                    palette = response.clicked();
                     let (response, color) = header_icon_button(ui, t("New tab"));
                     // A geometric plus stays optically centered regardless of font metrics.
                     let center = response.rect.center();
@@ -575,9 +589,13 @@ impl LynApp {
                         [center - Vec2::new(0.0, 4.0), center + Vec2::new(0.0, 4.0)],
                         stroke,
                     );
-                    new_tab = response.on_hover_text(t("New tab · ⌘T")).clicked();
+                    record_tooltip(&mut tooltip, &response, t("New tab · ⌘T"));
+                    new_tab = response.clicked();
                 });
             });
+        if tooltip.is_some() {
+            self.hovered_tooltip = tooltip;
+        }
         if !ctx.input(|i| i.pointer.any_down()) {
             self.tab_drag = None;
         }

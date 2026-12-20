@@ -98,10 +98,11 @@ struct PaletteSurface: ViewModifier {
     }
 
     @ViewBuilder func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
         if #available(macOS 26.0, *) {
-            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: Self.cornerRadius))
+            content.glassEffect(.regular, in: shape)
         } else {
-            content.background(SidebarMaterial()).clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius))
+            content.background(SidebarMaterial()).clipShape(shape)
         }
     }
 }
@@ -127,6 +128,7 @@ final class PaletteHostingView<Content: View>: NSHostingView<Content> {
 
 struct CommandPaletteView: View {
     @ObservedObject var model: PaletteModel
+    @State private var hoveredID: Int?
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
@@ -136,7 +138,8 @@ struct CommandPaletteView: View {
                 Button { model.cancel?() } label: {
                     Text("esc").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
                         .padding(.horizontal, 7).padding(.vertical, 4)
-                        .background(Color.primary.opacity(0.06)).clipShape(RoundedRectangle(cornerRadius: 5))
+                        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
                 }.buttonStyle(.plain).accessibilityLabel("Dismiss command palette")
             }.padding(.horizontal, 22).padding(.vertical, 18)
             Divider().padding(.horizontal, 16)
@@ -172,9 +175,19 @@ struct CommandPaletteView: View {
                                         Text(command.shortcut).font(.system(size: 12)).foregroundStyle(.secondary)
                                     }.padding(.horizontal, 14).padding(.vertical, 10)
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .background(model.selectedID == command.id ? Color.primary.opacity(0.09) : Color.clear)
-                                        .clipShape(RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
+                                        .background(
+                                            model.selectedID == command.id
+                                                ? Color.primary.opacity(0.10)
+                                                : hoveredID == command.id
+                                                    ? Color.primary.opacity(0.045)
+                                                    : Color.clear
+                                        )
+                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                        .contentShape(Rectangle())
                                 }.buttonStyle(.plain).id(command.id)
+                                    .onHover { hovering in
+                                        hoveredID = hovering ? command.id : (hoveredID == command.id ? nil : hoveredID)
+                                    }
                                     .accessibilityLabel(command.title)
                                     .accessibilityHint(command.category + ", " + command.shortcut)
                                     .accessibilityAddTraits(model.selectedID == command.id ? .isSelected : [])

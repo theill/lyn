@@ -1,11 +1,35 @@
-//! Confirmation dialogs in Lyn's own style.
+//! Native macOS alert sheets (via `native/Menu.swift`), with an egui fallback if the
+//! native library isn't available.
 
 use super::*;
 
-/// A confirmation in Lyn's own style: a rounded card on a soft dimmed backdrop, the
-/// question, a line of explanation, an optional preview, and two buttons on the right,
-/// the confirming one filled. Return confirms and Escape or a click outside cancels.
-/// `Some(true)` once confirmed, `Some(false)` once cancelled, `None` while it is open.
+pub(super) struct AlertSpec<'a> {
+    pub(super) id: &'a str,
+    pub(super) title: &'a str,
+    pub(super) message: &'a str,
+    pub(super) preview: Option<&'a str>,
+    pub(super) cancel: &'a str,
+    pub(super) confirm: &'a str,
+    pub(super) warning: bool,
+    pub(super) progress: bool,
+}
+
+/// Presents a native macOS `NSAlert` sheet. Returns `true` if scheduled.
+pub(super) fn show_native_alert(ctx: &egui::Context, spec: &AlertSpec<'_>) -> bool {
+    let payload = serde_json::json!({
+        "id": spec.id,
+        "title": spec.title,
+        "message": spec.message,
+        "confirm": spec.confirm,
+        "cancel": (!spec.cancel.is_empty()).then_some(spec.cancel),
+        "preview": spec.preview,
+        "style": if spec.warning { "warning" } else { "informational" },
+        "progress": spec.progress,
+    });
+    crate::menu::show_dialog(&payload.to_string(), ctx)
+}
+
+/// Fallback confirmation dialog used only if the native macOS library failed to load.
 pub(super) fn dialog(
     ctx: &egui::Context,
     id: &str,

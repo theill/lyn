@@ -10,6 +10,7 @@ impl LynApp {
     pub(super) fn panes(&mut self, ctx: &egui::Context) -> (bool, Option<PaneCommand>) {
         let mut focus_terminal = false;
         let mut pane_action = None;
+        let mut tooltip: Option<(String, egui::Rect)> = None;
         let shell = folder(&self.settings.shell);
         if let Some((_, at)) = self.copied_pane {
             if at.elapsed() >= Duration::from_millis(1200) {
@@ -282,8 +283,8 @@ impl LynApp {
                                         egui::Id::new(("pane_button", pane.id, tip)),
                                         egui::Sense::click(),
                                     )
-                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                    .on_hover_text(hover_text);
+                                    .on_hover_cursor(egui::CursorIcon::PointingHand);
+                                record_tooltip(&mut tooltip, &response, hover_text);
                                 response.widget_info(|| {
                                     egui::WidgetInfo::labeled(
                                         egui::WidgetType::Button,
@@ -528,6 +529,9 @@ impl LynApp {
                     });
                 }
             });
+        if tooltip.is_some() {
+            self.hovered_tooltip = tooltip;
+        }
         (focus_terminal, pane_action)
     }
 }

@@ -54,12 +54,23 @@ struct TabEditorView: View {
     @FocusState private var focused: TabEditorFocus?
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Tab appearance").font(.system(size: 18, weight: .semibold))
+            Text("Tab appearance").font(.system(size: 17, weight: .semibold))
             VStack(alignment: .leading, spacing: 8) {
                 Text("Name").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
                 TextField(model.data.automaticName, text: $model.name)
                     .textFieldStyle(.plain).font(.system(size: 14))
-                    .padding(10).background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal, 11).padding(.vertical, 9)
+                    .background(
+                        Color.primary.opacity(0.06),
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(
+                                focused == .name ? Color.accentColor.opacity(0.75) : Color.primary.opacity(0.10),
+                                lineWidth: focused == .name ? 1.5 : 0.75
+                            )
+                    )
                     .focused($focused, equals: .name)
                     .onSubmit { model.finish?(true) }
                     .accessibilityLabel("Tab name")
@@ -73,16 +84,16 @@ struct TabEditorView: View {
                     ForEach(model.data.colors) { swatch($0.id, L($0.name), $0.color) }
                 }
             }
-            HStack {
+            HStack(spacing: 10) {
                 Spacer()
                 Button("Cancel") { model.finish?(false) }.keyboardShortcut(.cancelAction)
                     .focusable().focused($focused, equals: .cancel)
                 Button("Done") { model.finish?(true) }.keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
                     .focusable().focused($focused, equals: .done)
-            }.controlSize(.regular)
+            }.controlSize(.large)
         }
-        .padding(26).frame(width: 420)
+        .padding(24).frame(width: 420)
         .modifier(PaletteSurface())
         .onChange(of: model.focus) { focused = $0 }
         .onChange(of: focused) { if let focus = $0 { model.focus = focus } }
@@ -149,7 +160,8 @@ public func showTabEditor(_ json: UnsafePointer<CChar>?, _ callback: @escaping @
           let json, let bytes = String(cString: json).data(using: .utf8),
           let data = try? JSONDecoder().decode(TabEditorData.self, from: bytes),
           data.colors.allSatisfy({ $0.rgb.count == 3 }),
-          let owner = NSApp.keyWindow ?? NSApp.mainWindow else {
+          let owner = NSApp.keyWindow ?? NSApp.mainWindow,
+          owner.attachedSheet == nil else {
         callback(0, nil, -1); return
     }
     let model = TabEditorModel(data)

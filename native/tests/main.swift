@@ -164,3 +164,76 @@ assert(popupTarget.chosen == 1, "Popup submenu items dispatch their assigned id"
 popupMenu.performActionForItem(at: 4)
 assert(popupTarget.chosen == 2, "Top-level popup items dispatch their assigned id")
 print("Native Menu: key routing, clicks, native items, arrows, Window menu, paste, and popup menu checks passed")
+
+// Native tooltips: formatting and screen-clamped placement.
+let singleTip = formatTooltipText("New tab · ⌘T")
+assert(singleTip.string == "New tab · ⌘T")
+let multiTip = formatTooltipText("claude\n~/code/lyn\nDouble-click to rename · ⌘⇧R")
+assert(multiTip.string == "claude\n~/code/lyn\nDouble-click to rename · ⌘⇧R")
+let firstColor = multiTip.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+let secondColor = multiTip.attribute(.foregroundColor, at: 8, effectiveRange: nil) as? NSColor
+assert(firstColor == .labelColor && secondColor == .secondaryLabelColor, "Multiline tooltips use primary then secondary label colors")
+
+let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
+let smallBtnOrigin = computeTooltipOrigin(
+    anchor: NSRect(x: 1300, y: 850, width: 26, height: 26),
+    mouse: NSPoint(x: 1310, y: 860),
+    tipSize: NSSize(width: 120, height: 24),
+    visibleFrame: screen
+)
+assert(smallBtnOrigin.x == 1253 && smallBtnOrigin.y == 820, "Small buttons center tooltips directly underneath")
+
+let nearBottom = computeTooltipOrigin(
+    anchor: NSRect(x: 500, y: 12, width: 26, height: 26),
+    mouse: NSPoint(x: 510, y: 20),
+    tipSize: NSSize(width: 120, height: 24),
+    visibleFrame: screen
+)
+assert(nearBottom.y == 44, "Tooltips near the bottom edge flip above their anchor")
+
+let nearRight = computeTooltipOrigin(
+    anchor: NSRect(x: 1410, y: 850, width: 26, height: 26),
+    mouse: NSPoint(x: 1420, y: 860),
+    tipSize: NSSize(width: 120, height: 24),
+    visibleFrame: screen
+)
+assert(nearRight.x == 1312, "Tooltips clamp inside the visible screen frame")
+
+let wideTab = computeTooltipOrigin(
+    anchor: NSRect(x: 100, y: 850, width: 200, height: 32),
+    mouse: NSPoint(x: 240, y: 866),
+    tipSize: NSSize(width: 180, height: 48),
+    visibleFrame: screen
+)
+assert(wideTab.x == 216 && wideTab.y == 796, "Wide elements anchor tooltips near the pointer")
+print("Native Tooltips: formatting, centering, flipping, and clamping checks passed")
+
+// Native alert sheets: buttons, key equivalents, warning style, preview box, and progress indicator.
+let pasteSpecJSON = #"""
+{"id":"paste","title":"Paste several lines?","message":"Each line may run.","confirm":"Paste","cancel":"Cancel","preview":"echo a\necho b","style":"warning","progress":false}
+"""#
+let pasteSpec = try! JSONDecoder().decode(DialogSpec.self, from: pasteSpecJSON.data(using: .utf8)!)
+let pasteAlert = buildAlert(pasteSpec)
+assert(pasteAlert.alertStyle == .warning && pasteAlert.buttons.count == 2)
+assert(pasteAlert.buttons[0].title == "Paste" && pasteAlert.buttons[0].keyEquivalent == "\r")
+assert(pasteAlert.buttons[1].title == "Cancel" && pasteAlert.buttons[1].keyEquivalent == "\u{1b}")
+assert(pasteAlert.accessoryView is PreviewBoxView, "Paste alert includes a monospace preview box")
+
+let installSpecJSON = #"""
+{"id":"update_installing","title":"Installing the update…","message":"Downloading.","confirm":"Hide","cancel":null,"preview":null,"style":"informational","progress":true}
+"""#
+let installSpec = try! JSONDecoder().decode(DialogSpec.self, from: installSpecJSON.data(using: .utf8)!)
+let installAlert = buildAlert(installSpec)
+assert(installAlert.alertStyle == .informational && installAlert.buttons.count == 1)
+assert(installAlert.accessoryView is NSProgressIndicator, "Install alert includes a native progress bar")
+print("Native Alerts: buttons, key equivalents, preview box, and progress bar checks passed")
+
+// Native Output Viewer: JSON decoding and clipboard copy.
+let outputJSON = #"""
+{"title":"Command output","command":"echo hi","output":"hi\n","emptyText":"None","truncatedText":"Truncated","copyLabel":"Copy output","doneLabel":"Done"}
+"""#
+let outputData = try! JSONDecoder().decode(OutputViewerData.self, from: outputJSON.data(using: .utf8)!)
+let outputModel = OutputViewerModel(outputData)
+outputModel.copyOutput()
+assert(outputModel.copied && NSPasteboard.general.string(forType: .string) == "hi\n")
+print("Native Output Viewer: decoding and clipboard copy checks passed")
