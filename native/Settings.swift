@@ -37,6 +37,7 @@ struct SettingsState: Codable, Equatable {
     var notificationSound = true
     var lastUpdateCheck: UInt64 = 0
     var crossCheckPrefix = "Another AI gave me this answer. Is it accurate, and where do you disagree?"
+    var websiteIcons = false
 
     static func decode(_ json: String) -> SettingsState? {
         let decoder = JSONDecoder()
@@ -277,7 +278,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     }
     var keywords: String {
         switch self {
-        case .general: return "general about version update github language icons"
+        case .general: return "general about version update github language icons website favicon privacy network"
         case .appearance: return "appearance light dark theme system font size text line height menlo"
         case .terminal: return "terminal shell zsh cursor block bar underline blink scrollback journal history"
         case .notifications: return "notifications bell dock bounce sound alert finished command"
@@ -698,9 +699,13 @@ struct SettingsView: View {
             }
             SettingsGroup(title: L("Program icons")) {
                 SettingsRow(title: L("Your own icons"),
-                            caption: L("Drop a PNG named after a program, such as htop.png, into this folder. It shows after Lyn restarts."),
-                            divider: false) {
+                            caption: L("Drop a PNG named after a program, such as htop.png, into this folder. It shows after Lyn restarts.")) {
                     Button("Open Folder") { model.openIconsFolder() }
+                }
+                SettingsRow(title: L("Icons from project websites"),
+                            caption: L("When a project's folder has no icon, Lyn downloads one from the website its files name. Off, Lyn only goes online when you check for updates."),
+                            divider: false) {
+                    Toggle("Icons from project websites", isOn: model.binding(\.websiteIcons)).labelsHidden().toggleStyle(.switch)
                 }
             }
         }

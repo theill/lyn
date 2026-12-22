@@ -85,8 +85,9 @@ T = {
     "private_kicker": "Privacidad",
     "private_title": "Sin cuenta. Sin telemetría. Sin red.",
     "private_text": "Lyn no hace peticiones de red por su cuenta. Pregunta a GitHub si hay una versión nueva cuando "
-                    "eliges Buscar actualizaciones, y en ningún otro momento. Lo que escribes y lo que imprimen tus "
-                    "programas queda entre tú y ellos.",
+                    "eliges Buscar actualizaciones, y en ningún otro momento, salvo que le permitas descargar iconos de "
+                    "los sitios web de tus proyectos. Lo que escribes y lo que imprimen tus programas queda entre tú y "
+                    "ellos.",
     "private_facts": ["Sin cuenta, sin estadísticas, sin vistas web",
                       "El registro de comandos vive en memoria y desaparece al cerrar el panel",
                       "El ayudante de shells solo responde a un Lyn firmado por el desarrollador de Lyn",
@@ -118,7 +119,7 @@ T = {
         ("¿Funciona con Claude Code?", "Sí. Claude Code tiene su propio icono en la pestaña y en el panel, "
                                        "Mayúsculas-Retorno funciona gracias al protocolo de teclado de Kitty y Lyn "
                                        "convierte los avisos de Claude en notificaciones de macOS."),
-        ("¿Qué le falta?", "Lyn está en la versión 0.4 y se comporta como tal. Todavía no hay gráficos de Kitty ni "
+        ("¿Qué le falta?", "Lyn está en la versión 0.5 y se comporta como tal. Todavía no hay gráficos de Kitty ni "
                            "imágenes Sixel, y la escritura de derecha a izquierda y otros sistemas de escritura "
                            "complejos necesitan trabajo."),
         ("¿Quién lo hace?", "Peter Theill, en Dinamarca, como su propio terminal de cada día. Lyn forma parte de "
@@ -129,16 +130,22 @@ T = {
     "cta_text": "Gratis · Código abierto · Nada sale de tu Mac.",
     "footer_tagline": "Un terminal tranquilo y rápido para Mac.",
     "privacy_seo_title": "Privacidad de Lyn – sin cuenta, sin telemetría, sin red",
-    "privacy_seo_description": "Lyn no recoge nada: sin cuenta, sin estadísticas y sin peticiones de red salvo la "
-                               "búsqueda de actualizaciones que tú inicias. Todo se queda en tu Mac.",
+    "privacy_seo_description": "Lyn no recoge nada: sin cuenta, sin estadísticas y sin peticiones de red salvo las que tú pides. "
+                               "Todo se queda en tu Mac.",
     "privacy_title": "Política de privacidad",
     "privacy_lead": "En resumen: Lyn no recoge nada sobre ti. No tiene cuenta, ni telemetría, ni servidor propio.",
     "privacy_body": [
         ("Lo que Lyn envía por la red", [
-            "Nada por sí mismo. Cuando eliges Lyn › Buscar actualizaciones…, Lyn pregunta a GitHub por la versión más "
-            "reciente y, si das el visto bueno, la descarga de GitHub. Es la única conexión que hace Lyn, y se rige "
-            "por la <a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
-            "declaración de privacidad</a> de GitHub.",
+            "Nada por sí mismo. Cuando eliges Lyn › Buscar actualizaciones…, Lyn pregunta a GitHub por la versión"
+            " más reciente y, si das el visto bueno, la descarga de GitHub. Si no activas la opción de abajo, es "
+            "la única conexión que hace Lyn, y se rige por la <a "
+            "href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">declaración"
+            " de privacidad</a> de GitHub.",
+            "«Iconos de los sitios web de proyectos» (Ajustes › General) está desactivado hasta que lo actives. "
+            "Si está activado y abres la carpeta de un proyecto sin icono, Lyn descarga uno del sitio web que "
+            "indican los archivos del proyecto y guarda una copia en tu Mac. Ese sitio ve tu dirección IP, como "
+            "en cualquier visita. Cuando ejecutas un servidor de desarrollo, Lyn puede pedirle su icono; esa "
+            "petición no sale de tu Mac.",
             "Los programas que ejecutas en Lyn hacen sus propias conexiones. Lyn no las ve, no las registra ni las "
             "retransmite; solo dibuja el texto que imprimen.",
         ]),

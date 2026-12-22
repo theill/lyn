@@ -83,8 +83,8 @@ T = {
     "private_kicker": "Privacy",
     "private_title": "Geen account. Geen telemetrie. Geen netwerk.",
     "private_text": "Lyn doet uit zichzelf geen netwerkverzoeken. Het vraagt GitHub om een nieuwere versie als je ‘Zoek "
-                    "naar updates’ kiest, en verder nooit. Wat je typt en wat je programma’s laten zien, blijft tussen "
-                    "jou en hen.",
+                    "naar updates’ kiest, en gaat verder alleen online als je het symbolen van je projectwebsites laat "
+                    "ophalen. Wat je typt en wat je programma’s laten zien, blijft tussen jou en hen.",
     "private_facts": ["Geen account, geen analytics, geen webviews",
                       "Het opdrachtjournaal staat in het geheugen en verdwijnt als het paneel sluit",
                       "De shellhelper antwoordt alleen een Lyn dat door de ontwikkelaar van Lyn is ondertekend",
@@ -117,7 +117,7 @@ T = {
         ("Werkt het met Claude Code?", "Ja. Claude Code krijgt zijn eigen icoon in het tabblad en het paneel, "
                                        "Shift-Return werkt via het Kitty-toetsenbordprotocol, en Lyn maakt van "
                                        "Claudes verzoeken om aandacht macOS-meldingen."),
-        ("Wat ontbreekt er nog?", "Lyn is versie 0.4 en gedraagt zich ook zo. Kitty-graphics en Sixel-afbeeldingen "
+        ("Wat ontbreekt er nog?", "Lyn is versie 0.5 en gedraagt zich ook zo. Kitty-graphics en Sixel-afbeeldingen "
                                   "zitten er nog niet in, en schrift van rechts naar links en andere complexe schriften "
                                   "hebben nog werk nodig."),
         ("Wie maakt het?", "Peter Theill, in Denemarken, als zijn eigen dagelijkse terminal. Lyn is onderdeel van "
@@ -129,17 +129,23 @@ T = {
     "cta_text": "Gratis · Open source · Niets verlaat je Mac.",
     "footer_tagline": "Een rustige, snelle terminal voor de Mac.",
     "privacy_seo_title": "Privacybeleid van Lyn – geen account, telemetrie of netwerk",
-    "privacy_seo_description": "Lyn verzamelt niets: geen account, geen analytics en geen netwerkverzoeken behalve de "
-                               "updatecontrole die je zelf start. Wat het bewaart, blijft op je Mac.",
+    "privacy_seo_description": "Lyn verzamelt niets: geen account, geen analytics en geen netwerkverzoeken behalve die waar je zelf "
+                               "om vraagt. Wat het bewaart, blijft op je Mac.",
     "privacy_title": "Privacybeleid",
     "privacy_lead": "Kort gezegd: Lyn verzamelt niets over jou. Er is geen account, geen telemetrie en geen eigen "
                     "server.",
     "privacy_body": [
         ("Wat Lyn over het netwerk verstuurt", [
-            "Uit zichzelf niets. Als je Lyn › Zoek naar updates… kiest, vraagt Lyn GitHub om de nieuwste release en "
-            "downloadt die na jouw OK van GitHub. Dat is de enige verbinding die Lyn maakt, en de "
-            "<a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
-            "privacyverklaring</a> van GitHub is erop van toepassing.",
+            "Uit zichzelf niets. Als je Lyn › Zoek naar updates… kiest, vraagt Lyn GitHub om de nieuwste release "
+            "en downloadt die na jouw OK van GitHub. Zolang je de optie hieronder niet inschakelt, is dat de "
+            "enige verbinding die Lyn maakt, en de <a "
+            "href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">privacyverklaring</a>"
+            " van GitHub is erop van toepassing.",
+            "‘Symbolen van projectwebsites’ (Instellingen › Algemeen) staat uit tot je het inschakelt. Staat het "
+            "aan en open je een projectmap zonder symbool, dan downloadt Lyn er een van de website die in de "
+            "projectbestanden staat en bewaart een kopie op je Mac. Die website ziet je IP-adres, zoals bij elk "
+            "bezoek. Als je een ontwikkelserver draait, kan Lyn die om zijn symbool vragen; dat verzoek blijft op"
+            " je Mac.",
             "De programma’s die je in Lyn draait, maken hun eigen verbindingen. Lyn ziet ze niet, logt ze niet en "
             "stuurt ze niet door; het tekent alleen de tekst die ze laten zien.",
         ]),

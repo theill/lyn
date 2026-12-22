@@ -88,7 +88,8 @@ T = {
     "private_kicker": "Confidentialité",
     "private_title": "Pas de compte. Pas de télémétrie. Pas de réseau.",
     "private_text": "Lyn ne fait aucune requête réseau de lui-même. Il demande à GitHub s’il existe une version plus "
-                    "récente quand vous choisissez « Rechercher les mises à jour », et à aucun autre moment. Ce que vous tapez et ce "
+                    "récente quand vous choisissez « Rechercher les mises à jour », et à aucun autre moment, sauf si vous"
+                    " l’autorisez à télécharger les icônes des sites web de vos projets. Ce que vous tapez et ce "
                     "qu’affichent vos programmes reste entre vous et eux.",
     "private_facts": ["Pas de compte, pas de mesure d’audience, pas de vues web",
                       "Le journal des commandes reste en mémoire et disparaît à la fermeture du volet",
@@ -126,7 +127,7 @@ T = {
                                                     "Maj-Retour fonctionne grâce au protocole clavier de Kitty, et Lyn "
                                                     "transforme les demandes d’attention de Claude en notifications "
                                                     "macOS."),
-        ("Qu’est-ce qui manque ?", "Lyn en est à la version 0.4 et se comporte comme tel. Les graphismes Kitty et les "
+        ("Qu’est-ce qui manque ?", "Lyn en est à la version 0.5 et se comporte comme tel. Les graphismes Kitty et les "
                                    "images Sixel ne sont pas encore là, et l’écriture de droite à gauche comme les "
                                    "autres écritures complexes demandent encore du travail."),
         ("Qui le fait ?", "Peter Theill, au Danemark, comme son propre terminal de tous les jours. Lyn fait partie de "
@@ -138,16 +139,22 @@ T = {
     "cta_text": "Gratuit · Open source · Rien ne quitte votre Mac.",
     "footer_tagline": "Un terminal calme et rapide pour Mac.",
     "privacy_seo_title": "Confidentialité de Lyn – sans compte, télémétrie ni réseau",
-    "privacy_seo_description": "Lyn ne collecte rien : pas de compte, pas d’analytics, aucune requête réseau hormis "
-                               "la recherche de mises à jour que vous lancez. Tout reste sur votre Mac.",
+    "privacy_seo_description": "Lyn ne collecte rien : pas de compte, pas d’analytics, aucune requête réseau hormis celles que vous "
+                               "demandez. Tout reste sur votre Mac.",
     "privacy_title": "Politique de confidentialité",
     "privacy_lead": "En bref : Lyn ne collecte rien sur vous. Il n’a ni compte, ni télémétrie, ni serveur à lui.",
     "privacy_body": [
         ("Ce que Lyn envoie sur le réseau", [
-            "Rien de lui-même. Quand vous choisissez Lyn › Rechercher les mises à jour…, Lyn demande à GitHub la dernière "
-            "version et, avec votre accord, la télécharge depuis GitHub. C’est la seule connexion que Lyn établit, et "
-            "la <a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
-            "déclaration de confidentialité</a> de GitHub s’y applique.",
+            "Rien de lui-même. Quand vous choisissez Lyn › Rechercher les mises à jour…, Lyn demande à GitHub la "
+            "dernière version et, avec votre accord, la télécharge depuis GitHub. Si vous n’activez pas l’option "
+            "ci-dessous, c’est la seule connexion que Lyn établit, et la <a "
+            "href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">déclaration"
+            " de confidentialité</a> de GitHub s’y applique.",
+            "« Icônes des sites web de projets » (Réglages › Général) est désactivé tant que vous ne l’activez "
+            "pas. S’il est activé et que vous ouvrez un dossier de projet sans icône, Lyn en télécharge une "
+            "depuis le site web indiqué dans les fichiers du projet et en garde une copie sur votre Mac. Ce site "
+            "voit votre adresse IP, comme lors de toute visite. Quand vous lancez un serveur de développement, "
+            "Lyn peut lui demander son icône ; cette requête reste sur votre Mac.",
             "Les programmes que vous lancez dans Lyn établissent leurs propres connexions. Lyn ne les voit pas, ne les "
             "enregistre pas et ne les relaie pas ; il dessine seulement le texte qu’ils affichent.",
         ]),

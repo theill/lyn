@@ -80,9 +80,9 @@ T = {
                     "Bracketed paste med en forhåndsvisning, før du indsætter flere linjer"],
     "private_kicker": "Privatliv",
     "private_title": "Ingen konto. Ingen telemetri. Intet netværk.",
-    "private_text": "Lyn laver ingen netværkskald af sig selv. Den spørger GitHub om en nyere version, når du vælger "
-                    "Søg efter opdateringer, og ellers aldrig. Det, du skriver, og det, dine programmer udskriver, bliver "
-                    "mellem dig og dem.",
+    "private_text": "Lyn laver ingen netværkskald af sig selv. Den spørger GitHub om en nyere version, når du vælger Søg "
+                    "efter opdateringer, og går ellers kun på nettet, hvis du lader den hente ikoner fra dine projekters "
+                    "websteder. Det, du skriver, og det, dine programmer udskriver, bliver mellem dig og dem.",
     "private_facts": ["Ingen konto, ingen statistik, ingen webvisninger",
                       "Kommandologgen ligger i hukommelsen og forsvinder, når ruden lukkes",
                       "Shell-hjælperen svarer kun en Lyn, der er signeret af Lyns udvikler",
@@ -114,7 +114,7 @@ T = {
         ("Virker den med Claude Code?", "Ja. Claude Code får sit eget ikon i fanen og ruden, Shift-Retur virker gennem "
                                         "Kitty-tastaturprotokollen, og Lyn gør Claudes ønsker om opmærksomhed til "
                                         "notifikationer i macOS."),
-        ("Hvad mangler?", "Lyn er version 0.4 og opfører sig som det. Kitty-grafik og Sixel-billeder er der ikke endnu, "
+        ("Hvad mangler?", "Lyn er version 0.5 og opfører sig som det. Kitty-grafik og Sixel-billeder er der ikke endnu, "
                           "og højre-mod-venstre og andre komplekse skriftsystemer kræver arbejde."),
         ("Hvem laver den?", "Peter Theill, i Danmark, som sin egen daglige terminal. Lyn er en del af Lokal, små apps, "
                             "der holder dine data på din enhed."),
@@ -124,16 +124,21 @@ T = {
     "cta_text": "Gratis · Åben kildekode · Intet forlader din Mac.",
     "footer_tagline": "En stille, hurtig terminal til Mac.",
     "privacy_seo_title": "Lyns privatlivspolitik – ingen konto, ingen telemetri",
-    "privacy_seo_description": "Lyn indsamler intet: ingen konto, ingen statistik og ingen netværkskald ud over det "
-                               "opdateringstjek, du selv starter. Det, den gemmer, bliver på din Mac.",
+    "privacy_seo_description": "Lyn indsamler intet: ingen konto, ingen statistik og ingen netværkskald ud over dem, du selv beder "
+                               "om. Det, den gemmer, bliver på din Mac.",
     "privacy_title": "Privatlivspolitik",
     "privacy_lead": "Kort sagt: Lyn indsamler intet om dig. Den har ingen konto, ingen telemetri og ingen server.",
     "privacy_body": [
         ("Det, Lyn sender over netværket", [
-            "Intet af sig selv. Når du vælger Lyn › Søg efter opdateringer…, spørger Lyn GitHub om den nyeste udgivelse og "
-            "henter den fra GitHub, når du siger ok. Det er den eneste forbindelse, Lyn opretter, og GitHubs "
-            "<a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
-            "privatlivserklæring</a> gælder for den.",
+            "Intet af sig selv. Når du vælger Lyn › Søg efter opdateringer…, spørger Lyn GitHub om den nyeste "
+            "udgivelse og henter den fra GitHub, når du siger ok. Medmindre du slår indstillingen nedenfor til, "
+            "er det den eneste forbindelse, Lyn opretter, og GitHubs <a "
+            "href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">privatlivserklæring</a>"
+            " gælder for den.",
+            "Ikoner fra projekters websteder (Indstillinger › Generelt) er slået fra, indtil du slår det til. Når"
+            " det er slået til, og du åbner en projektmappe uden ikon, henter Lyn et fra det websted, projektets "
+            "filer nævner, og gemmer en kopi på din Mac. Webstedet ser din IP-adresse, som ved ethvert besøg. Når"
+            " du kører en udviklingsserver, kan Lyn spørge den om dens ikon; det kald bliver på din Mac.",
             "De programmer, du kører i Lyn, opretter deres egne forbindelser. Lyn ser, logger eller videresender dem "
             "ikke; den tegner kun den tekst, de udskriver.",
         ]),

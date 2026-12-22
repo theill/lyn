@@ -84,7 +84,8 @@ T = {
     "private_kicker": "Privacy",
     "private_title": "Niente account. Niente telemetria. Niente rete.",
     "private_text": "Lyn non fa richieste di rete di sua iniziativa. Chiede a GitHub se c’è una versione nuova quando "
-                    "scegli Controlla aggiornamenti, e in nessun altro momento. Ciò che scrivi e ciò che i tuoi programmi "
+                    "scegli Controlla aggiornamenti, e in nessun altro momento, a meno che tu non gli permetta di "
+                    "scaricare le icone dai siti web dei tuoi progetti. Ciò che scrivi e ciò che i tuoi programmi "
                     "stampano resta tra te e loro.",
     "private_facts": ["Niente account, niente statistiche, niente web view",
                       "Il registro dei comandi vive in memoria e sparisce quando chiudi il pannello",
@@ -118,7 +119,7 @@ T = {
         ("Funziona con Claude Code?", "Sì. Claude Code ha la sua icona nella scheda e nel pannello, Maiuscole-A capo "
                                       "funziona grazie al protocollo di tastiera di Kitty e Lyn trasforma le "
                                       "richieste di attenzione di Claude in notifiche di macOS."),
-        ("Cosa manca?", "Lyn è alla versione 0.4 e si comporta come tale. La grafica Kitty e le immagini Sixel non ci "
+        ("Cosa manca?", "Lyn è alla versione 0.5 e si comporta come tale. La grafica Kitty e le immagini Sixel non ci "
                         "sono ancora, e la scrittura da destra a sinistra e gli altri sistemi di scrittura complessi "
                         "vanno ancora migliorati."),
         ("Chi lo fa?", "Peter Theill, in Danimarca, come suo terminale di tutti i giorni. Lyn fa parte di Lokal, "
@@ -129,16 +130,22 @@ T = {
     "cta_text": "Gratis · Open source · Nulla lascia il tuo Mac.",
     "footer_tagline": "Un terminale tranquillo e veloce per Mac.",
     "privacy_seo_title": "Privacy di Lyn – niente account, telemetria o rete",
-    "privacy_seo_description": "Lyn non raccoglie nulla: niente account né statistiche, nessuna richiesta di "
-                               "rete oltre al controllo degli aggiornamenti che avvii tu. Tutto resta sul tuo Mac.",
+    "privacy_seo_description": "Lyn non raccoglie nulla: niente account né statistiche, nessuna richiesta di rete oltre a quelle che"
+                               " chiedi tu. Tutto resta sul tuo Mac.",
     "privacy_title": "Informativa sulla privacy",
     "privacy_lead": "In breve: Lyn non raccoglie nulla su di te. Non ha account, telemetria né un server suo.",
     "privacy_body": [
         ("Cosa invia Lyn in rete", [
-            "Niente di sua iniziativa. Quando scegli Lyn › Controlla aggiornamenti…, Lyn chiede a GitHub la versione più "
-            "recente e, se dai l’OK, la scarica da GitHub. È l’unica connessione che Lyn fa, e vale per essa "
-            "l’<a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
-            "informativa sulla privacy</a> di GitHub.",
+            "Niente di sua iniziativa. Quando scegli Lyn › Controlla aggiornamenti…, Lyn chiede a GitHub la "
+            "versione più recente e, se dai l’OK, la scarica da GitHub. Se non attivi l’opzione qui sotto, è "
+            "l’unica connessione che Lyn fa, e vale per essa l’<a "
+            "href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">informativa"
+            " sulla privacy</a> di GitHub.",
+            "«Icone dai siti web dei progetti» (Impostazioni › Generali) è disattivato finché non lo attivi. Se è"
+            " attivo e apri la cartella di un progetto senza icona, Lyn ne scarica una dal sito web indicato nei "
+            "file del progetto e ne conserva una copia sul tuo Mac. Quel sito vede il tuo indirizzo IP, come in "
+            "ogni visita. Quando avvii un server di sviluppo, Lyn può chiedergli la sua icona; quella richiesta "
+            "resta sul tuo Mac.",
             "I programmi che esegui in Lyn fanno le proprie connessioni. Lyn non le vede, non le registra e non le "
             "inoltra; disegna solo il testo che stampano.",
         ]),

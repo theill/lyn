@@ -216,6 +216,8 @@ impl LynApp {
             );
         }
         crate::menu::set_notification_sound(settings.notification_sound);
+        let mut project_icons = project_icon::ProjectIcons::default();
+        project_icons.set_websites(settings.website_icons);
         let mut app = Self {
             settings,
             workspace: None,
@@ -230,7 +232,7 @@ impl LynApp {
             focused_window: None,
             driver: crate::driver::Driver::from_env(),
             icons: HashMap::new(),
-            project_icons: project_icon::ProjectIcons::default(),
+            project_icons,
             stacks: HashMap::new(),
             palette: false,
             tab_editor: false,
@@ -2020,6 +2022,7 @@ impl eframe::App for LynApp {
                 }
             }
             crate::menu::set_notification_sound(settings.notification_sound);
+            self.project_icons.set_websites(settings.website_icons);
             self.settings = settings;
         }
         if crate::native_settings::take_check_updates()

@@ -1,7 +1,8 @@
 //! Project / site icons: discovers a project's own icon from its repository on disk
 //! (`apple-touch-icon.png`, `icon.png`, `favicon.ico`, web manifests, `.lyn-icon`),
-//! or fetches and caches the favicon from its configured domain / running localhost dev
-//! server in the background without blocking the UI.
+//! or fetches the favicon from its running localhost dev server in the background without
+//! blocking the UI. Only with Settings › General › Icons from project websites on does it
+//! also download (and cache) the favicon from the project's configured domain.
 
 use super::*;
 use std::{
@@ -144,6 +145,8 @@ pub(super) struct ProjectIcons {
     by_origin: HashMap<String, (Instant, Entry)>,
     /// Keys currently being fetched on background threads, to avoid duplicate requests.
     in_flight: HashSet<String>,
+    /// Whether a project's website may be contacted (`Settings::website_icons`).
+    websites: bool,
     tx: mpsc::Sender<FetchResult>,
     rx: mpsc::Receiver<FetchResult>,
 }
@@ -155,6 +158,7 @@ impl Default for ProjectIcons {
             by_dir: HashMap::new(),
             by_origin: HashMap::new(),
             in_flight: HashSet::new(),
+            websites: false,
             tx,
             rx,
         }
@@ -162,6 +166,14 @@ impl Default for ProjectIcons {
 }
 
 impl ProjectIcons {
+    /// Allows or stops downloads from project websites; folders are looked up again.
+    pub(super) fn set_websites(&mut self, allowed: bool) {
+        if self.websites != allowed {
+            self.websites = allowed;
+            self.by_dir.clear();
+        }
+    }
+
     /// Drains any completed background favicon fetches and uploads their textures.
     pub(super) fn poll(&mut self, ctx: &egui::Context) {
         if !crate::menu::icons_ready() {
@@ -271,7 +283,11 @@ impl ProjectIcons {
             }
         }
 
-        // 2. Domain URL discovered from CNAME, package.json, Cargo.toml, or .lyn-icon.
+        // 2. Domain URL discovered from CNAME, package.json, Cargo.toml, or .lyn-icon,
+        // only when the user turned on icons from project websites.
+        if !self.websites {
+            return Entry::None;
+        }
         for dir in &dirs {
             if let Some(url) = find_project_url(dir) {
                 if let Some(bytes) = read_cached_favicon(&url)
@@ -292,7 +308,8 @@ impl ProjectIcons {
     fn spawn_fetch(&self, ctx: egui::Context, key: String, url: String, persist_cache: bool) {
         let tx = self.tx.clone();
         std::thread::spawn(move || {
-            let result = match fetch_favicon_bytes(&url) {
+            // A dev server's redirect must not take the request off this Mac.
+            let result = match fetch_favicon_bytes(&url, persist_cache) {
                 Some(bytes) => {
                     if persist_cache {
                         write_cached_favicon(&url, &bytes);
@@ -684,7 +701,7 @@ fn normalize_site_url(raw: &str, allow_direct_file: bool) -> Option<String> {
     Some(url[..origin_end].to_owned())
 }
 
-fn fetch_favicon_bytes(url: &str) -> Option<Vec<u8>> {
+fn fetch_favicon_bytes(url: &str, follow_redirects: bool) -> Option<Vec<u8>> {
     let lower = url.to_ascii_lowercase();
     let candidates: Vec<String> = if lower.ends_with(".png")
         || lower.ends_with(".ico")
@@ -704,7 +721,7 @@ fn fetch_favicon_bytes(url: &str) -> Option<Vec<u8>> {
     for target in candidates {
         let output = std::process::Command::new("/usr/bin/curl")
             .args([
-                "-fsSL",
+                if follow_redirects { "-fsSL" } else { "-fsS" },
                 "--max-time",
                 "3",
                 "--max-filesize",

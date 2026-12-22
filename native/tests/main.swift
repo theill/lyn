@@ -45,9 +45,10 @@ assert(captured.appearance == "dark", "Appearance saves with Rust's name for Dar
 let json = captured.encoded() ?? ""
 assert(json.contains("\"font_size\"") && json.contains("\"cursor_style\"") && json.contains("\"last_update_check\""),
        "Settings cross with config.toml's field names")
-let fromRust = SettingsState.decode(#"{"font_size":13.0,"scrollback":1000,"shell":"/bin/zsh","show_history":true,"option_as_alt":false,"appearance":"light","font_family":"","line_height":1.2,"cursor_style":"bar","cursor_blink":true,"program_cursor":false,"notify_finished":true,"notify_after":30,"notify_programs":true,"bounce_dock":false,"notification_sound":false,"last_update_check":0,"cross_check_prefix":"Compare this:"}"#)
-assert(fromRust?.cursorStyle == "bar" && fromRust?.lineHeight == 1.2 && fromRust?.notifyAfter == 30 && fromRust?.bounceDock == false && fromRust?.crossCheckPrefix == "Compare this:",
+let fromRust = SettingsState.decode(#"{"font_size":13.0,"scrollback":1000,"shell":"/bin/zsh","show_history":true,"option_as_alt":false,"appearance":"light","font_family":"","line_height":1.2,"cursor_style":"bar","cursor_blink":true,"program_cursor":false,"notify_finished":true,"notify_after":30,"notify_programs":true,"bounce_dock":false,"notification_sound":false,"last_update_check":0,"cross_check_prefix":"Compare this:","website_icons":true}"#)
+assert(fromRust?.cursorStyle == "bar" && fromRust?.lineHeight == 1.2 && fromRust?.notifyAfter == 30 && fromRust?.bounceDock == false && fromRust?.crossCheckPrefix == "Compare this:" && fromRust?.websiteIcons == true,
        "Rust's JSON decodes into SettingsState")
+assert(!SettingsState().websiteIcons, "Lyn contacts no project website until you turn it on")
 assert(UpdateStatus.decode(#"{"state":"up_to_date","detail":null}"#) == .upToDate)
 assert(UpdateStatus.decode(#"{"state":"available","detail":"0.5.0"}"#) == .available("0.5.0"))
 assert(UpdateStatus.decode(#"{"state":"failed","detail":"Offline"}"#) == .failed("Offline"))

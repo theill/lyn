@@ -73,6 +73,9 @@ pub struct Settings {
     pub last_update_check: u64,
     /// Prefix added when sending one pane's output to another pane. Set empty for raw paste.
     pub cross_check_prefix: String,
+    /// Download a project's icon from the website its files name when the folder has none.
+    /// Off, Lyn goes online only to check for updates.
+    pub website_icons: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -95,12 +98,13 @@ impl Default for Settings {
             notification_sound: true,
             last_update_check: 0,
             cross_check_prefix: DEFAULT_CROSS_CHECK_PREFIX.into(),
+            website_icons: false,
         }
     }
 }
 impl Settings {
     /// The field names config.toml and native/Settings.swift share, in order.
-    pub const FIELDS: [&'static str; 18] = [
+    pub const FIELDS: [&'static str; 19] = [
         "font_size",
         "scrollback",
         "shell",
@@ -119,6 +123,7 @@ impl Settings {
         "notification_sound",
         "last_update_check",
         "cross_check_prefix",
+        "website_icons",
     ];
     pub fn directory() -> PathBuf {
         PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
@@ -199,6 +204,14 @@ mod tests {
                 "SettingsState has no {camel}"
             );
         }
+    }
+
+    /// The privacy policy promises it: Lyn contacts no website until you turn this on.
+    #[test]
+    fn website_icons_are_off_unless_chosen() {
+        assert!(!Settings::default().website_icons);
+        let older: Settings = toml::from_str("font_size = 13.0").unwrap();
+        assert!(!older.website_icons);
     }
 
     #[test]

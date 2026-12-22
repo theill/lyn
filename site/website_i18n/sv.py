@@ -81,8 +81,8 @@ T = {
     "private_kicker": "Integritet",
     "private_title": "Inget konto. Ingen telemetri. Inget nätverk.",
     "private_text": "Lyn gör inga egna nätverksanrop. Den frågar GitHub efter en nyare version när du väljer Sök efter "
-                    "uppdateringar, och aldrig annars. Det du skriver och det dina program skriver ut stannar mellan dig och "
-                    "dem.",
+                    "uppdateringar, och går annars bara ut på nätet om du låter den hämta symboler från dina projekts "
+                    "webbplatser. Det du skriver och det dina program skriver ut stannar mellan dig och dem.",
     "private_facts": ["Inget konto, ingen statistik, inga webbvyer",
                       "Kommandologgen finns i minnet och försvinner när panelen stängs",
                       "Skalhjälparen svarar bara en Lyn som är signerad av Lyns utvecklare",
@@ -114,7 +114,7 @@ T = {
         ("Fungerar den med Claude Code?", "Ja. Claude Code får en egen ikon i fliken och panelen, Skift-retur fungerar "
                                           "via Kittys tangentbordsprotokoll, och Lyn gör om Claudes begäran om "
                                           "uppmärksamhet till notiser i macOS."),
-        ("Vad saknas?", "Lyn är version 0.4 och beter sig som en sådan. Kitty-grafik och Sixel-bilder finns inte än, och "
+        ("Vad saknas?", "Lyn är version 0.5 och beter sig som en sådan. Kitty-grafik och Sixel-bilder finns inte än, och "
                         "höger-till-vänster och andra komplexa skriftsystem behöver arbete."),
         ("Vem gör den?", "Peter Theill, i Danmark, som sin egen vardagsterminal. Lyn är en del av Lokal, små appar som "
                          "håller dina data på din enhet."),
@@ -124,17 +124,22 @@ T = {
     "cta_text": "Gratis · Öppen källkod · Ingenting lämnar din Mac.",
     "footer_tagline": "En lugn, snabb terminal för Mac.",
     "privacy_seo_title": "Lyns integritetspolicy – inget konto, ingen telemetri",
-    "privacy_seo_description": "Lyn samlar inte in något: inget konto, ingen statistik och inga nätverksanrop utöver "
-                               "uppdateringskollen du själv startar. Det den sparar stannar på din Mac.",
+    "privacy_seo_description": "Lyn samlar inte in något: inget konto, ingen statistik och inga nätverksanrop utöver dem du själv "
+                               "ber om. Det den sparar stannar på din Mac.",
     "privacy_title": "Integritetspolicy",
     "privacy_lead": "Kort sagt: Lyn samlar inte in något om dig. Den har inget konto, ingen telemetri och ingen egen "
                     "server.",
     "privacy_body": [
         ("Vad Lyn skickar över nätverket", [
-            "Ingenting på egen hand. När du väljer Lyn › Sök efter uppdateringar… frågar Lyn GitHub efter den senaste "
-            "versionen och hämtar den från GitHub när du säger ok. Det är den enda anslutning Lyn gör, och GitHubs "
-            "<a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
-            "integritetspolicy</a> gäller för den.",
+            "Ingenting på egen hand. När du väljer Lyn › Sök efter uppdateringar… frågar Lyn GitHub efter den "
+            "senaste versionen och hämtar den från GitHub när du säger ok. Om du inte slår på valet nedan är det "
+            "den enda anslutning Lyn gör, och GitHubs <a "
+            "href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">integritetspolicy</a>"
+            " gäller för den.",
+            "Symboler från projekts webbplatser (Inställningar › Allmänt) är av tills du slår på det. När det är "
+            "på och du öppnar en projektmapp utan symbol hämtar Lyn en från webbplatsen som anges i projektets "
+            "filer och sparar en kopia på din Mac. Webbplatsen ser din IP-adress, som vid alla besök. När du kör "
+            "en utvecklingsserver kan Lyn fråga den efter dess symbol; den förfrågan stannar på din Mac.",
             "Programmen du kör i Lyn gör sina egna anslutningar. Lyn ser, loggar eller vidarebefordrar dem inte; den "
             "ritar bara texten de skriver ut.",
         ]),

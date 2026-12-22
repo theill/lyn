@@ -4,7 +4,7 @@
 
 - Platform: Mac, macOS 12 or later, Apple Silicon and Intel (GitHub releases and Homebrew: brew install --cask theill/lyn/lyn)
 - Price: free. Open source under the MIT license, source at https://github.com/theill/lyn
-- Privacy: no account, no telemetry, no analytics. The only network request is the update check the user starts from the Lyn menu, which asks GitHub for the newest release.
+- Privacy: no account, no telemetry, no analytics. By default the only network request is the update check the user starts from the Lyn menu, which asks GitHub for the newest release. An optional setting, off by default, downloads icons from the websites of the user's own projects.
 - Built with: Rust, a Metal renderer, native macOS windows and a real PTY. Shells run in a small helper (lyn-host), so they survive quitting, crashing or updating Lyn.
 - Website languages: English, Danish, Japanese, German, French, Spanish, Korean, Italian, Dutch, Swedish, Norwegian Bokmål, Brazilian Portuguese
 - Full text of every page: https://lyn.theill.com/llms-full.txt

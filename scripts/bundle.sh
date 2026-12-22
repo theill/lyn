@@ -42,8 +42,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>Lyn</string>
 <key>CFBundleDisplayName</key><string>Lyn</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.4.2</string>
-<key>CFBundleVersion</key><string>21</string>
+<key>CFBundleShortVersionString</key><string>0.5.0</string>
+<key>CFBundleVersion</key><string>22</string>
 <key>CFBundleIconFile</key><string>Lyn</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>da</string><string>ja</string><string>de</string><string>fr</string><string>es</string><string>ko</string><string>it</string><string>nl</string><string>sv</string><string>nb</string><string>pt-BR</string></array>

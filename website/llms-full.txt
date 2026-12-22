@@ -11,7 +11,7 @@ A quiet, quick terminal.
 
 Lyn keeps the window calm and puts what runs in it first. Every tab and pane shows the real icon of its program, your shells keep running when Lyn quits, and nothing leaves your Mac. Lyn is Danish for lightning.
 
-[Download for MacFree · version 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [View the sourceMIT licensed, on GitHub](https://github.com/theill/lyn)
+[Download for MacFree · version 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [View the sourceMIT licensed, on GitHub](https://github.com/theill/lyn)
 
 Or with Homebrew
 
@@ -119,7 +119,7 @@ Privacy
 
 ## No account. No telemetry. No network.
 
-Lyn makes no network requests of its own. It asks GitHub for a newer version when you choose Check for Updates, and at no other time. What you type and what your programs print stays between you and them.
+Lyn makes no network requests of its own. It asks GitHub for a newer version when you choose Check for Updates, and at no other time, unless you let it fetch icons from your projects' websites. What you type and what your programs print stays between you and them.
 
 [Read the privacy policy →](https://lyn.theill.com/privacy)
 
@@ -167,7 +167,7 @@ Yes. Claude Code gets its own icon in the tab and pane, Shift-Return works throu
 
 What's missing?
 
-Lyn is version 0.4 and behaves like one. Kitty graphics and Sixel images aren't there yet, and right-to-left and other complex scripts need work.
+Lyn is version 0.5 and behaves like one. Kitty graphics and Sixel images aren't there yet, and right-to-left and other complex scripts need work.
 
 Who makes it?
 
@@ -179,7 +179,7 @@ Something else? See [Support](https://lyn.theill.com/support) or open an issue o
 
 Free · Open source · Nothing leaves your Mac.
 
-[Download for MacFree · version 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [View the sourceMIT licensed, on GitHub](https://github.com/theill/lyn)
+[Download for MacFree · version 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [View the sourceMIT licensed, on GitHub](https://github.com/theill/lyn)
 
 Or with Homebrew
 
@@ -243,7 +243,9 @@ In short: Lyn collects nothing about you. It has no account, no telemetry and no
 
 ## What Lyn sends over the network
 
-Nothing by itself. When you choose Lyn › Check for Updates…, Lyn asks GitHub for the newest release and, on your OK, downloads it from GitHub. That is the only connection Lyn makes, and GitHub's [privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) applies to it.
+Nothing by itself. When you choose Lyn › Check for Updates…, Lyn asks GitHub for the newest release and, on your OK, downloads it from GitHub. Unless you turn on the option below, that is the only connection Lyn makes, and GitHub's [privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) applies to it.
+
+Icons from project websites (Settings › General) is off until you turn it on. When it's on and you open a project folder that has no icon, Lyn downloads one from the website named in the project's files and keeps a copy on your Mac. That website sees your IP address, as with any visit. When you run a development server, Lyn may ask it for its icon; that request stays on your Mac.
 
 The programs you run in Lyn make their own connections. Lyn doesn't see, log or relay them; it only draws the text they print.
 
@@ -296,7 +298,7 @@ En stille, hurtig terminal.
 
 Lyn holder vinduet roligt og sætter det, der kører i det, først. Hver fane og rude viser sit programs eget ikon, dine shells kører videre, når Lyn lukkes, og intet forlader din Mac. Og ja, den er lige så hurtig, som navnet lover.
 
-[Hent til MacGratis · version 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Se kildekodenMIT-licens, på GitHub](https://github.com/theill/lyn)
+[Hent til MacGratis · version 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Se kildekodenMIT-licens, på GitHub](https://github.com/theill/lyn)
 
 Eller med Homebrew
 
@@ -404,7 +406,7 @@ Privatliv
 
 ## Ingen konto. Ingen telemetri. Intet netværk.
 
-Lyn laver ingen netværkskald af sig selv. Den spørger GitHub om en nyere version, når du vælger Søg efter opdateringer, og ellers aldrig. Det, du skriver, og det, dine programmer udskriver, bliver mellem dig og dem.
+Lyn laver ingen netværkskald af sig selv. Den spørger GitHub om en nyere version, når du vælger Søg efter opdateringer, og går ellers kun på nettet, hvis du lader den hente ikoner fra dine projekters websteder. Det, du skriver, og det, dine programmer udskriver, bliver mellem dig og dem.
 
 [Læs privatlivspolitikken →](https://lyn.theill.com/da/privacy)
 
@@ -452,7 +454,7 @@ Ja. Claude Code får sit eget ikon i fanen og ruden, Shift-Retur virker gennem K
 
 Hvad mangler?
 
-Lyn er version 0.4 og opfører sig som det. Kitty-grafik og Sixel-billeder er der ikke endnu, og højre-mod-venstre og andre komplekse skriftsystemer kræver arbejde.
+Lyn er version 0.5 og opfører sig som det. Kitty-grafik og Sixel-billeder er der ikke endnu, og højre-mod-venstre og andre komplekse skriftsystemer kræver arbejde.
 
 Hvem laver den?
 
@@ -464,7 +466,7 @@ Noget andet? Se [Support](https://lyn.theill.com/da/support), eller opret et iss
 
 Gratis · Åben kildekode · Intet forlader din Mac.
 
-[Hent til MacGratis · version 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Se kildekodenMIT-licens, på GitHub](https://github.com/theill/lyn)
+[Hent til MacGratis · version 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Se kildekodenMIT-licens, på GitHub](https://github.com/theill/lyn)
 
 Eller med Homebrew
 
@@ -528,7 +530,9 @@ Kort sagt: Lyn indsamler intet om dig. Den har ingen konto, ingen telemetri og i
 
 ## Det, Lyn sender over netværket
 
-Intet af sig selv. Når du vælger Lyn › Søg efter opdateringer…, spørger Lyn GitHub om den nyeste udgivelse og henter den fra GitHub, når du siger ok. Det er den eneste forbindelse, Lyn opretter, og GitHubs [privatlivserklæring](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) gælder for den.
+Intet af sig selv. Når du vælger Lyn › Søg efter opdateringer…, spørger Lyn GitHub om den nyeste udgivelse og henter den fra GitHub, når du siger ok. Medmindre du slår indstillingen nedenfor til, er det den eneste forbindelse, Lyn opretter, og GitHubs [privatlivserklæring](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) gælder for den.
+
+Ikoner fra projekters websteder (Indstillinger › Generelt) er slået fra, indtil du slår det til. Når det er slået til, og du åbner en projektmappe uden ikon, henter Lyn et fra det websted, projektets filer nævner, og gemmer en kopi på din Mac. Webstedet ser din IP-adresse, som ved ethvert besøg. Når du kører en udviklingsserver, kan Lyn spørge den om dens ikon; det kald bliver på din Mac.
 
 De programmer, du kører i Lyn, opretter deres egne forbindelser. Lyn ser, logger eller videresender dem ikke; den tegner kun den tekst, de udskriver.
 
@@ -581,7 +585,7 @@ Mac用 · オープンソース
 
 Lynはウインドウを落ち着いたまま保ち、その中で動くものを主役にします。タブとペインにはそれぞれのプログラムの本物のアイコンが表示され、Lynを終了してもシェルは動き続け、Macの外には何も送られません。Lynはデンマーク語で「稲妻」という意味です。
 
-[Mac版をダウンロード無料 · バージョン0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [ソースコードを見るMITライセンス、GitHubで公開](https://github.com/theill/lyn)
+[Mac版をダウンロード無料 · バージョン0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [ソースコードを見るMITライセンス、GitHubで公開](https://github.com/theill/lyn)
 
 またはHomebrewで
 
@@ -689,7 +693,7 @@ LynはMacに合わせてライトとダークを切り替えるか、選んだ�
 
 ## アカウントなし。テレメトリなし。通信なし。
 
-Lynは自分からネットワークに接続しません。GitHubに新しいバージョンを問い合わせるのは、「アップデートを確認」を選んだときだけです。入力した内容も、プログラムが出力した内容も、あなたとプログラムのあいだにとどまります。
+Lynは自分からネットワークに接続しません。GitHubに新しいバージョンを問い合わせるのは、「アップデートを確認」を選んだときだけです。プロジェクトのWebサイトからアイコンをダウンロードするのも、あなたがオンにした場合だけです。入力した内容も、プログラムが出力した内容も、あなたとプログラムのあいだにとどまります。
 
 [プライバシーポリシーを読む →](https://lyn.theill.com/ja/privacy)
 
@@ -737,7 +741,7 @@ Claude Codeで使えますか？
 
 まだできないことは？
 
-Lynはバージョン0.4で、その段階なりの完成度です。KittyグラフィックスとSixel画像にはまだ対応しておらず、右から左に書く文字やそのほかの複雑な文字体系には改善が必要です。
+Lynはバージョン0.5で、その段階なりの完成度です。KittyグラフィックスとSixel画像にはまだ対応しておらず、右から左に書く文字やそのほかの複雑な文字体系には改善が必要です。
 
 誰が作っていますか？
 
@@ -749,7 +753,7 @@ Lynはバージョン0.4で、その段階なりの完成度です。Kittyグラ
 
 無料 · オープンソース · Macの外には何も送りません。
 
-[Mac版をダウンロード無料 · バージョン0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [ソースコードを見るMITライセンス、GitHubで公開](https://github.com/theill/lyn)
+[Mac版をダウンロード無料 · バージョン0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [ソースコードを見るMITライセンス、GitHubで公開](https://github.com/theill/lyn)
 
 またはHomebrewで
 
@@ -772,7 +776,7 @@ Ein ruhiges, schnelles Terminal.
 
 Lyn hält das Fenster ruhig und stellt nach vorn, was darin läuft. Jeder Tab und jeder Bereich zeigt das echte Icon seines Programms, deine Shells laufen weiter, wenn Lyn sich beendet, und nichts verlässt deinen Mac. Lyn ist Dänisch für Blitz.
 
-[Für den Mac ladenKostenlos · Version 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Quellcode ansehenMIT-Lizenz, auf GitHub](https://github.com/theill/lyn)
+[Für den Mac ladenKostenlos · Version 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Quellcode ansehenMIT-Lizenz, auf GitHub](https://github.com/theill/lyn)
 
 Oder mit Homebrew
 
@@ -880,7 +884,7 @@ Datenschutz
 
 ## Kein Konto. Keine Telemetrie. Kein Netzwerk.
 
-Lyn stellt von sich aus keine Netzwerkanfragen. Es fragt GitHub nach einer neueren Version, wenn du „Nach Updates suchen“ wählst, und sonst nie. Was du tippst und was deine Programme ausgeben, bleibt zwischen dir und ihnen.
+Lyn stellt von sich aus keine Netzwerkanfragen. Es fragt GitHub nach einer neueren Version, wenn du „Nach Updates suchen“ wählst, und geht sonst nur online, wenn du es Symbole von den Websites deiner Projekte laden lässt. Was du tippst und was deine Programme ausgeben, bleibt zwischen dir und ihnen.
 
 [Datenschutzerklärung lesen →](https://lyn.theill.com/de/privacy)
 
@@ -928,7 +932,7 @@ Ja. Claude Code bekommt sein eigenes Icon im Tab und im Bereich, Shift-Return fu
 
 Was fehlt noch?
 
-Lyn ist Version 0.4 und verhält sich auch so. Kitty-Grafiken und Sixel-Bilder gibt es noch nicht, und Rechts-nach-links- und andere komplexe Schriften brauchen noch Arbeit.
+Lyn ist Version 0.5 und verhält sich auch so. Kitty-Grafiken und Sixel-Bilder gibt es noch nicht, und Rechts-nach-links- und andere komplexe Schriften brauchen noch Arbeit.
 
 Wer macht es?
 
@@ -940,7 +944,7 @@ Noch etwas? Sieh unter [Support](https://lyn.theill.com/de/support) nach oder er
 
 Kostenlos · Open Source · Nichts verlässt deinen Mac.
 
-[Für den Mac ladenKostenlos · Version 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Quellcode ansehenMIT-Lizenz, auf GitHub](https://github.com/theill/lyn)
+[Für den Mac ladenKostenlos · Version 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Quellcode ansehenMIT-Lizenz, auf GitHub](https://github.com/theill/lyn)
 
 Oder mit Homebrew
 
@@ -963,7 +967,7 @@ Un terminal calme et rapide.
 
 Lyn garde la fenêtre calme et met en avant ce qui s’y exécute. Chaque onglet et chaque volet affiche la vraie icône de son programme, vos shells continuent de tourner quand Lyn quitte, et rien ne quitte votre Mac. Lyn signifie « éclair » en danois.
 
-[Télécharger pour MacGratuit · version 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Voir le code sourceLicence MIT, sur GitHub](https://github.com/theill/lyn)
+[Télécharger pour MacGratuit · version 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Voir le code sourceLicence MIT, sur GitHub](https://github.com/theill/lyn)
 
 Ou avec Homebrew
 
@@ -1071,7 +1075,7 @@ Confidentialité
 
 ## Pas de compte. Pas de télémétrie. Pas de réseau.
 
-Lyn ne fait aucune requête réseau de lui-même. Il demande à GitHub s’il existe une version plus récente quand vous choisissez « Rechercher les mises à jour », et à aucun autre moment. Ce que vous tapez et ce qu’affichent vos programmes reste entre vous et eux.
+Lyn ne fait aucune requête réseau de lui-même. Il demande à GitHub s’il existe une version plus récente quand vous choisissez « Rechercher les mises à jour », et à aucun autre moment, sauf si vous l’autorisez à télécharger les icônes des sites web de vos projets. Ce que vous tapez et ce qu’affichent vos programmes reste entre vous et eux.
 
 [Lire la politique de confidentialité →](https://lyn.theill.com/fr/privacy)
 
@@ -1119,7 +1123,7 @@ Oui. Claude Code a sa propre icône dans l’onglet et le volet, Maj-Retour fonc
 
 Qu’est-ce qui manque ?
 
-Lyn en est à la version 0.4 et se comporte comme tel. Les graphismes Kitty et les images Sixel ne sont pas encore là, et l’écriture de droite à gauche comme les autres écritures complexes demandent encore du travail.
+Lyn en est à la version 0.5 et se comporte comme tel. Les graphismes Kitty et les images Sixel ne sont pas encore là, et l’écriture de droite à gauche comme les autres écritures complexes demandent encore du travail.
 
 Qui le fait ?
 
@@ -1131,7 +1135,7 @@ Autre chose ? Consultez la page [Assistance](https://lyn.theill.com/fr/support) 
 
 Gratuit · Open source · Rien ne quitte votre Mac.
 
-[Télécharger pour MacGratuit · version 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Voir le code sourceLicence MIT, sur GitHub](https://github.com/theill/lyn)
+[Télécharger pour MacGratuit · version 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Voir le code sourceLicence MIT, sur GitHub](https://github.com/theill/lyn)
 
 Ou avec Homebrew
 
@@ -1154,7 +1158,7 @@ Un terminal tranquilo y rápido.
 
 Lyn mantiene la ventana en calma y pone delante lo que se ejecuta en ella. Cada pestaña y cada panel muestran el icono real de su programa, tus shells siguen funcionando cuando cierras Lyn y nada sale de tu Mac. Lyn significa «relámpago» en danés.
 
-[Descargar para MacGratis · versión 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Ver el código fuenteLicencia MIT, en GitHub](https://github.com/theill/lyn)
+[Descargar para MacGratis · versión 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Ver el código fuenteLicencia MIT, en GitHub](https://github.com/theill/lyn)
 
 O con Homebrew
 
@@ -1262,7 +1266,7 @@ Privacidad
 
 ## Sin cuenta. Sin telemetría. Sin red.
 
-Lyn no hace peticiones de red por su cuenta. Pregunta a GitHub si hay una versión nueva cuando eliges Buscar actualizaciones, y en ningún otro momento. Lo que escribes y lo que imprimen tus programas queda entre tú y ellos.
+Lyn no hace peticiones de red por su cuenta. Pregunta a GitHub si hay una versión nueva cuando eliges Buscar actualizaciones, y en ningún otro momento, salvo que le permitas descargar iconos de los sitios web de tus proyectos. Lo que escribes y lo que imprimen tus programas queda entre tú y ellos.
 
 [Leer la política de privacidad →](https://lyn.theill.com/es/privacy)
 
@@ -1310,7 +1314,7 @@ Sí. Claude Code tiene su propio icono en la pestaña y en el panel, Mayúsculas
 
 ¿Qué le falta?
 
-Lyn está en la versión 0.4 y se comporta como tal. Todavía no hay gráficos de Kitty ni imágenes Sixel, y la escritura de derecha a izquierda y otros sistemas de escritura complejos necesitan trabajo.
+Lyn está en la versión 0.5 y se comporta como tal. Todavía no hay gráficos de Kitty ni imágenes Sixel, y la escritura de derecha a izquierda y otros sistemas de escritura complejos necesitan trabajo.
 
 ¿Quién lo hace?
 
@@ -1322,7 +1326,7 @@ Peter Theill, en Dinamarca, como su propio terminal de cada día. Lyn forma part
 
 Gratis · Código abierto · Nada sale de tu Mac.
 
-[Descargar para MacGratis · versión 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Ver el código fuenteLicencia MIT, en GitHub](https://github.com/theill/lyn)
+[Descargar para MacGratis · versión 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Ver el código fuenteLicencia MIT, en GitHub](https://github.com/theill/lyn)
 
 O con Homebrew
 
@@ -1345,7 +1349,7 @@ Mac용 · 오픈 소스
 
 Lyn은 윈도우를 차분하게 유지하고, 그 안에서 실행되는 것을 앞에 둡니다. 모든 탭과 창에 그 프로그램의 실제 아이콘이 표시되고, Lyn을 종료해도 셸은 계속 실행되며, Mac 밖으로 나가는 것은 없습니다. Lyn은 덴마크어로 ‘번개’라는 뜻입니다.
 
-[Mac용 다운로드무료 · 버전 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [소스 코드 보기MIT 라이선스, GitHub에 공개](https://github.com/theill/lyn)
+[Mac용 다운로드무료 · 버전 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [소스 코드 보기MIT 라이선스, GitHub에 공개](https://github.com/theill/lyn)
 
 또는 Homebrew로
 
@@ -1453,7 +1457,7 @@ Lyn은 Mac에 맞춰 라이트와 다크를 오가거나, 직접 고른 쪽에 �
 
 ## 계정 없음. 텔레메트리 없음. 네트워크 없음.
 
-Lyn은 스스로 네트워크 요청을 보내지 않습니다. GitHub에 새 버전을 묻는 것은 ‘업데이트 확인’을 선택했을 때뿐입니다. 입력하는 내용과 프로그램이 출력하는 내용은 여러분과 프로그램 사이에만 머뭅니다.
+Lyn은 스스로 네트워크 요청을 보내지 않습니다. GitHub에 새 버전을 묻는 것은 ‘업데이트 확인’을 선택했을 때뿐입니다. 프로젝트 웹사이트에서 아이콘을 다운로드하는 것도 직접 켰을 때뿐입니다. 입력하는 내용과 프로그램이 출력하는 내용은 여러분과 프로그램 사이에만 머뭅니다.
 
 [개인정보 처리방침 읽기 →](https://lyn.theill.com/ko/privacy)
 
@@ -1501,7 +1505,7 @@ Claude Code와 함께 쓸 수 있나요?
 
 아직 없는 기능은 무엇인가요?
 
-Lyn은 버전 0.4이고, 딱 그 정도의 완성도입니다. Kitty 그래픽과 Sixel 이미지는 아직 지원하지 않으며, 오른쪽에서 왼쪽으로 쓰는 문자와 그 밖의 복잡한 문자 체계는 개선이 필요합니다.
+Lyn은 버전 0.5이고, 딱 그 정도의 완성도입니다. Kitty 그래픽과 Sixel 이미지는 아직 지원하지 않으며, 오른쪽에서 왼쪽으로 쓰는 문자와 그 밖의 복잡한 문자 체계는 개선이 필요합니다.
 
 누가 만드나요?
 
@@ -1513,7 +1517,7 @@ Lyn은 버전 0.4이고, 딱 그 정도의 완성도입니다. Kitty 그래픽�
 
 무료 · 오픈 소스 · Mac 밖으로 나가는 것은 없습니다.
 
-[Mac용 다운로드무료 · 버전 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [소스 코드 보기MIT 라이선스, GitHub에 공개](https://github.com/theill/lyn)
+[Mac용 다운로드무료 · 버전 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [소스 코드 보기MIT 라이선스, GitHub에 공개](https://github.com/theill/lyn)
 
 또는 Homebrew로
 
@@ -1536,7 +1540,7 @@ Un terminale tranquillo e veloce.
 
 Lyn tiene la finestra calma e mette al primo posto ciò che ci gira dentro. Ogni scheda e ogni pannello mostrano l’icona vera del suo programma, le tue shell continuano a girare quando chiudi Lyn e nulla lascia il tuo Mac. In danese Lyn vuol dire «fulmine».
 
-[Scarica per MacGratis · versione 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Vedi il codice sorgenteLicenza MIT, su GitHub](https://github.com/theill/lyn)
+[Scarica per MacGratis · versione 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Vedi il codice sorgenteLicenza MIT, su GitHub](https://github.com/theill/lyn)
 
 Oppure con Homebrew
 
@@ -1644,7 +1648,7 @@ Privacy
 
 ## Niente account. Niente telemetria. Niente rete.
 
-Lyn non fa richieste di rete di sua iniziativa. Chiede a GitHub se c’è una versione nuova quando scegli Controlla aggiornamenti, e in nessun altro momento. Ciò che scrivi e ciò che i tuoi programmi stampano resta tra te e loro.
+Lyn non fa richieste di rete di sua iniziativa. Chiede a GitHub se c’è una versione nuova quando scegli Controlla aggiornamenti, e in nessun altro momento, a meno che tu non gli permetta di scaricare le icone dai siti web dei tuoi progetti. Ciò che scrivi e ciò che i tuoi programmi stampano resta tra te e loro.
 
 [Leggi l’informativa sulla privacy →](https://lyn.theill.com/it/privacy)
 
@@ -1692,7 +1696,7 @@ Sì. Claude Code ha la sua icona nella scheda e nel pannello, Maiuscole-A capo f
 
 Cosa manca?
 
-Lyn è alla versione 0.4 e si comporta come tale. La grafica Kitty e le immagini Sixel non ci sono ancora, e la scrittura da destra a sinistra e gli altri sistemi di scrittura complessi vanno ancora migliorati.
+Lyn è alla versione 0.5 e si comporta come tale. La grafica Kitty e le immagini Sixel non ci sono ancora, e la scrittura da destra a sinistra e gli altri sistemi di scrittura complessi vanno ancora migliorati.
 
 Chi lo fa?
 
@@ -1704,7 +1708,7 @@ Qualcos’altro? Vedi [Supporto](https://lyn.theill.com/it/support) o apri una i
 
 Gratis · Open source · Nulla lascia il tuo Mac.
 
-[Scarica per MacGratis · versione 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Vedi il codice sorgenteLicenza MIT, su GitHub](https://github.com/theill/lyn)
+[Scarica per MacGratis · versione 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Vedi il codice sorgenteLicenza MIT, su GitHub](https://github.com/theill/lyn)
 
 Oppure con Homebrew
 
@@ -1727,7 +1731,7 @@ Een rustige, snelle terminal.
 
 Lyn houdt het venster rustig en zet voorop wat erin draait. Elk tabblad en elk paneel toont het echte icoon van zijn programma, je shells blijven draaien als Lyn stopt, en niets verlaat je Mac. Lyn is Deens voor bliksem.
 
-[Download voor de MacGratis · versie 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Bekijk de broncodeMIT-licentie, op GitHub](https://github.com/theill/lyn)
+[Download voor de MacGratis · versie 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Bekijk de broncodeMIT-licentie, op GitHub](https://github.com/theill/lyn)
 
 Of met Homebrew
 
@@ -1835,7 +1839,7 @@ Privacy
 
 ## Geen account. Geen telemetrie. Geen netwerk.
 
-Lyn doet uit zichzelf geen netwerkverzoeken. Het vraagt GitHub om een nieuwere versie als je ‘Zoek naar updates’ kiest, en verder nooit. Wat je typt en wat je programma’s laten zien, blijft tussen jou en hen.
+Lyn doet uit zichzelf geen netwerkverzoeken. Het vraagt GitHub om een nieuwere versie als je ‘Zoek naar updates’ kiest, en gaat verder alleen online als je het symbolen van je projectwebsites laat ophalen. Wat je typt en wat je programma’s laten zien, blijft tussen jou en hen.
 
 [Lees het privacybeleid →](https://lyn.theill.com/nl/privacy)
 
@@ -1883,7 +1887,7 @@ Ja. Claude Code krijgt zijn eigen icoon in het tabblad en het paneel, Shift-Retu
 
 Wat ontbreekt er nog?
 
-Lyn is versie 0.4 en gedraagt zich ook zo. Kitty-graphics en Sixel-afbeeldingen zitten er nog niet in, en schrift van rechts naar links en andere complexe schriften hebben nog werk nodig.
+Lyn is versie 0.5 en gedraagt zich ook zo. Kitty-graphics en Sixel-afbeeldingen zitten er nog niet in, en schrift van rechts naar links en andere complexe schriften hebben nog werk nodig.
 
 Wie maakt het?
 
@@ -1895,7 +1899,7 @@ Iets anders? Kijk bij [Support](https://lyn.theill.com/nl/support) of open een i
 
 Gratis · Open source · Niets verlaat je Mac.
 
-[Download voor de MacGratis · versie 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Bekijk de broncodeMIT-licentie, op GitHub](https://github.com/theill/lyn)
+[Download voor de MacGratis · versie 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Bekijk de broncodeMIT-licentie, op GitHub](https://github.com/theill/lyn)
 
 Of met Homebrew
 
@@ -1918,7 +1922,7 @@ En lugn, snabb terminal.
 
 Lyn håller fönstret lugnt och sätter det som körs i det först. Varje flik och panel visar sitt programs egen ikon, dina skal fortsätter att köras när Lyn avslutas, och ingenting lämnar din Mac. Lyn är danska och betyder blixt.
 
-[Hämta för MacGratis · version 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Visa källkodenMIT-licens, på GitHub](https://github.com/theill/lyn)
+[Hämta för MacGratis · version 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Visa källkodenMIT-licens, på GitHub](https://github.com/theill/lyn)
 
 Eller med Homebrew
 
@@ -2026,7 +2030,7 @@ Integritet
 
 ## Inget konto. Ingen telemetri. Inget nätverk.
 
-Lyn gör inga egna nätverksanrop. Den frågar GitHub efter en nyare version när du väljer Sök efter uppdateringar, och aldrig annars. Det du skriver och det dina program skriver ut stannar mellan dig och dem.
+Lyn gör inga egna nätverksanrop. Den frågar GitHub efter en nyare version när du väljer Sök efter uppdateringar, och går annars bara ut på nätet om du låter den hämta symboler från dina projekts webbplatser. Det du skriver och det dina program skriver ut stannar mellan dig och dem.
 
 [Läs integritetspolicyn →](https://lyn.theill.com/sv/privacy)
 
@@ -2074,7 +2078,7 @@ Ja. Claude Code får en egen ikon i fliken och panelen, Skift-retur fungerar via
 
 Vad saknas?
 
-Lyn är version 0.4 och beter sig som en sådan. Kitty-grafik och Sixel-bilder finns inte än, och höger-till-vänster och andra komplexa skriftsystem behöver arbete.
+Lyn är version 0.5 och beter sig som en sådan. Kitty-grafik och Sixel-bilder finns inte än, och höger-till-vänster och andra komplexa skriftsystem behöver arbete.
 
 Vem gör den?
 
@@ -2086,7 +2090,7 @@ Något annat? Se [Support](https://lyn.theill.com/sv/support) eller öppna ett i
 
 Gratis · Öppen källkod · Ingenting lämnar din Mac.
 
-[Hämta för MacGratis · version 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Visa källkodenMIT-licens, på GitHub](https://github.com/theill/lyn)
+[Hämta för MacGratis · version 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Visa källkodenMIT-licens, på GitHub](https://github.com/theill/lyn)
 
 Eller med Homebrew
 
@@ -2109,7 +2113,7 @@ En rolig, rask terminal.
 
 Lyn holder vinduet rolig og setter det som kjører i det, først. Hver fane og hvert panel viser programmets eget ikon, skallene dine fortsetter å kjøre når Lyn avsluttes, og ingenting forlater Macen. Lyn betyr det samme på dansk som på norsk.
 
-[Last ned for MacGratis · versjon 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Se kildekodenMIT-lisens, på GitHub](https://github.com/theill/lyn)
+[Last ned for MacGratis · versjon 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Se kildekodenMIT-lisens, på GitHub](https://github.com/theill/lyn)
 
 Eller med Homebrew
 
@@ -2217,7 +2221,7 @@ Personvern
 
 ## Ingen konto. Ingen telemetri. Intet nettverk.
 
-Lyn gjør ingen nettverkskall på egen hånd. Den spør GitHub om en nyere versjon når du velger Se etter oppdateringer, og ellers aldri. Det du skriver, og det programmene dine skriver ut, blir mellom deg og dem.
+Lyn gjør ingen nettverkskall på egen hånd. Den spør GitHub om en nyere versjon når du velger Se etter oppdateringer, og går ellers bare på nettet hvis du lar den hente symboler fra nettstedene til prosjektene dine. Det du skriver, og det programmene dine skriver ut, blir mellom deg og dem.
 
 [Les personvernerklæringen →](https://lyn.theill.com/nb/privacy)
 
@@ -2265,7 +2269,7 @@ Ja. Claude Code får sitt eget ikon i fanen og panelet, Skift-Retur virker gjenn
 
 Hva mangler?
 
-Lyn er versjon 0.4 og oppfører seg deretter. Kitty-grafikk og Sixel-bilder er ikke på plass ennå, og høyre-til-venstre og andre komplekse skriftsystemer trenger arbeid.
+Lyn er versjon 0.5 og oppfører seg deretter. Kitty-grafikk og Sixel-bilder er ikke på plass ennå, og høyre-til-venstre og andre komplekse skriftsystemer trenger arbeid.
 
 Hvem lager den?
 
@@ -2277,7 +2281,7 @@ Noe annet? Se [Støtte](https://lyn.theill.com/nb/support), eller opprett en sak
 
 Gratis · Åpen kildekode · Ingenting forlater Macen.
 
-[Last ned for MacGratis · versjon 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Se kildekodenMIT-lisens, på GitHub](https://github.com/theill/lyn)
+[Last ned for MacGratis · versjon 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Se kildekodenMIT-lisens, på GitHub](https://github.com/theill/lyn)
 
 Eller med Homebrew
 
@@ -2300,7 +2304,7 @@ Um terminal tranquilo e rápido.
 
 O Lyn mantém a janela calma e coloca em primeiro lugar o que roda nela. Cada aba e cada painel mostram o ícone real do seu programa, seus shells continuam rodando quando você encerra o Lyn e nada sai do seu Mac. Lyn quer dizer “relâmpago” em dinamarquês.
 
-[Baixar para MacGrátis · versão 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Ver o código-fonteLicença MIT, no GitHub](https://github.com/theill/lyn)
+[Baixar para MacGrátis · versão 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Ver o código-fonteLicença MIT, no GitHub](https://github.com/theill/lyn)
 
 Ou com o Homebrew
 
@@ -2408,7 +2412,7 @@ Privacidade
 
 ## Sem conta. Sem telemetria. Sem rede.
 
-O Lyn não faz requisições de rede por conta própria. Ele pergunta ao GitHub por uma versão mais nova quando você escolhe Buscar Atualizações, e em nenhum outro momento. O que você digita e o que seus programas imprimem fica entre você e eles.
+O Lyn não faz requisições de rede por conta própria. Ele pergunta ao GitHub por uma versão mais nova quando você escolhe Buscar Atualizações, e em nenhum outro momento, a menos que você permita baixar ícones dos sites dos seus projetos. O que você digita e o que seus programas imprimem fica entre você e eles.
 
 [Ler a política de privacidade →](https://lyn.theill.com/pt/privacy)
 
@@ -2456,7 +2460,7 @@ Sim. O Claude Code ganha seu próprio ícone na aba e no painel, Shift-Return fu
 
 O que está faltando?
 
-O Lyn está na versão 0.4 e se comporta como tal. Gráficos do Kitty e imagens Sixel ainda não existem, e a escrita da direita para a esquerda e outros sistemas de escrita complexos ainda precisam de trabalho.
+O Lyn está na versão 0.5 e se comporta como tal. Gráficos do Kitty e imagens Sixel ainda não existem, e a escrita da direita para a esquerda e outros sistemas de escrita complexos ainda precisam de trabalho.
 
 Quem faz o Lyn?
 
@@ -2468,7 +2472,7 @@ Outra dúvida? Veja [Suporte](https://lyn.theill.com/pt/support) ou abra uma iss
 
 Grátis · Código aberto · Nada sai do seu Mac.
 
-[Baixar para MacGrátis · versão 0.4.2](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Ver o código-fonteLicença MIT, no GitHub](https://github.com/theill/lyn)
+[Baixar para MacGrátis · versão 0.5.0](https://github.com/theill/lyn/releases/latest/download/Lyn-macOS.zip) [Ver o código-fonteLicença MIT, no GitHub](https://github.com/theill/lyn)
 
 Ou com o Homebrew
 
@@ -2919,7 +2923,9 @@ Language: Japanese
 
 ## Lynがネットワークに送るもの
 
-Lynが自分から送るものはありません。「Lyn › アップデートを確認…」を選ぶと、LynはGitHubに最新のリリースを問い合わせ、あなたがOKするとGitHubからダウンロードします。Lynが行う接続はこれだけで、GitHubの[プライバシーステートメント](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)が適用されます。
+Lynが自分から送るものはありません。「Lyn › アップデートを確認…」を選ぶと、LynはGitHubに最新のリリースを問い合わせ、あなたがOKするとGitHubからダウンロードします。下記の設定をオンにしないかぎり、Lynが行う接続はこれだけで、GitHubの[プライバシーステートメント](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)が適用されます。
+
+「プロジェクトのWebサイトのアイコン」（設定 › 一般）は、あなたがオンにするまでオフです。オンにすると、アイコンのないプロジェクトのフォルダを開いたとき、Lynはプロジェクトのファイルに書かれたWebサイトからアイコンをダウンロードし、コピーをMacに保存します。そのWebサイトには、通常のアクセスと同じようにあなたのIPアドレスが伝わります。開発サーバを実行しているときは、Lynがそのサーバにアイコンを問い合わせることがありますが、この通信はMacの外に出ません。
 
 Lynで実行するプログラムは、それぞれ独自に接続します。Lynはその接続を見ることも、記録することも、中継することもありません。プログラムが出力したテキストを描画するだけです。
 
@@ -2970,7 +2976,9 @@ Kurz gesagt: Lyn sammelt nichts über dich. Es hat kein Konto, keine Telemetrie 
 
 ## Was Lyn über das Netzwerk sendet
 
-Von sich aus nichts. Wenn du Lyn › Nach Updates suchen … wählst, fragt Lyn GitHub nach der neuesten Version und lädt sie nach deinem OK von GitHub. Das ist die einzige Verbindung, die Lyn herstellt, und dafür gilt die [Datenschutzerklärung](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) von GitHub.
+Von sich aus nichts. Wenn du Lyn › Nach Updates suchen … wählst, fragt Lyn GitHub nach der neuesten Version und lädt sie nach deinem OK von GitHub. Solange du die Option unten nicht einschaltest, ist das die einzige Verbindung, die Lyn herstellt, und dafür gilt die [Datenschutzerklärung](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) von GitHub.
+
+„Symbole von Projekt-Websites“ (Einstellungen › Allgemein) ist aus, bis du es einschaltest. Ist es an und du öffnest einen Projektordner ohne Symbol, lädt Lyn eines von der Website, die in den Projektdateien steht, und behält eine Kopie auf deinem Mac. Diese Website sieht deine IP-Adresse, wie bei jedem Besuch. Wenn du einen Entwicklungsserver startest, fragt Lyn ihn eventuell nach seinem Symbol; diese Anfrage bleibt auf deinem Mac.
 
 Die Programme, die du in Lyn ausführst, bauen ihre eigenen Verbindungen auf. Lyn sieht sie nicht, protokolliert sie nicht und leitet sie nicht weiter; es zeichnet nur den Text, den sie ausgeben.
 
@@ -3021,7 +3029,9 @@ En bref : Lyn ne collecte rien sur vous. Il n’a ni compte, ni télémétrie, n
 
 ## Ce que Lyn envoie sur le réseau
 
-Rien de lui-même. Quand vous choisissez Lyn › Rechercher les mises à jour…, Lyn demande à GitHub la dernière version et, avec votre accord, la télécharge depuis GitHub. C’est la seule connexion que Lyn établit, et la [déclaration de confidentialité](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) de GitHub s’y applique.
+Rien de lui-même. Quand vous choisissez Lyn › Rechercher les mises à jour…, Lyn demande à GitHub la dernière version et, avec votre accord, la télécharge depuis GitHub. Si vous n’activez pas l’option ci-dessous, c’est la seule connexion que Lyn établit, et la [déclaration de confidentialité](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) de GitHub s’y applique.
+
+« Icônes des sites web de projets » (Réglages › Général) est désactivé tant que vous ne l’activez pas. S’il est activé et que vous ouvrez un dossier de projet sans icône, Lyn en télécharge une depuis le site web indiqué dans les fichiers du projet et en garde une copie sur votre Mac. Ce site voit votre adresse IP, comme lors de toute visite. Quand vous lancez un serveur de développement, Lyn peut lui demander son icône ; cette requête reste sur votre Mac.
 
 Les programmes que vous lancez dans Lyn établissent leurs propres connexions. Lyn ne les voit pas, ne les enregistre pas et ne les relaie pas ; il dessine seulement le texte qu’ils affichent.
 
@@ -3072,7 +3082,9 @@ En resumen: Lyn no recoge nada sobre ti. No tiene cuenta, ni telemetría, ni ser
 
 ## Lo que Lyn envía por la red
 
-Nada por sí mismo. Cuando eliges Lyn › Buscar actualizaciones…, Lyn pregunta a GitHub por la versión más reciente y, si das el visto bueno, la descarga de GitHub. Es la única conexión que hace Lyn, y se rige por la [declaración de privacidad](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) de GitHub.
+Nada por sí mismo. Cuando eliges Lyn › Buscar actualizaciones…, Lyn pregunta a GitHub por la versión más reciente y, si das el visto bueno, la descarga de GitHub. Si no activas la opción de abajo, es la única conexión que hace Lyn, y se rige por la [declaración de privacidad](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) de GitHub.
+
+«Iconos de los sitios web de proyectos» (Ajustes › General) está desactivado hasta que lo actives. Si está activado y abres la carpeta de un proyecto sin icono, Lyn descarga uno del sitio web que indican los archivos del proyecto y guarda una copia en tu Mac. Ese sitio ve tu dirección IP, como en cualquier visita. Cuando ejecutas un servidor de desarrollo, Lyn puede pedirle su icono; esa petición no sale de tu Mac.
 
 Los programas que ejecutas en Lyn hacen sus propias conexiones. Lyn no las ve, no las registra ni las retransmite; solo dibuja el texto que imprimen.
 
@@ -3123,7 +3135,9 @@ Language: Korean
 
 ## Lyn이 네트워크로 보내는 것
 
-스스로 보내는 것은 없습니다. Lyn › 업데이트 확인…을 선택하면 Lyn은 GitHub에 최신 릴리스를 묻고, 여러분이 확인하면 GitHub에서 내려받습니다. Lyn이 맺는 연결은 이것뿐이며, 여기에는 GitHub의 [개인정보 처리방침](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)이 적용됩니다.
+스스로 보내는 것은 없습니다. Lyn › 업데이트 확인…을 선택하면 Lyn은 GitHub에 최신 릴리스를 묻고, 여러분이 확인하면 GitHub에서 내려받습니다. 아래 설정을 켜지 않는 한 Lyn이 맺는 연결은 이것뿐이며, 여기에는 GitHub의 [개인정보 처리방침](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)이 적용됩니다.
+
+‘프로젝트 웹사이트의 아이콘’(설정 › 일반)은 직접 켜기 전까지 꺼져 있습니다. 켜져 있을 때 아이콘이 없는 프로젝트 폴더를 열면 Lyn은 프로젝트 파일에 적힌 웹사이트에서 아이콘을 다운로드하고 사본을 Mac에 보관합니다. 일반적인 방문과 마찬가지로 해당 웹사이트는 여러분의 IP 주소를 볼 수 있습니다. 개발 서버를 실행하면 Lyn이 그 서버에 아이콘을 요청할 수 있지만, 이 요청은 Mac 밖으로 나가지 않습니다.
 
 Lyn에서 실행하는 프로그램은 각자 연결을 맺습니다. Lyn은 그 연결을 보거나 기록하거나 중계하지 않고, 프로그램이 출력한 텍스트를 그릴 뿐입니다.
 
@@ -3174,7 +3188,9 @@ In breve: Lyn non raccoglie nulla su di te. Non ha account, telemetria né un se
 
 ## Cosa invia Lyn in rete
 
-Niente di sua iniziativa. Quando scegli Lyn › Controlla aggiornamenti…, Lyn chiede a GitHub la versione più recente e, se dai l’OK, la scarica da GitHub. È l’unica connessione che Lyn fa, e vale per essa l’[informativa sulla privacy](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) di GitHub.
+Niente di sua iniziativa. Quando scegli Lyn › Controlla aggiornamenti…, Lyn chiede a GitHub la versione più recente e, se dai l’OK, la scarica da GitHub. Se non attivi l’opzione qui sotto, è l’unica connessione che Lyn fa, e vale per essa l’[informativa sulla privacy](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) di GitHub.
+
+«Icone dai siti web dei progetti» (Impostazioni › Generali) è disattivato finché non lo attivi. Se è attivo e apri la cartella di un progetto senza icona, Lyn ne scarica una dal sito web indicato nei file del progetto e ne conserva una copia sul tuo Mac. Quel sito vede il tuo indirizzo IP, come in ogni visita. Quando avvii un server di sviluppo, Lyn può chiedergli la sua icona; quella richiesta resta sul tuo Mac.
 
 I programmi che esegui in Lyn fanno le proprie connessioni. Lyn non le vede, non le registra e non le inoltra; disegna solo il testo che stampano.
 
@@ -3225,7 +3241,9 @@ Kort gezegd: Lyn verzamelt niets over jou. Er is geen account, geen telemetrie e
 
 ## Wat Lyn over het netwerk verstuurt
 
-Uit zichzelf niets. Als je Lyn › Zoek naar updates… kiest, vraagt Lyn GitHub om de nieuwste release en downloadt die na jouw OK van GitHub. Dat is de enige verbinding die Lyn maakt, en de [privacyverklaring](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) van GitHub is erop van toepassing.
+Uit zichzelf niets. Als je Lyn › Zoek naar updates… kiest, vraagt Lyn GitHub om de nieuwste release en downloadt die na jouw OK van GitHub. Zolang je de optie hieronder niet inschakelt, is dat de enige verbinding die Lyn maakt, en de [privacyverklaring](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) van GitHub is erop van toepassing.
+
+‘Symbolen van projectwebsites’ (Instellingen › Algemeen) staat uit tot je het inschakelt. Staat het aan en open je een projectmap zonder symbool, dan downloadt Lyn er een van de website die in de projectbestanden staat en bewaart een kopie op je Mac. Die website ziet je IP-adres, zoals bij elk bezoek. Als je een ontwikkelserver draait, kan Lyn die om zijn symbool vragen; dat verzoek blijft op je Mac.
 
 De programma’s die je in Lyn draait, maken hun eigen verbindingen. Lyn ziet ze niet, logt ze niet en stuurt ze niet door; het tekent alleen de tekst die ze laten zien.
 
@@ -3276,7 +3294,9 @@ Kort sagt: Lyn samlar inte in något om dig. Den har inget konto, ingen telemetr
 
 ## Vad Lyn skickar över nätverket
 
-Ingenting på egen hand. När du väljer Lyn › Sök efter uppdateringar… frågar Lyn GitHub efter den senaste versionen och hämtar den från GitHub när du säger ok. Det är den enda anslutning Lyn gör, och GitHubs [integritetspolicy](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) gäller för den.
+Ingenting på egen hand. När du väljer Lyn › Sök efter uppdateringar… frågar Lyn GitHub efter den senaste versionen och hämtar den från GitHub när du säger ok. Om du inte slår på valet nedan är det den enda anslutning Lyn gör, och GitHubs [integritetspolicy](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) gäller för den.
+
+Symboler från projekts webbplatser (Inställningar › Allmänt) är av tills du slår på det. När det är på och du öppnar en projektmapp utan symbol hämtar Lyn en från webbplatsen som anges i projektets filer och sparar en kopia på din Mac. Webbplatsen ser din IP-adress, som vid alla besök. När du kör en utvecklingsserver kan Lyn fråga den efter dess symbol; den förfrågan stannar på din Mac.
 
 Programmen du kör i Lyn gör sina egna anslutningar. Lyn ser, loggar eller vidarebefordrar dem inte; den ritar bara texten de skriver ut.
 
@@ -3327,7 +3347,9 @@ Kort sagt: Lyn samler ikke inn noe om deg. Den har ingen konto, ingen telemetri 
 
 ## Hva Lyn sender over nettverket
 
-Ingenting av seg selv. Når du velger Lyn › Se etter oppdateringer…, spør Lyn GitHub om den nyeste utgivelsen og laster den ned fra GitHub når du sier ok. Det er den eneste tilkoblingen Lyn gjør, og GitHubs [personvernerklæring](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) gjelder for den.
+Ingenting av seg selv. Når du velger Lyn › Se etter oppdateringer…, spør Lyn GitHub om den nyeste utgivelsen og laster den ned fra GitHub når du sier ok. Med mindre du slår på valget nedenfor, er det den eneste tilkoblingen Lyn gjør, og GitHubs [personvernerklæring](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) gjelder for den.
+
+Symboler fra prosjekters nettsteder (Innstillinger › Generelt) er av til du slår det på. Når det er på og du åpner en prosjektmappe uten symbol, laster Lyn ned et fra nettstedet som står i prosjektets filer, og beholder en kopi på Macen. Nettstedet ser IP-adressen din, som ved ethvert besøk. Når du kjører en utviklingsserver, kan Lyn spørre den om symbolet dens; den forespørselen blir på Macen.
 
 Programmene du kjører i Lyn, gjør sine egne tilkoblinger. Lyn ser, logger eller videresender dem ikke; den tegner bare teksten de skriver ut.
 
@@ -3378,7 +3400,9 @@ Em resumo: o Lyn não coleta nada sobre você. Ele não tem conta, telemetria ne
 
 ## O que o Lyn envia pela rede
 
-Nada por conta própria. Quando você escolhe Lyn › Buscar Atualizações…, o Lyn pergunta ao GitHub pela versão mais recente e, com o seu OK, baixa a versão do GitHub. Essa é a única conexão que o Lyn faz, e a [declaração de privacidade](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) do GitHub se aplica a ela.
+Nada por conta própria. Quando você escolhe Lyn › Buscar Atualizações…, o Lyn pergunta ao GitHub pela versão mais recente e, com o seu OK, baixa a versão do GitHub. Se você não ativar a opção abaixo, essa é a única conexão que o Lyn faz, e a [declaração de privacidade](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) do GitHub se aplica a ela.
+
+“Ícones dos sites dos projetos” (Ajustes › Geral) fica desativado até você ativar. Quando está ativado e você abre a pasta de um projeto sem ícone, o Lyn baixa um do site indicado nos arquivos do projeto e guarda uma cópia no seu Mac. Esse site vê o seu endereço IP, como em qualquer visita. Quando você executa um servidor de desenvolvimento, o Lyn pode pedir o ícone a ele; essa requisição não sai do seu Mac.
 
 Os programas que você roda no Lyn fazem as próprias conexões. O Lyn não as vê, não as registra nem as repassa; ele só desenha o texto que eles imprimem.
 

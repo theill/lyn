@@ -51,7 +51,9 @@ open /Applications/Lyn.app
 
 ### Updating
 
-Lyn › Check for Updates… asks GitHub for the newest release, only when you choose it; Lyn makes no other network requests. On your OK it downloads the release, checks that it is signed by Lyn's developer and accepted by Gatekeeper, puts it in place of the running copy and restarts. Your shells keep running through the restart.
+Lyn › Check for Updates… asks GitHub for the newest release, only when you choose it. On your OK it downloads the release, checks that it is signed by Lyn's developer and accepted by Gatekeeper, puts it in place of the running copy and restarts. Your shells keep running through the restart.
+
+Lyn makes no other network requests unless you turn on Icons from project websites in Settings › General (`website_icons = true`), which downloads a project's favicon from the website its files name.
 
 With Homebrew, `brew upgrade --cask lyn` does the same. After a release, `scripts/cask.sh <version> --publish` points `packaging/homebrew/lyn.rb` at it and pushes it to the tap.
 
@@ -105,7 +107,7 @@ What changed recently is in [CHANGELOG.md](CHANGELOG.md).
 - More than one window: Shell › New Window (⌘N), or right-click a tab › Move Tab to New Window to take it and its running shells along. All windows and their tabs are saved with the workspace.
 - Tabs and up to 32 nested split panes per tab. Split the focused pane right or below from the keyboard or the pane's header. A row or column you haven't resized stays even as panes come and go; once you drag a divider, Lyn keeps your sizes.
 - Pane zoom: ⌘⇧↩, the header's zoom button or Window › Zoom Pane fills the tab with one pane and restores the layout underneath.
-- Real program and project icons in tabs and pane headers. At the shell prompt or when running a dev server (`bin/dev`, `rails s`, `npm run dev`, `vite`, `uvicorn`, …), Lyn automatically picks up your project's own site or app icon (`apple-touch-icon.png`, `icon.png`, `favicon.ico`, web manifests, `.lyn/icon.png`, or a cached favicon from `CNAME` / `package.json` `homepage` / live `localhost`). For running tools, Lyn checks `~/Library/Application Support/Lyn/icons/<program>.{png,icns,jpg}` first, then the app bundle the executable lives in, then an installed macOS app matching the program or a known CLI alias (`claude` → Claude.app, `code` → Visual Studio Code.app), and finally a built-in library of 126 vector icons covering 350+ CLI tools, languages, AI agents, editors, databases and versioned binaries (`python3.12`, `ruby`, `rvm`, `cargo`, `nvim`, `docker`, `psql`, `ssh`, …). Drop a PNG into that folder to override or add any program's icon.
+- Real program and project icons in tabs and pane headers. At the shell prompt or when running a dev server (`bin/dev`, `rails s`, `npm run dev`, `vite`, `uvicorn`, …), Lyn automatically picks up your project's own site or app icon (`apple-touch-icon.png`, `icon.png`, `favicon.ico`, web manifests, `.lyn/icon.png`, or the favicon of the dev server running on `localhost`). With Icons from project websites on (Settings › General, off by default), a project without an icon gets the favicon of the website in its `CNAME`, `.lyn-icon`, or `homepage` in `package.json` or `Cargo.toml`. For running tools, Lyn checks `~/Library/Application Support/Lyn/icons/<program>.{png,icns,jpg}` first, then the app bundle the executable lives in, then an installed macOS app matching the program or a known CLI alias (`claude` → Claude.app, `code` → Visual Studio Code.app), and finally a built-in library of 126 vector icons covering 350+ CLI tools, languages, AI agents, editors, databases and versioned binaries (`python3.12`, `ruby`, `rvm`, `cargo`, `nvim`, `docker`, `psql`, `ssh`, …). Drop a PNG into that folder to override or add any program's icon.
 - A zsh command journal with exit status, duration, directory, copy command, insert for editing, and captured output with copy support.
 - Command coloring while you type in zsh. A word in command position turns green once zsh can run it: PATH programs, builtins, aliases, functions and keywords. Set `LYN_COMMAND_STYLE` in your `.zshrc` to restyle it (for example `fg=cyan,bold`) or to `none` to turn it off. If you already load zsh-syntax-highlighting or fast-syntax-highlighting, Lyn leaves highlighting to it. Requires zsh 5.9, which macOS ships.
 - Up to 500 journal entries and 32 KiB of captured output per command. Truncation is visible. Captured output is reconstructed at 120 columns and is intended for ordinary command output, not a replay of interactive applications.
@@ -176,6 +178,8 @@ Every key is optional. A tab without a name is titled after its folder, and a mi
 | ⌘1…9 | Select tab |
 | ⌘⇧[ / ⌘⇧] | Previous / next tab (also accepts { / }) |
 | ⌘P | Command palette |
+| ⌘⇧I | Sync typing to every pane in the tab |
+| ⌘⇧E | Send the pane's last answer to another pane |
 | ⌘F | Search scrollback |
 | ⌘G | Open or close the git pane (gitglance) |
 | ⌘⇧H | Toggle command journal |

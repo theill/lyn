@@ -82,9 +82,10 @@ T = {
                     "Bracketed paste, com uma prévia antes de colar várias linhas"],
     "private_kicker": "Privacidade",
     "private_title": "Sem conta. Sem telemetria. Sem rede.",
-    "private_text": "O Lyn não faz requisições de rede por conta própria. Ele pergunta ao GitHub por uma versão mais "
-                    "nova quando você escolhe Buscar Atualizações, e em nenhum outro momento. O que você digita e o que "
-                    "seus programas imprimem fica entre você e eles.",
+    "private_text": "O Lyn não faz requisições de rede por conta própria. Ele pergunta ao GitHub por uma versão mais nova"
+                    " quando você escolhe Buscar Atualizações, e em nenhum outro momento, a menos que você permita baixar"
+                    " ícones dos sites dos seus projetos. O que você digita e o que seus programas imprimem fica entre "
+                    "você e eles.",
     "private_facts": ["Sem conta, sem estatísticas, sem web views",
                       "O registro de comandos fica na memória e some quando o painel é fechado",
                       "O auxiliar de shells só atende um Lyn assinado pelo desenvolvedor do Lyn",
@@ -117,7 +118,7 @@ T = {
         ("Funciona com o Claude Code?", "Sim. O Claude Code ganha seu próprio ícone na aba e no painel, Shift-Return "
                                         "funciona pelo protocolo de teclado do Kitty e o Lyn transforma os pedidos de "
                                         "atenção do Claude em notificações do macOS."),
-        ("O que está faltando?", "O Lyn está na versão 0.4 e se comporta como tal. Gráficos do Kitty e imagens Sixel "
+        ("O que está faltando?", "O Lyn está na versão 0.5 e se comporta como tal. Gráficos do Kitty e imagens Sixel "
                                  "ainda não existem, e a escrita da direita para a esquerda e outros sistemas de "
                                  "escrita complexos ainda precisam de trabalho."),
         ("Quem faz o Lyn?", "Peter Theill, na Dinamarca, como o terminal que ele mesmo usa todo dia. O Lyn faz parte "
@@ -128,16 +129,22 @@ T = {
     "cta_text": "Grátis · Código aberto · Nada sai do seu Mac.",
     "footer_tagline": "Um terminal tranquilo e rápido para Mac.",
     "privacy_seo_title": "Privacidade do Lyn – sem conta, sem telemetria, sem rede",
-    "privacy_seo_description": "O Lyn não coleta nada: sem conta, sem estatísticas e sem requisições de rede além da "
-                               "busca por atualizações que você inicia. Tudo fica no seu Mac.",
+    "privacy_seo_description": "O Lyn não coleta nada: sem conta, sem estatísticas e sem requisições de rede além das que você pede."
+                               " Tudo fica no seu Mac.",
     "privacy_title": "Política de privacidade",
     "privacy_lead": "Em resumo: o Lyn não coleta nada sobre você. Ele não tem conta, telemetria nem servidor próprio.",
     "privacy_body": [
         ("O que o Lyn envia pela rede", [
-            "Nada por conta própria. Quando você escolhe Lyn › Buscar Atualizações…, o Lyn pergunta ao GitHub pela "
-            "versão mais recente e, com o seu OK, baixa a versão do GitHub. Essa é a única conexão que o Lyn faz, e a "
-            "<a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
-            "declaração de privacidade</a> do GitHub se aplica a ela.",
+            "Nada por conta própria. Quando você escolhe Lyn › Buscar Atualizações…, o Lyn pergunta ao GitHub "
+            "pela versão mais recente e, com o seu OK, baixa a versão do GitHub. Se você não ativar a opção "
+            "abaixo, essa é a única conexão que o Lyn faz, e a <a "
+            "href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">declaração"
+            " de privacidade</a> do GitHub se aplica a ela.",
+            "“Ícones dos sites dos projetos” (Ajustes › Geral) fica desativado até você ativar. Quando está "
+            "ativado e você abre a pasta de um projeto sem ícone, o Lyn baixa um do site indicado nos arquivos do"
+            " projeto e guarda uma cópia no seu Mac. Esse site vê o seu endereço IP, como em qualquer visita. "
+            "Quando você executa um servidor de desenvolvimento, o Lyn pode pedir o ícone a ele; essa requisição "
+            "não sai do seu Mac.",
             "Os programas que você roda no Lyn fazem as próprias conexões. O Lyn não as vê, não as registra nem as "
             "repassa; ele só desenha o texto que eles imprimem.",
         ]),

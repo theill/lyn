@@ -180,9 +180,9 @@ TEXT = {
                         "Bracketed paste, with a preview before a multi-line paste"],
         "private_kicker": "Privacy",
         "private_title": "No account. No telemetry. No network.",
-        "private_text": "Lyn makes no network requests of its own. It asks GitHub for a newer version when you choose "
-                        "Check for Updates, and at no other time. What you type and what your programs print stays "
-                        "between you and them.",
+        "private_text": "Lyn makes no network requests of its own. It asks GitHub for a newer version when you choose Check "
+                        "for Updates, and at no other time, unless you let it fetch icons from your projects' websites. What "
+                        "you type and what your programs print stays between you and them.",
         "private_facts": ["No account, no analytics, no web views",
                           "The command journal lives in memory and goes when the pane closes",
                           "The shell helper only answers a Lyn signed by Lyn's developer",
@@ -212,7 +212,7 @@ TEXT = {
             ("Does it work with Claude Code?", "Yes. Claude Code gets its own icon in the tab and pane, Shift-Return "
                                                "works through the Kitty keyboard protocol, and Lyn turns Claude's "
                                                "requests for attention into macOS notifications."),
-            ("What's missing?", "Lyn is version 0.4 and behaves like one. Kitty graphics and Sixel images aren't there "
+            ("What's missing?", "Lyn is version 0.5 and behaves like one. Kitty graphics and Sixel images aren't there "
                                 "yet, and right-to-left and other complex scripts need work."),
             ("Who makes it?", "Peter Theill, in Denmark, as his own everyday terminal. Lyn is part of Lokal, small apps "
                               "that keep your data on your device."),
@@ -222,17 +222,22 @@ TEXT = {
         "cta_text": "Free · Open source · Nothing leaves your Mac.",
         "footer_tagline": "A quiet, quick terminal for the Mac.",
         "privacy_seo_title": "Lyn privacy policy – no account, no telemetry, no network",
-        "privacy_seo_description": "Lyn collects nothing: no account, no analytics and no network requests apart "
-                                   "from the update check you start. What it keeps stays on your Mac.",
+        "privacy_seo_description": "Lyn collects nothing: no account, no analytics and no network requests apart from those you ask for."
+                                   " What it keeps stays on your Mac.",
         "privacy_title": "Privacy policy",
         "privacy_lead": "In short: Lyn collects nothing about you. It has no account, no telemetry and no server of "
                         "its own.",
         "privacy_body": [
             ("What Lyn sends over the network", [
                 "Nothing by itself. When you choose Lyn › Check for Updates…, Lyn asks GitHub for the newest release "
-                "and, on your OK, downloads it from GitHub. That is the only connection Lyn makes, and GitHub's "
-                "<a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
-                "privacy statement</a> applies to it.",
+                "and, on your OK, downloads it from GitHub. Unless you turn on the option below, that is the only "
+                "connection Lyn makes, and GitHub's <a "
+                "href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">privacy"
+                " statement</a> applies to it.",
+                "Icons from project websites (Settings › General) is off until you turn it on. When it's on and you "
+                "open a project folder that has no icon, Lyn downloads one from the website named in the project's "
+                "files and keeps a copy on your Mac. That website sees your IP address, as with any visit. When you "
+                "run a development server, Lyn may ask it for its icon; that request stays on your Mac.",
                 "The programs you run in Lyn make their own connections. Lyn doesn't see, log or relay them; it only "
                 "draws the text they print.",
             ]),

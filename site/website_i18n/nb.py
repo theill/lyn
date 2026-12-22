@@ -82,8 +82,8 @@ T = {
     "private_kicker": "Personvern",
     "private_title": "Ingen konto. Ingen telemetri. Intet nettverk.",
     "private_text": "Lyn gjør ingen nettverkskall på egen hånd. Den spør GitHub om en nyere versjon når du velger Se "
-                    "etter oppdateringer, og ellers aldri. Det du skriver, og det programmene dine skriver ut, blir mellom deg "
-                    "og dem.",
+                    "etter oppdateringer, og går ellers bare på nettet hvis du lar den hente symboler fra nettstedene til"
+                    " prosjektene dine. Det du skriver, og det programmene dine skriver ut, blir mellom deg og dem.",
     "private_facts": ["Ingen konto, ingen statistikk, ingen nettvisninger",
                       "Kommandologgen ligger i minnet og forsvinner når panelet lukkes",
                       "Skallhjelperen svarer bare en Lyn som er signert av Lyns utvikler",
@@ -116,7 +116,7 @@ T = {
         ("Virker den med Claude Code?", "Ja. Claude Code får sitt eget ikon i fanen og panelet, Skift-Retur virker "
                                         "gjennom Kitty-tastaturprotokollen, og Lyn gjør Claudes forespørsler om "
                                         "oppmerksomhet om til varslinger i macOS."),
-        ("Hva mangler?", "Lyn er versjon 0.4 og oppfører seg deretter. Kitty-grafikk og Sixel-bilder er ikke på plass "
+        ("Hva mangler?", "Lyn er versjon 0.5 og oppfører seg deretter. Kitty-grafikk og Sixel-bilder er ikke på plass "
                          "ennå, og høyre-til-venstre og andre komplekse skriftsystemer trenger arbeid."),
         ("Hvem lager den?", "Peter Theill, i Danmark, som sin egen terminal til hverdags. Lyn er en del av Lokal, små "
                             "apper som holder dataene dine på enheten din."),
@@ -126,17 +126,22 @@ T = {
     "cta_text": "Gratis · Åpen kildekode · Ingenting forlater Macen.",
     "footer_tagline": "En rolig, rask terminal for Mac.",
     "privacy_seo_title": "Personvern i Lyn – ingen konto, telemetri eller nettverk",
-    "privacy_seo_description": "Lyn samler ikke inn noe: ingen konto, ingen statistikk og ingen nettverkskall utenom "
-                               "oppdateringssjekken du selv starter. Det den lagrer, blir på Macen.",
+    "privacy_seo_description": "Lyn samler ikke inn noe: ingen konto, ingen statistikk og ingen nettverkskall utenom dem du selv ber"
+                               " om. Det den lagrer, blir på Macen.",
     "privacy_title": "Personvernerklæring",
     "privacy_lead": "Kort sagt: Lyn samler ikke inn noe om deg. Den har ingen konto, ingen telemetri og ingen egen "
                     "server.",
     "privacy_body": [
         ("Hva Lyn sender over nettverket", [
-            "Ingenting av seg selv. Når du velger Lyn › Se etter oppdateringer…, spør Lyn GitHub om den nyeste utgivelsen "
-            "og laster den ned fra GitHub når du sier ok. Det er den eneste tilkoblingen Lyn gjør, og GitHubs "
-            "<a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
-            "personvernerklæring</a> gjelder for den.",
+            "Ingenting av seg selv. Når du velger Lyn › Se etter oppdateringer…, spør Lyn GitHub om den nyeste "
+            "utgivelsen og laster den ned fra GitHub når du sier ok. Med mindre du slår på valget nedenfor, er "
+            "det den eneste tilkoblingen Lyn gjør, og GitHubs <a "
+            "href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">personvernerklæring</a>"
+            " gjelder for den.",
+            "Symboler fra prosjekters nettsteder (Innstillinger › Generelt) er av til du slår det på. Når det er "
+            "på og du åpner en prosjektmappe uten symbol, laster Lyn ned et fra nettstedet som står i prosjektets"
+            " filer, og beholder en kopi på Macen. Nettstedet ser IP-adressen din, som ved ethvert besøk. Når du "
+            "kjører en utviklingsserver, kan Lyn spørre den om symbolet dens; den forespørselen blir på Macen.",
             "Programmene du kjører i Lyn, gjør sine egne tilkoblinger. Lyn ser, logger eller videresender dem ikke; "
             "den tegner bare teksten de skriver ut.",
         ]),

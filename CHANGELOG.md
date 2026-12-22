@@ -2,8 +2,16 @@
 
 All notable changes to Lyn. Dates are when the change landed on `main`.
 
-## Unreleased
+## 0.5.0 — 2026-12-22
 
+- Panes move by drag and drop. Drag a pane by its header onto another pane to swap them, onto one side of it to dock there, or to the outer edge of the tab to fill a whole column or row. A preview shows where it lands.
+- Synced panes. ⌘⇧I, or the button in the title bar, sends what you type and paste to every pane in the tab until you turn it off; git panes are left out.
+- Send an answer to another pane. ⌘⇧E, or ↗ in the pane header, takes the selection or a program's latest answer and puts it into another pane with a line asking for a second opinion. ⇧-click leaves that line out, ⌥-click copies the answer instead, and `cross_check_prefix` in `config.toml` changes the line.
+- Icons for more programs and for your projects. 126 built-in icons cover more than 350 command-line tools, and a prompt or dev server wears the project's own icon, found in its files or on the dev server running on your Mac.
+- Icons from project websites, in Settings › General, also downloads an icon from the website a project's files name when its folder has none. It is off until you turn it on, so Lyn still goes online only when you check for updates.
+- Tooltips, confirmations and update messages are native macOS ones, and a command's captured output opens in its own viewer with text you can select.
+- Quitting with a command running keeps the workspace. Confirming Quit saved it and then saved it again without its tabs, so the next Lyn opened one empty tab while the shells waited unseen.
+- Tabs a program writes while moving the cursor no longer push the rest of the line out of place.
 - Settings has a new look and two new pages. Each page is a set of grouped cards under headings, with tiles in Lyn's tab colours in the sidebar. General shows Lyn's version and build with Check for Updates and when Lyn last asked, the language picker and a button that opens the program icons folder. Notifications turns notifications for finished commands on or off and sets how long a command must run (10 seconds by default), and turns program notifications, the Dock bounce and the sound on or off.
 - Settings › Appearance picks the terminal font from the monospaced fonts Lyn can load and sets the line height (100–200 %), with a preview drawn as a Lyn pane.
 - Settings › Terminal sets the cursor: block, bar or underline, steady or blinking, and whether programs such as vim may change it. A program that resets its cursor gets your choice back.

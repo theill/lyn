@@ -82,9 +82,9 @@ T = {
                     "Bracketed Paste, mit einer Vorschau, bevor du mehrere Zeilen einfügst"],
     "private_kicker": "Datenschutz",
     "private_title": "Kein Konto. Keine Telemetrie. Kein Netzwerk.",
-    "private_text": "Lyn stellt von sich aus keine Netzwerkanfragen. Es fragt GitHub nach einer neueren Version, wenn "
-                    "du „Nach Updates suchen“ wählst, und sonst nie. Was du tippst und was deine Programme ausgeben, "
-                    "bleibt zwischen dir und ihnen.",
+    "private_text": "Lyn stellt von sich aus keine Netzwerkanfragen. Es fragt GitHub nach einer neueren Version, wenn du "
+                    "„Nach Updates suchen“ wählst, und geht sonst nur online, wenn du es Symbole von den Websites deiner "
+                    "Projekte laden lässt. Was du tippst und was deine Programme ausgeben, bleibt zwischen dir und ihnen.",
     "private_facts": ["Kein Konto, keine Analyse, keine Web-Views",
                       "Das Befehlsjournal liegt im Arbeitsspeicher und verschwindet, wenn der Bereich schließt",
                       "Der Shell-Helfer antwortet nur einem Lyn, das von Lyns Entwickler signiert ist",
@@ -116,7 +116,7 @@ T = {
         ("Funktioniert es mit Claude Code?", "Ja. Claude Code bekommt sein eigenes Icon im Tab und im Bereich, "
                                              "Shift-Return funktioniert über das Kitty-Tastaturprotokoll, und Lyn "
                                              "macht aus Claudes Bitten um Aufmerksamkeit macOS-Mitteilungen."),
-        ("Was fehlt noch?", "Lyn ist Version 0.4 und verhält sich auch so. Kitty-Grafiken und Sixel-Bilder gibt es "
+        ("Was fehlt noch?", "Lyn ist Version 0.5 und verhält sich auch so. Kitty-Grafiken und Sixel-Bilder gibt es "
                             "noch nicht, und Rechts-nach-links- und andere komplexe Schriften brauchen noch Arbeit."),
         ("Wer macht es?", "Peter Theill in Dänemark, als sein eigenes Terminal für jeden Tag. Lyn gehört zu Lokal, "
                           "kleinen Apps, die deine Daten auf deinem Gerät lassen."),
@@ -127,17 +127,23 @@ T = {
     "cta_text": "Kostenlos · Open Source · Nichts verlässt deinen Mac.",
     "footer_tagline": "Ein ruhiges, schnelles Terminal für den Mac.",
     "privacy_seo_title": "Datenschutz bei Lyn – ohne Konto, Telemetrie und Netzwerk",
-    "privacy_seo_description": "Lyn sammelt nichts: kein Konto, keine Analyse, keine Netzwerkanfragen außer der "
-                               "Update-Prüfung, die du startest. Was es speichert, bleibt auf deinem Mac.",
+    "privacy_seo_description": "Lyn sammelt nichts: kein Konto, keine Analyse, keine Netzwerkanfragen außer denen, die du selbst "
+                               "auslöst. Was es speichert, bleibt auf deinem Mac.",
     "privacy_title": "Datenschutzerklärung",
     "privacy_lead": "Kurz gesagt: Lyn sammelt nichts über dich. Es hat kein Konto, keine Telemetrie und keinen "
                     "eigenen Server.",
     "privacy_body": [
         ("Was Lyn über das Netzwerk sendet", [
-            "Von sich aus nichts. Wenn du Lyn › Nach Updates suchen … wählst, fragt Lyn GitHub nach der neuesten Version "
-            "und lädt sie nach deinem OK von GitHub. Das ist die einzige Verbindung, die Lyn herstellt, und dafür gilt "
-            "die <a href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">"
-            "Datenschutzerklärung</a> von GitHub.",
+            "Von sich aus nichts. Wenn du Lyn › Nach Updates suchen … wählst, fragt Lyn GitHub nach der neuesten "
+            "Version und lädt sie nach deinem OK von GitHub. Solange du die Option unten nicht einschaltest, ist "
+            "das die einzige Verbindung, die Lyn herstellt, und dafür gilt die <a "
+            "href=\"https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement\">Datenschutzerklärung</a>"
+            " von GitHub.",
+            "„Symbole von Projekt-Websites“ (Einstellungen › Allgemein) ist aus, bis du es einschaltest. Ist es "
+            "an und du öffnest einen Projektordner ohne Symbol, lädt Lyn eines von der Website, die in den "
+            "Projektdateien steht, und behält eine Kopie auf deinem Mac. Diese Website sieht deine IP-Adresse, "
+            "wie bei jedem Besuch. Wenn du einen Entwicklungsserver startest, fragt Lyn ihn eventuell nach seinem"
+            " Symbol; diese Anfrage bleibt auf deinem Mac.",
             "Die Programme, die du in Lyn ausführst, bauen ihre eigenen Verbindungen auf. Lyn sieht sie nicht, "
             "protokolliert sie nicht und leitet sie nicht weiter; es zeichnet nur den Text, den sie ausgeben.",
         ]),
