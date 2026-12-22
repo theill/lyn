@@ -45,7 +45,7 @@ zsh
 
 ~/code/lyn ❯ cargo test test result: ok. 11 passed
 
-Danes have a word for this sky. Kornmod is summer lightning too far away to hear, seen over the barley late in August. Lyn is the word for the lightning itself.
+Danish has an old word for this sky. Kornmod is summer lightning too far away to hear, seen over the grain in late August. Lyn is the word for the lightning itself.
 
 ## Quit. Reopen. Still running.
 

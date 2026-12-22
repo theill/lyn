@@ -33,8 +33,8 @@ TEXT_EN = {
     "closed": "Lyn has quit. All three shells are still running, and the dev server keeps answering.",
     "closed_one": "Lyn has quit. All three shells are still running, and the dev server has answered 1 more request.",
     "closed_many": "Lyn has quit. All three shells are still running, and the dev server has answered {n} more requests.",
-    "word": "Danes have a word for this sky. Kornmod is summer lightning too far away to hear, seen over the barley "
-            "late in August. Lyn is the word for the lightning itself.",
+    "word": "Danish has an old word for this sky. Kornmod is summer lightning too far away to hear, seen over the grain "
+            "in late August. Lyn is the word for the lightning itself.",
     "survive_title": "Quit. Reopen. Still running.",
     "survive": ["A small helper keeps your shells alive when Lyn quits, crashes or updates. Open Lyn within ten minutes "
                 "and every pane is back with its output: vim, the dev server, the agent you left mid-sentence.",
