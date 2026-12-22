@@ -5,103 +5,96 @@ T = {
     "description": "Lyn es un terminal gratis y de código abierto para macOS, en Rust: iconos reales en pestañas "
                    "y paneles, shells que sobreviven al reinicio y sin telemetría.",
     "og_tagline": "Un terminal tranquilo y rápido para Mac.",
-    "og_lines": ["Un terminal tranquilo", "y rápido para Mac."],
     "nav": [("#funciones", "Funciones"), ("#privacidad", "Privacidad"), ("#preguntas", "Preguntas")],
     "support": "Soporte", "privacy": "Privacidad", "nav_label": "Menú principal", "lang_label": "Idioma",
     "github": "GitHub",
-    "eyebrow": "Para Mac · Código abierto",
-    "promise": "Un terminal tranquilo y rápido.",
-    "lead": "Lyn mantiene la ventana en calma y pone delante lo que se ejecuta en ella. Cada pestaña y cada panel "
-            "muestran el icono real de su programa, tus shells siguen funcionando cuando cierras Lyn y nada sale de "
-            "tu Mac. Lyn significa «relámpago» en danés.",
-    "download": "Descargar para Mac", "download_sub": "Gratis · versión {version}",
-    "source": "Ver el código fuente", "source_sub": "Licencia MIT, en GitHub",
-    "or_brew": "O con Homebrew",
-    "copy": "Copiar", "copied": "Copiado",
-    "requirements": "macOS 12 o posterior · Apple Silicon e Intel · firmado y notarizado por Apple",
-    "shot_alt": {
-        "hero-light": "Lyn con tres pestañas en una barra redondeada y tres paneles: un git log, vim con su propio "
-                      "fondo oscuro y una ejecución de pruebas",
-        "hero-dark": "La misma ventana de Lyn con el aspecto oscuro",
-        "agents": "Claude Code en un panel, con el icono de Claude en la pestaña y en la cabecera del panel; una "
-                  "imagen en línea y emoji en color en el otro",
-        "quit": "Lyn pregunta «¿Salir de Lyn?»: aún hay un comando en marcha, y Lyn conserva tus shells diez minutos "
-                "después de cerrarse",
+    "field": {
+        "title_lines": ["Relámpago", "sin trueno."],
+        "lead": "Lyn es un terminal para Mac. Responde en 27 microsegundos, mantiene tus shells en marcha "
+                "cuando se cierra y no hace ruido con ninguna de las dos cosas.",
+        "download": "Descargar para Mac",
+        "brew": "Copiar comando de Homebrew",
+        "brew_done": "Comando copiado",
+        "quit": "Salir de Lyn",
+        "open": "Abrir Lyn",
+        "closed": "Lyn está cerrado. Las tres shells siguen en marcha y el servidor de desarrollo sigue "
+                  "respondiendo.",
+        "closed_one": "Lyn está cerrado. Las tres shells siguen en marcha y el servidor de desarrollo ha "
+                      "respondido a 1 petición más.",
+        "closed_many": "Lyn está cerrado. Las tres shells siguen en marcha y el servidor de desarrollo ha "
+                       "respondido a {n} peticiones más.",
+        "word": "Los daneses tienen una palabra para este cielo. Kornmod son los relámpagos de verano que "
+                "quedan demasiado lejos para oírse, sobre la cebada, a finales de agosto. Lyn es la palabra "
+                "para el relámpago mismo.",
+        "survive_title": "Cierra. Vuelve a abrir. Sigue en marcha.",
+        "survive": ["Un pequeño ayudante mantiene vivas tus shells cuando Lyn se cierra, falla o se "
+                    "actualiza. Vuelve a abrir Lyn antes de diez minutos y cada panel regresa con su salida: "
+                    "vim, el servidor de desarrollo, el agente que dejaste a media frase.",
+                    "También vuelven las pestañas, los nombres, los colores, las divisiones y las carpetas. "
+                    "Guarda una ventana como archivo de espacio de trabajo y añádelo al repositorio de tu "
+                    "proyecto."],
+        "icons_title": "Mira qué se ejecuta y dónde",
+        "icons_text": "Cada pestaña y cada panel llevan el icono del programa que se ejecuta dentro. Divide "
+                      "una pestaña y despliega una tarjeta por panel. Estos son {shown} de los {total} iconos"
+                      " incluidos; en el prompt, Lyn usa el de tu proyecto.",
+        "icons_label": "Escribe un comando o elige un icono",
+        "fast_title": "Respondido antes de que el sonido avance un centímetro",
+        "fast_text": "Los programas le hacen preguntas al terminal todo el día: dónde está el cursor, qué "
+                     "color es este. Lyn responde en 27 microsegundos. En ese tiempo, el trueno recorre 9 "
+                     "milímetros. Hasta aquí llega mientras cada terminal piensa.",
+        "fast_chart": "Distancia que recorre el sonido antes de que responda cada terminal",
+        "fast_bars": [("Lyn, 27 µs", "9 mm"), ("Ghostty, 44 µs", "15 mm"), ("Rex, 47 µs", "16 mm")],
+        "fast_notes": ["Desde que se abre hasta tener una shell lista para escribir pasan 141 milisegundos.",
+                       "Al imprimir 20.000 líneas hay empate. Los tres terminan con menos de 3 milisegundos "
+                       "de diferencia.",
+                       "Medianas, con los tres turnándose en el mismo Mac."],
+        "fast_link": "Cómo se midió, con los datos en bruto",
+        "look_title": ["Oscuro al anochecer,", "claro por la mañana"],
+        "look_text": "Lyn sigue a tu Mac entre el modo claro y el oscuro, o se queda en el que elijas.",
+        "look_drag": "Arrastra sobre el campo.",
+        "look_label": "Comparar el aspecto oscuro y el claro",
+        "look_light": "Lyn con tres pestañas en una barra redondeada y tres paneles: un git log, vim con su "
+                      "propio fondo oscuro y una ejecución de pruebas",
+        "look_dark": "La misma ventana de Lyn con el aspecto oscuro",
+        "sync_title": "Escribe una vez, ejecuta en todos los paneles",
+        "sync_text": "Pulsa ⌘⇧I y lo que escribas irá a todos los paneles de la pestaña hasta que vuelvas a "
+                     "pulsarlo. Pruébalo: haz clic en un panel y escribe.",
+        "synced": "Sinc.",
+        "sync_label": "Comando para {folder}",
+        "more": [("Pide una segunda opinión",
+                  "⌘⇧E toma la respuesta de un panel y se la plantea al agente de otro, preguntándole si es "
+                  "correcta."),
+                 ("Coge un panel y muévelo",
+                  "Arrastra un panel por su cabecera para intercambiarlo con otro, acoplarlo a un lado o "
+                  "darle una columna entera.")],
+        "just_title": "Lo que un terminal debería hacer sin más",
+        "just": ["Imágenes en línea y emoji en color, banderas y 👩‍💻 incluidos",
+                 "El protocolo de teclado de Kitty, para que Mayúsculas-Retorno llegue a Claude Code",
+                 "Un registro de comandos con el resultado de cada comando y cuánto tardó",
+                 "Una notificación cuando termina un comando largo en un panel que no ves",
+                 "Una búsqueda que encuentra coincidencias en líneas partidas y en todo el historial",
+                 "Los comandos se ponen en verde mientras los escribes, en cuanto zsh puede ejecutarlos",
+                 "Bracketed paste, con una vista previa antes de pegar varias líneas",
+                 "Doce idiomas, el español entre ellos"],
+        "keys_title": "Todo desde el teclado",
+        "keys": [("⌘ T", "Nueva pestaña"),
+                 ("⌘ D", "Dividir a la derecha"),
+                 ("⌘ ⇧ D", "Dividir abajo"),
+                 ("⌘ ⇧ ↩", "Ampliar un panel"),
+                 ("⌘ P", "Paleta de comandos"),
+                 ("⌘ F", "Buscar en el historial"),
+                 ("⌘ G", "Panel de Git"),
+                 ("⌘ ⇧ H", "Registro de comandos")],
+        "private_title": ["Nada sale", "de tu Mac"],
+        "private": ["No hay cuenta, ni telemetría, ni vistas web. Lyn se conecta cuando buscas "
+                    "actualizaciones y, fuera de eso, solo si le permites descargar iconos de los sitios web "
+                    "de tus proyectos.",
+                    "Lyn es gratis, con licencia MIT y sin versión de pago. Peter Theill lo hizo en Dinamarca"
+                    " como su propio terminal, y el código está ahí para que lo hagas tuyo."],
+        "private_link": "Leer la política de privacidad",
+        "end_title": ["Tranquilo, rápido,", "tuyo"],
+        "end_note": "Versión {version}, gratis, para macOS 12 o posterior",
     },
-    "icons_kicker": "Pestañas y paneles",
-    "icons_title": "Mira qué se ejecuta y dónde.",
-    "icons_text": "Cada pestaña lleva el nombre de lo que se ejecuta en ella y el icono de ese programa. Ejecuta "
-                  "claude y verás el de Claude; una pestaña con tres paneles despliega tres tarjetas pequeñas, una "
-                  "por panel.",
-    "icons_points": ["Los iconos salen de la app del programa, o de un PNG que dejas en la carpeta de iconos de Lyn",
-                     "Cada panel es una tarjeta redondeada con una cabecera para dividirlo, ampliarlo y cerrarlo",
-                     "Los paneles sin foco se ven atenuados, así que destaca aquel en el que escribes",
-                     "Las divisiones se reparten por igual hasta que arrastras tú un separador, con hasta 32 paneles "
-                     "por pestaña"],
-    "survive_kicker": "Las shells sobreviven",
-    "survive_title": "Cierra. Vuelve a abrir. Sigue en marcha.",
-    "survive_text": "Un pequeño ayudante mantiene tus shells en marcha cuando Lyn se cierra, falla o se actualiza. "
-                    "Abre Lyn de nuevo y cada panel vuelve con su salida: vim, tu servidor de desarrollo y el agente "
-                    "que dejaste a media frase están donde estaban.",
-    "survive_points": ["Pestañas, nombres, colores, divisiones y carpetas vuelven solos",
-                       "Se vuelven a mostrar los últimos 4 MB de salida de cada shell",
-                       "Actualizar Lyn lo reinicia sin cerrar ni una sola shell",
-                       "Guarda una ventana como archivo de espacio de trabajo y añádelo al repositorio de tu proyecto"],
-    "fast_kicker": "Rápido, y medido",
-    "fast_title": "Escrito en Rust, dibujado con Metal.",
-    "fast_text": "Lyn lee tu shell en su propio hilo, pinta solo lo que ha cambiado y responde a las preguntas de un "
-                 "programa desde el mismo hilo que las leyó. Con Lyn, Ghostty y Rex turnándose en el mismo Mac, "
-                 "estas son las medianas.",
-    "stats": [("27 µs", "para responder a una pregunta que un programa hace al terminal. Ghostty tardó 44 µs y Rex "
-                        "47 µs."),
-              ("141 ms", "desde que se abre hasta tener una shell lista para escribir."),
-              ("Empate", "al imprimir 20.000 líneas: los tres a menos de 3 ms entre sí.")],
-    "fast_link": "Cómo se midió, con los datos en bruto",
-    "look_kicker": "Claro y oscuro",
-    "look_title": "Los programas ponen el color.",
-    "look_text": "Lyn sigue a tu Mac entre el modo claro y el oscuro, o se queda en el que elijas. Un programa a "
-                 "pantalla completa que pinta su propio fondo, como vim con un esquema de colores oscuro, llena con "
-                 "él toda su tarjeta, cabecera incluida.",
-    "look_points": ["San Francisco para la interfaz, Menlo o la fuente que indiques para el terminal",
-                    "Seis colores discretos para marcar una pestaña, y nada más que llame la atención",
-                    "Una ventana de ajustes nativa y una barra de menús nativa con todos los comandos"],
-    "keys_kicker": "Primero, el teclado",
-    "keys_title": "Todo está a un atajo de distancia.",
-    "keys": [(["⌘", "T"], "Nueva pestaña"), (["⌘", "D"], "Dividir a la derecha"), (["⌘", "⇧", "D"], "Dividir abajo"),
-             (["⌘", "⇧", "↩"], "Ampliar un panel"), (["⌘", "P"], "Paleta de comandos"),
-             (["⌘", "F"], "Buscar en el historial"), (["⌘", "G"], "Panel de Git"),
-             (["⌘", "⇧", "H"], "Registro de comandos")],
-    "more_kicker": "Y además",
-    "more_title": "Lo que un terminal debería hacer sin más.",
-    "more_points": ["Imágenes en línea y emoji en color, banderas y 👩‍💻 incluidos",
-                    "El protocolo de teclado de Kitty, para que Mayúsculas-Retorno llegue a Claude Code",
-                    "Un registro de comandos con el resultado de cada comando y cuánto tardó",
-                    "Una notificación cuando termina un comando largo en un panel que no ves",
-                    "Una búsqueda que encuentra coincidencias en líneas partidas y en todo el historial",
-                    "Más de una ventana; mueve una pestaña a una nueva, con sus shells",
-                    "Suelta archivos en la ventana para escribir sus rutas",
-                    "Los comandos se ponen en verde mientras los escribes, en cuanto zsh puede ejecutarlos",
-                    "Bracketed paste, con una vista previa antes de pegar varias líneas"],
-    "private_kicker": "Privacidad",
-    "private_title": "Sin cuenta. Sin telemetría. Sin red.",
-    "private_text": "Lyn no hace peticiones de red por su cuenta. Pregunta a GitHub si hay una versión nueva cuando "
-                    "eliges Buscar actualizaciones, y en ningún otro momento, salvo que le permitas descargar iconos de "
-                    "los sitios web de tus proyectos. Lo que escribes y lo que imprimen tus programas queda entre tú y "
-                    "ellos.",
-    "private_facts": ["Sin cuenta, sin estadísticas, sin vistas web",
-                      "El registro de comandos vive en memoria y desaparece al cerrar el panel",
-                      "El ayudante de shells solo responde a un Lyn firmado por el desarrollador de Lyn",
-                      "Las actualizaciones se comprueban con la firma de Lyn y con Gatekeeper antes de instalarse"],
-    "private_link": "Leer la política de privacidad",
-    "price_title": "Un terminal, no una suscripción.",
-    "price_lines": ["Lyn es gratis y de código abierto.",
-                    "Sin cuenta, sin versión de pago, nada guardado para más adelante. El código está en GitHub con "
-                    "licencia MIT, y todo lo que hay en él es lo que se ejecuta en tu Mac."],
-    "selfware_title": "Hecho para una persona. Tuyo para desmontarlo.",
-    "selfware_text": "Lyn empezó como el terminal de Peter, hecho a la medida de su forma de trabajar, y ya era su "
-                     "terminal de cada día dos horas después de la primera línea. Él lo llama selfware: software "
-                     "hecho para uno mismo. Es de código abierto para que puedas construir el tuyo a partir de él: "
-                     "las incidencias y las pull requests son bienvenidas, y un fork también.",
     "faq_title": "Preguntas y respuestas",
     "faq": [
         ("¿Cuánto cuesta Lyn?", "Nada. Lyn es gratis y de código abierto con licencia MIT, sin cuenta y sin versión "
@@ -126,8 +119,6 @@ T = {
                             "Lokal, apps pequeñas que guardan tus datos en tu dispositivo."),
     ],
     "faq_more": f'¿Otra cosa? Consulta <a href="/support">Soporte</a> o abre una incidencia en <a href="{REPO}/issues">GitHub</a>.',
-    "cta_title": "Tranquilo, rápido, tuyo.",
-    "cta_text": "Gratis · Código abierto · Nada sale de tu Mac.",
     "footer_tagline": "Un terminal tranquilo y rápido para Mac.",
     "privacy_seo_title": "Privacidad de Lyn – sin cuenta, sin telemetría, sin red",
     "privacy_seo_description": "Lyn no recoge nada: sin cuenta, sin estadísticas y sin peticiones de red salvo las que tú pides. "

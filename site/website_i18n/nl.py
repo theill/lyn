@@ -5,101 +5,93 @@ T = {
     "description": "Lyn is een gratis opensourceterminal voor macOS in Rust: echte programma-iconen in tabbladen en "
                    "panelen, shells die een herstart overleven, geen telemetrie.",
     "og_tagline": "Een rustige, snelle terminal voor de Mac.",
-    "og_lines": ["Een rustige, snelle", "terminal voor de Mac."],
     "nav": [("#functies", "Functies"), ("#privacy", "Privacy"), ("#vragen", "Vragen")],
     "support": "Support", "privacy": "Privacy", "nav_label": "Hoofdmenu", "lang_label": "Taal",
     "github": "GitHub",
-    "eyebrow": "Voor de Mac · Open source",
-    "promise": "Een rustige, snelle terminal.",
-    "lead": "Lyn houdt het venster rustig en zet voorop wat erin draait. Elk tabblad en elk paneel toont het echte "
-            "icoon van zijn programma, je shells blijven draaien als Lyn stopt, en niets verlaat je Mac. Lyn is Deens "
-            "voor bliksem.",
-    "download": "Download voor de Mac", "download_sub": "Gratis · versie {version}",
-    "source": "Bekijk de broncode", "source_sub": "MIT-licentie, op GitHub",
-    "or_brew": "Of met Homebrew",
-    "copy": "Kopieer", "copied": "Gekopieerd",
-    "requirements": "macOS 12 of nieuwer · Apple Silicon en Intel · ondertekend en genotariseerd door Apple",
-    "shot_alt": {
-        "hero-light": "Lyn met drie tabbladen in een afgeronde balk en drie panelen: een git log, vim met zijn eigen "
-                      "donkere achtergrond, en een testrun",
-        "hero-dark": "Hetzelfde Lyn-venster in donkere weergave",
-        "agents": "Claude Code in één paneel, met het icoon van Claude in het tabblad en de paneelkop; een afbeelding "
-                  "en kleuremoji in het andere",
-        "quit": "Lyn vraagt ‘Lyn stoppen?’: er draait nog een opdracht, en Lyn bewaart je shells tien minuten nadat het "
-                "is gestopt",
+    "field": {
+        "title_lines": ["Bliksem zonder", "donder."],
+        "lead": "Lyn is een terminal voor de Mac. Hij antwoordt in 27 microseconden, houdt je shells "
+                "draaiende als hij stopt, en maakt over geen van beide lawaai.",
+        "download": "Download voor de Mac",
+        "brew": "Kopieer Homebrew-opdracht",
+        "brew_done": "Opdracht gekopieerd",
+        "quit": "Stop Lyn",
+        "open": "Open Lyn",
+        "closed": "Lyn is gestopt. Alle drie de shells draaien nog, en de dev-server blijft antwoorden.",
+        "closed_one": "Lyn is gestopt. Alle drie de shells draaien nog, en de dev-server heeft nog 1 verzoek "
+                      "beantwoord.",
+        "closed_many": "Lyn is gestopt. Alle drie de shells draaien nog, en de dev-server heeft nog {n} "
+                       "verzoeken beantwoord.",
+        "word": "Weerlicht heet het, als het eind augustus boven het graan bliksemt en de donder te ver weg "
+                "is om te horen. De Denen noemen het kornmod. En lyn is hun woord voor de bliksem zelf.",
+        "survive_title": "Afsluiten. Heropenen. Draait nog.",
+        "survive": ["Een kleine helper houdt je shells in leven als Lyn stopt, crasht of wordt bijgewerkt. "
+                    "Open Lyn binnen tien minuten opnieuw en elk paneel is terug met zijn uitvoer: vim, de "
+                    "dev-server en de agent die je midden in een zin achterliet.",
+                    "Tabbladen, namen, kleuren, splitsingen en mappen komen ook terug. Bewaar een venster als"
+                    " werkruimtebestand en commit het bij je project."],
+        "icons_title": "Zie wat waar draait",
+        "icons_text": "Elk tabblad en elk paneel draagt het icoon van het programma dat erin draait. Splits "
+                      "een tabblad en het waaiert uit in één kaartje per paneel. Dit zijn {shown} van de "
+                      "{total} ingebouwde iconen. Bij de prompt gebruikt Lyn dat van je project.",
+        "icons_label": "Typ een opdracht of kies een icoon",
+        "fast_title": "Beantwoord voordat het geluid een centimeter ver is",
+        "fast_text": "Programma’s stellen de terminal de hele dag vragen: waar staat de cursor, welke kleur "
+                     "is dit. Lyn antwoordt in 27 microseconden. In die tijd komt de donder 9 millimeter ver."
+                     " Zo ver komt hij terwijl elke terminal nadenkt.",
+        "fast_chart": "Zo ver komt geluid voordat elke terminal antwoordt",
+        "fast_bars": [("Lyn, 27 µs", "9 mm"), ("Ghostty, 44 µs", "15 mm"), ("Rex, 47 µs", "16 mm")],
+        "fast_notes": ["Van starten tot een shell waarin je kunt typen duurt 141 milliseconden.",
+                       "Bij het printen van 20.000 regels is het gelijkspel. Alle drie zijn binnen 3 "
+                       "milliseconden van elkaar klaar.",
+                       "Medianen, met de drie om beurten op dezelfde Mac."],
+        "fast_link": "Hoe er gemeten is, met de ruwe cijfers",
+        "look_title": ["Donker in de schemer,", "licht in de ochtend"],
+        "look_text": "Lyn volgt je Mac tussen licht en donker, of blijft bij wat jij kiest.",
+        "look_drag": "Sleep over het veld.",
+        "look_label": "Vergelijk donkere en lichte weergave",
+        "look_light": "Lyn met drie tabbladen in een afgeronde balk en drie panelen: een git log, vim met "
+                      "zijn eigen donkere achtergrond, en een testrun",
+        "look_dark": "Hetzelfde Lyn-venster in donkere weergave",
+        "sync_title": "Eén keer typen, in elk paneel uitvoeren",
+        "sync_text": "Druk op ⌘⇧I en wat je typt gaat naar elk paneel in het tabblad, tot je er nog eens op "
+                     "drukt. Probeer het: klik op een paneel en typ.",
+        "synced": "Sync",
+        "sync_label": "Opdracht voor {folder}",
+        "more": [("Vraag een tweede mening",
+                  "⌘⇧E neemt het antwoord uit het ene paneel en legt het voor aan de agent in een ander, met "
+                  "de vraag of het klopt."),
+                 ("Pak een paneel op en verplaats het",
+                  "Sleep een paneel aan zijn kop om het met een ander te wisselen, aan één kant vast te "
+                  "zetten of een hele kolom te geven.")],
+        "just_title": "Wat een terminal gewoon moet kunnen",
+        "just": ["Afbeeldingen in de tekst en kleuremoji, vlaggen en 👩‍💻 inbegrepen",
+                 "Het Kitty-toetsenbordprotocol, zodat Shift-Return bij Claude Code aankomt",
+                 "Een opdrachtjournaal met het resultaat van elke opdracht en hoe lang die duurde",
+                 "Een melding als een lange opdracht klaar is in een paneel dat je niet ziet",
+                 "Zoeken dat treffers vindt over afgebroken regels heen en in de hele scrollback",
+                 "Opdrachten worden groen terwijl je typt, zodra zsh ze kan uitvoeren",
+                 "Bracketed paste, met een voorbeeld voordat je meerdere regels plakt",
+                 "Twaalf talen, waaronder Nederlands"],
+        "keys_title": "Alles vanaf het toetsenbord",
+        "keys": [("⌘ T", "Nieuw tabblad"),
+                 ("⌘ D", "Rechts splitsen"),
+                 ("⌘ ⇧ D", "Onder splitsen"),
+                 ("⌘ ⇧ ↩", "Paneel inzoomen"),
+                 ("⌘ P", "Opdrachtpalet"),
+                 ("⌘ F", "Scrollback doorzoeken"),
+                 ("⌘ G", "Git-paneel"),
+                 ("⌘ ⇧ H", "Opdrachtjournaal")],
+        "private_title": ["Niets verlaat", "je Mac"],
+        "private": ["Er is geen account, geen telemetrie en geen webweergave. Lyn gaat online als je naar "
+                    "updates zoekt, en verder alleen als je het symbolen van je projectwebsites laat ophalen.",
+                    "Lyn is gratis onder de MIT-licentie en heeft geen betaalde versie. Peter Theill maakte "
+                    "het in Denemarken als zijn eigen terminal, en de broncode ligt klaar zodat jij er de "
+                    "jouwe van kunt maken."],
+        "private_link": "Lees het privacybeleid",
+        "end_title": ["Rustig, snel,", "van jou"],
+        "end_note": "Versie {version}, gratis, voor macOS 12 of nieuwer",
     },
-    "icons_kicker": "Tabbladen en panelen",
-    "icons_title": "Zie wat waar draait.",
-    "icons_text": "Elk tabblad heet naar wat erin draait en draagt het eigen icoon van dat programma. Start claude en je "
-                  "krijgt dat van Claude; een tabblad met drie panelen waaiert uit in drie kleine kaartjes, één per "
-                  "paneel.",
-    "icons_points": ["Iconen komen uit de app van het programma, of uit een PNG die je in de iconenmap van Lyn zet",
-                     "Elk paneel is een afgeronde kaart met een kop om te splitsen, in te zoomen en te sluiten",
-                     "Panelen zonder focus zijn vervaagd, zodat het paneel waarin je typt opvalt",
-                     "Splitsingen blijven gelijk tot je zelf een scheidingslijn versleept, tot 32 panelen per tabblad"],
-    "survive_kicker": "Shells blijven",
-    "survive_title": "Afsluiten. Heropenen. Draait nog.",
-    "survive_text": "Een kleine helper houdt je shells draaiende als Lyn stopt, crasht of wordt bijgewerkt. Open Lyn "
-                    "opnieuw en elk paneel is terug met zijn uitvoer: vim, je dev-server en de agent die je midden in "
-                    "een zin achterliet, staan waar ze stonden.",
-    "survive_points": ["Tabbladen, namen, kleuren, splitsingen en mappen komen vanzelf terug",
-                       "De laatste 4 MB uitvoer van elke shell is weer te zien",
-                       "Een update herstart Lyn zonder ook maar één shell te beëindigen",
-                       "Bewaar een venster als werkruimtebestand en commit het bij je project"],
-    "fast_kicker": "Snel, en gemeten",
-    "fast_title": "Geschreven in Rust, getekend met Metal.",
-    "fast_text": "Lyn leest je shell op een eigen thread, tekent alleen wat er veranderd is, en beantwoordt de vragen "
-                 "van een programma vanaf de thread die ze las. Met Lyn, Ghostty en Rex om beurten op dezelfde Mac "
-                 "zijn dit de medianen.",
-    "stats": [("27 µs", "om de vraag van een programma aan de terminal te beantwoorden. Ghostty deed er 44 µs over, "
-                        "Rex 47 µs."),
-              ("141 ms", "van starten tot een shell waarin je kunt typen."),
-              ("Gelijk", "bij het printen van 20.000 regels: alle drie binnen 3 ms van elkaar.")],
-    "fast_link": "Hoe er gemeten is, met de ruwe cijfers",
-    "look_kicker": "Licht en donker",
-    "look_title": "Programma’s bepalen de kleur.",
-    "look_text": "Lyn volgt je Mac tussen licht en donker, of blijft bij wat jij kiest. Een programma dat het hele "
-                 "paneel vult en zijn eigen achtergrond tekent, zoals vim met een donker kleurenschema, kleurt er zijn "
-                 "hele kaart mee, kop en al.",
-    "look_points": ["San Francisco voor de interface, Menlo of elk lettertype dat je noemt voor de terminal",
-                    "Zes rustige kleuren om een tabblad te markeren, en verder niets dat schreeuwt",
-                    "Native instellingen en een native menubalk met elke opdracht erin"],
-    "keys_kicker": "Toetsenbord eerst",
-    "keys_title": "Alles zit één sneltoets ver.",
-    "keys": [(["⌘", "T"], "Nieuw tabblad"), (["⌘", "D"], "Rechts splitsen"), (["⌘", "⇧", "D"], "Onder splitsen"),
-             (["⌘", "⇧", "↩"], "Paneel inzoomen"), (["⌘", "P"], "Opdrachtpalet"), (["⌘", "F"], "Scrollback doorzoeken"),
-             (["⌘", "G"], "Git-paneel"), (["⌘", "⇧", "H"], "Opdrachtjournaal")],
-    "more_kicker": "Verder nog",
-    "more_title": "Wat een terminal gewoon moet kunnen.",
-    "more_points": ["Afbeeldingen in de tekst en kleuremoji, vlaggen en 👩‍💻 inbegrepen",
-                    "Het Kitty-toetsenbordprotocol, zodat Shift-Return bij Claude Code aankomt",
-                    "Een opdrachtjournaal met het resultaat van elke opdracht en hoe lang die duurde",
-                    "Een melding als een lange opdracht klaar is in een paneel dat je niet ziet",
-                    "Zoeken dat treffers vindt over afgebroken regels heen en in de hele scrollback",
-                    "Meer dan één venster; verplaats een tabblad naar een nieuw venster, shells en al",
-                    "Sleep bestanden op het venster om hun paden te typen",
-                    "Opdrachten worden groen terwijl je typt, zodra zsh ze kan uitvoeren",
-                    "Bracketed paste, met een voorbeeld voordat je meerdere regels plakt"],
-    "private_kicker": "Privacy",
-    "private_title": "Geen account. Geen telemetrie. Geen netwerk.",
-    "private_text": "Lyn doet uit zichzelf geen netwerkverzoeken. Het vraagt GitHub om een nieuwere versie als je ‘Zoek "
-                    "naar updates’ kiest, en gaat verder alleen online als je het symbolen van je projectwebsites laat "
-                    "ophalen. Wat je typt en wat je programma’s laten zien, blijft tussen jou en hen.",
-    "private_facts": ["Geen account, geen analytics, geen webviews",
-                      "Het opdrachtjournaal staat in het geheugen en verdwijnt als het paneel sluit",
-                      "De shellhelper antwoordt alleen een Lyn dat door de ontwikkelaar van Lyn is ondertekend",
-                      "Updates worden getoetst aan de handtekening van Lyn en aan Gatekeeper voordat ze worden "
-                      "geïnstalleerd"],
-    "private_link": "Lees het privacybeleid",
-    "price_title": "Een terminal, geen abonnement.",
-    "price_lines": ["Lyn is gratis, en open source.",
-                    "Geen account, geen betaalde versie, niets dat voor later wordt achtergehouden. De code staat onder "
-                    "MIT-licentie op GitHub, en alles erin is wat er op je Mac draait."],
-    "selfware_title": "Gemaakt voor één persoon. Aan jou om uit elkaar te halen.",
-    "selfware_text": "Lyn begon als Peters eigen terminal, gevormd naar hoe hij werkt, en was twee uur na de eerste "
-                     "regel zijn dagelijkse terminal. Hij noemt het selfware: software voor jezelf. Het is open source, "
-                     "zodat je er je eigen versie van kunt bouwen: issues en pull requests zijn welkom, en een fork "
-                     "ook.",
     "faq_title": "Vragen en antwoorden",
     "faq": [
         ("Wat kost Lyn?", "Niets. Lyn is gratis en open source onder de MIT-licentie, zonder account en zonder "
@@ -125,8 +117,6 @@ T = {
     ],
     "faq_more": f'Iets anders? Kijk bij <a href="/support">Support</a> of open een issue op '
                 f'<a href="{REPO}/issues">GitHub</a>.',
-    "cta_title": "Rustig, snel, van jou.",
-    "cta_text": "Gratis · Open source · Niets verlaat je Mac.",
     "footer_tagline": "Een rustige, snelle terminal voor de Mac.",
     "privacy_seo_title": "Privacybeleid van Lyn – geen account, telemetrie of netwerk",
     "privacy_seo_description": "Lyn verzamelt niets: geen account, geen analytics en geen netwerkverzoeken behalve die waar je zelf "

@@ -6,106 +6,97 @@ T = {
     "description": "Lyn est un terminal gratuit et open source pour macOS, écrit en Rust : vraies icônes des "
                    "programmes dans les onglets, shells qui survivent aux redémarrages.",
     "og_tagline": "Un terminal calme et rapide pour Mac.",
-    "og_lines": ["Un terminal calme", "et rapide pour Mac."],
     "nav": [("#fonctions", "Fonctions"), ("#confidentialite", "Confidentialité"), ("#questions", "Questions")],
     "support": "Assistance", "privacy": "Confidentialité", "nav_label": "Menu principal", "lang_label": "Langue",
     "github": "GitHub",
-    "eyebrow": "Pour Mac · Open source",
-    "promise": "Un terminal calme et rapide.",
-    "lead": "Lyn garde la fenêtre calme et met en avant ce qui s’y exécute. Chaque onglet et chaque volet affiche la "
-            "vraie icône de son programme, vos shells continuent de tourner quand Lyn quitte, et rien ne quitte votre "
-            "Mac. Lyn signifie « éclair » en danois.",
-    "download": "Télécharger pour Mac", "download_sub": "Gratuit · version {version}",
-    "source": "Voir le code source", "source_sub": "Licence MIT, sur GitHub",
-    "or_brew": "Ou avec Homebrew",
-    "copy": "Copier", "copied": "Copié",
-    "requirements": "macOS 12 ou ultérieur · Apple Silicon et Intel · signé et notarié par Apple",
-    "shot_alt": {
-        "hero-light": "Lyn avec trois onglets dans une barre arrondie et trois volets : un git log, vim avec son "
-                      "propre fond sombre, et une série de tests",
-        "hero-dark": "La même fenêtre de Lyn en apparence sombre",
-        "agents": "Claude Code dans un volet, avec l’icône de Claude dans l’onglet et dans l’en-tête du volet ; une "
-                  "image et des emoji en couleur dans l’autre",
-        "quit": "Lyn demande « Quitter Lyn ? » : une commande tourne encore, et Lyn garde vos shells dix minutes après "
-                "avoir quitté",
+    "field": {
+        "title_lines": ["L’éclair sans", "le tonnerre."],
+        "lead": "Lyn est un terminal pour Mac. Il répond en 27 microsecondes, garde vos shells en vie quand "
+                "il quitte, et ne fait de bruit ni pour l’un ni pour l’autre.",
+        "download": "Télécharger pour Mac",
+        "brew": "Copier la commande Homebrew",
+        "brew_done": "Commande copiée",
+        "quit": "Quitter Lyn",
+        "open": "Ouvrir Lyn",
+        "closed": "Lyn a quitté. Les trois shells tournent toujours, et le serveur de développement continue "
+                  "de répondre.",
+        "closed_one": "Lyn a quitté. Les trois shells tournent toujours, et le serveur de développement a "
+                      "répondu à 1 requête de plus.",
+        "closed_many": "Lyn a quitté. Les trois shells tournent toujours, et le serveur de développement a "
+                       "répondu à {n} requêtes de plus.",
+        "word": "Les Danois ont un mot pour ce ciel. Kornmod : des éclairs d’été trop lointains pour qu’on "
+                "les entende, au-dessus de l’orge, à la fin du mois d’août. Lyn est le mot pour l’éclair "
+                "lui-même.",
+        "survive_title": "Quittez. Rouvrez. Ça tourne encore.",
+        "survive": ["Un petit processus auxiliaire garde vos shells en vie quand Lyn quitte, plante ou se met"
+                    " à jour. Rouvrez Lyn dans les dix minutes et chaque volet revient avec sa sortie : vim, "
+                    "le serveur de développement, l’agent laissé au milieu d’une phrase.",
+                    "Onglets, noms, couleurs, divisions et dossiers reviennent aussi. Enregistrez une fenêtre"
+                    " dans un fichier d’espace de travail et ajoutez-le au dépôt de votre projet."],
+        "icons_title": "Voyez ce qui tourne où",
+        "icons_text": "Chaque onglet et chaque volet porte l’icône du programme qui y tourne. Divisez un "
+                      "onglet et il déploie une carte par volet. Voici {shown} des {total} icônes intégrées ;"
+                      " à l’invite, Lyn prend celle de votre projet.",
+        "icons_label": "Tapez une commande ou choisissez une icône",
+        "fast_title": "La réponse arrive avant que le son ait fait un centimètre",
+        "fast_text": "Les programmes interrogent le terminal toute la journée : où est le curseur, quelle est"
+                     " cette couleur. Lyn répond en 27 microsecondes. Pendant ce temps, le tonnerre parcourt "
+                     "9 millimètres. Voici jusqu’où il va pendant que chaque terminal réfléchit.",
+        "fast_chart": "Distance parcourue par le son avant la réponse de chaque terminal",
+        "fast_bars": [("Lyn, 27 µs", "9 mm"), ("Ghostty, 44 µs", "15 mm"), ("Rex, 47 µs", "16 mm")],
+        "fast_notes": ["Du lancement à un shell prêt pour votre saisie, il faut 141 millisecondes.",
+                       "Pour afficher 20 000 lignes, c’est l’égalité. Les trois finissent à moins de 3 "
+                       "millisecondes d’écart.",
+                       "Médianes, les trois tournant à tour de rôle sur le même Mac."],
+        "fast_link": "Comment c’est mesuré, avec les chiffres bruts",
+        "look_title": ["Sombre au crépuscule,", "clair au matin"],
+        "look_text": "Lyn suit votre Mac entre clair et sombre, ou reste sur celui que vous choisissez.",
+        "look_drag": "Faites glisser sur le champ.",
+        "look_label": "Comparer les apparences sombre et claire",
+        "look_light": "Lyn avec trois onglets dans une barre arrondie et trois volets : un git log, vim avec "
+                      "son propre fond sombre, et une série de tests",
+        "look_dark": "La même fenêtre de Lyn en apparence sombre",
+        "sync_title": "Tapez une fois, exécutez dans chaque volet",
+        "sync_text": "Appuyez sur ⌘⇧I et ce que vous tapez va dans tous les volets de l’onglet, jusqu’à ce "
+                     "que vous appuyiez de nouveau. Essayez : cliquez sur un volet et tapez.",
+        "synced": "Sync",
+        "sync_label": "Commande pour {folder}",
+        "more": [("Demandez un second avis",
+                  "⌘⇧E prend la réponse d’un volet et la soumet à l’agent d’un autre, en lui demandant si "
+                  "elle est juste."),
+                 ("Prenez un volet et déplacez-le",
+                  "Faites glisser un volet par son en-tête pour l’échanger avec un autre, l’ancrer sur un "
+                  "côté ou lui donner toute une colonne.")],
+        "just_title": "Ce qu’un terminal devrait faire, tout simplement",
+        "just": ["Images dans le texte et emoji en couleur, drapeaux et 👩‍💻 compris",
+                 "Le protocole clavier de Kitty, pour que Maj-Retour arrive jusqu’à Claude Code",
+                 "Un journal des commandes avec le résultat de chaque commande et sa durée",
+                 "Une notification quand une longue commande se termine dans un volet que vous ne voyez pas",
+                 "Une recherche qui trouve les correspondances à travers les lignes repliées et dans tout "
+                 "l’historique",
+                 "Les commandes passent au vert pendant la saisie, dès que zsh peut les exécuter",
+                 "Le collage encadré (bracketed paste), avec un aperçu avant de coller plusieurs lignes",
+                 "Douze langues, dont le français"],
+        "keys_title": "Tout depuis le clavier",
+        "keys": [("⌘ T", "Nouvel onglet"),
+                 ("⌘ D", "Diviser à droite"),
+                 ("⌘ ⇧ D", "Diviser en dessous"),
+                 ("⌘ ⇧ ↩", "Agrandir un volet"),
+                 ("⌘ P", "Palette de commandes"),
+                 ("⌘ F", "Chercher dans l’historique"),
+                 ("⌘ G", "Volet Git"),
+                 ("⌘ ⇧ H", "Journal des commandes")],
+        "private_title": ["Rien ne quitte", "votre Mac"],
+        "private": ["Pas de compte, pas de télémétrie, pas de vue web. Lyn se connecte quand vous recherchez "
+                    "des mises à jour, et sinon seulement si vous l’autorisez à télécharger les icônes des "
+                    "sites web de vos projets.",
+                    "Lyn est gratuit, sous licence MIT, sans offre payante. Peter Theill l’a créé au Danemark"
+                    " pour en faire son propre terminal, et le code source est là pour que vous en fassiez le"
+                    " vôtre."],
+        "private_link": "Lire la politique de confidentialité",
+        "end_title": ["Calme, rapide,", "à vous"],
+        "end_note": "Version {version}, gratuit, pour macOS 12 ou ultérieur",
     },
-    "icons_kicker": "Onglets et volets",
-    "icons_title": "Voyez ce qui tourne où.",
-    "icons_text": "Chaque onglet porte le nom de ce qui s’y exécute, avec l’icône de ce programme. Lancez claude et "
-                  "vous obtenez celle de Claude ; un onglet à trois volets déploie trois petites cartes, une par "
-                  "volet.",
-    "icons_points": ["Les icônes viennent de l’app du programme, ou d’un PNG que vous déposez dans le dossier "
-                     "d’icônes de Lyn",
-                     "Chaque volet est une carte arrondie, avec un en-tête pour le diviser, l’agrandir et le fermer",
-                     "Les volets inactifs sont estompés, pour que celui où vous tapez ressorte",
-                     "Les divisions restent égales jusqu’à ce que vous déplaciez vous-même un séparateur, jusqu’à "
-                     "32 volets par onglet"],
-    "survive_kicker": "Les shells survivent",
-    "survive_title": "Quittez. Rouvrez. Ça tourne encore.",
-    "survive_text": "Un petit processus auxiliaire garde vos shells en vie quand Lyn quitte, plante ou se met à jour. "
-                    "Rouvrez Lyn et chaque volet revient avec sa sortie : vim, votre serveur de développement et "
-                    "l’agent que vous avez laissé au milieu d’une phrase sont là où vous les aviez laissés.",
-    "survive_points": ["Onglets, noms, couleurs, divisions et dossiers reviennent d’eux-mêmes",
-                       "Les 4 derniers MB de sortie de chaque shell s’affichent à nouveau",
-                       "Une mise à jour redémarre Lyn sans fermer un seul shell",
-                       "Enregistrez une fenêtre dans un fichier d’espace de travail et ajoutez-le au dépôt de votre "
-                       "projet"],
-    "fast_kicker": "Rapide, et mesuré",
-    "fast_title": "Écrit en Rust, dessiné avec Metal.",
-    "fast_text": "Lyn lit votre shell sur son propre thread, ne redessine que ce qui a changé, et répond aux questions "
-                 "d’un programme depuis le thread qui les a lues. Lyn, Ghostty et Rex ont tourné à tour de rôle sur "
-                 "le même Mac ; voici les médianes.",
-    "stats": [("27 µs", "pour répondre à la question d’un programme au terminal. Ghostty a mis 44 µs, Rex 47 µs."),
-              ("141 ms", "du lancement à un shell prêt pour votre saisie."),
-              ("Égalité", "pour afficher 20 000 lignes : les trois à moins de 3 ms l’un de l’autre.")],
-    "fast_link": "Comment c’est mesuré, avec les chiffres bruts",
-    "look_kicker": "Clair et sombre",
-    "look_title": "Les programmes choisissent la couleur.",
-    "look_text": "Lyn suit votre Mac entre clair et sombre, ou reste sur celui que vous choisissez. Un programme qui "
-                 "occupe tout le volet et peint son propre fond, comme vim avec un thème sombre, en remplit toute sa "
-                 "carte, en-tête compris.",
-    "look_points": ["San Francisco pour l’interface, Menlo ou la police de votre choix pour le terminal",
-                    "Six couleurs discrètes pour marquer un onglet, et rien d’autre qui crie",
-                    "Des réglages natifs et une barre des menus native avec toutes les commandes"],
-    "keys_kicker": "Le clavier d’abord",
-    "keys_title": "Tout est à un raccourci près.",
-    "keys": [(["⌘", "T"], "Nouvel onglet"), (["⌘", "D"], "Diviser à droite"), (["⌘", "⇧", "D"], "Diviser en dessous"),
-             (["⌘", "⇧", "↩"], "Agrandir un volet"), (["⌘", "P"], "Palette de commandes"),
-             (["⌘", "F"], "Chercher dans l’historique"), (["⌘", "G"], "Volet Git"),
-             (["⌘", "⇧", "H"], "Journal des commandes")],
-    "more_kicker": "Et aussi",
-    "more_title": "Ce qu’un terminal devrait faire, tout simplement.",
-    "more_points": ["Images dans le texte et emoji en couleur, drapeaux et 👩‍💻 compris",
-                    "Le protocole clavier de Kitty, pour que Maj-Retour arrive jusqu’à Claude Code",
-                    "Un journal des commandes avec le résultat de chaque commande et sa durée",
-                    "Une notification quand une longue commande se termine dans un volet que vous ne voyez pas",
-                    "Une recherche qui trouve les correspondances à travers les lignes repliées et dans tout "
-                    "l’historique",
-                    "Plusieurs fenêtres ; déplacez un onglet dans une nouvelle, shells compris",
-                    "Déposez des fichiers sur la fenêtre pour taper leurs chemins",
-                    "Les commandes passent au vert pendant la saisie, dès que zsh peut les exécuter",
-                    "Le collage encadré (bracketed paste), avec un aperçu avant de coller plusieurs lignes"],
-    "private_kicker": "Confidentialité",
-    "private_title": "Pas de compte. Pas de télémétrie. Pas de réseau.",
-    "private_text": "Lyn ne fait aucune requête réseau de lui-même. Il demande à GitHub s’il existe une version plus "
-                    "récente quand vous choisissez « Rechercher les mises à jour », et à aucun autre moment, sauf si vous"
-                    " l’autorisez à télécharger les icônes des sites web de vos projets. Ce que vous tapez et ce "
-                    "qu’affichent vos programmes reste entre vous et eux.",
-    "private_facts": ["Pas de compte, pas de mesure d’audience, pas de vues web",
-                      "Le journal des commandes reste en mémoire et disparaît à la fermeture du volet",
-                      "Le processus auxiliaire des shells ne répond qu’à un Lyn signé par le développeur de Lyn",
-                      "Les mises à jour sont vérifiées par la signature de Lyn et par Gatekeeper avant d’être "
-                      "installées"],
-    "private_link": "Lire la politique de confidentialité",
-    "price_title": "Un terminal, pas un abonnement.",
-    "price_lines": ["Lyn est gratuit, et open source.",
-                    "Pas de compte, pas d’offre payante, rien de gardé pour plus tard. Le code est sous licence MIT sur "
-                    "GitHub, et tout ce qu’il contient est ce qui tourne sur votre Mac."],
-    "selfware_title": "Fait pour une personne. À vous de le démonter.",
-    "selfware_text": "Lyn est né comme le terminal personnel de Peter, façonné selon sa manière de travailler, et il "
-                     "est devenu son terminal de tous les jours deux heures après la première ligne. Peter appelle ça "
-                     "du selfware : un logiciel fait pour soi. Lyn est open source pour que vous puissiez en tirer le "
-                     "vôtre : les issues et les pull requests sont les bienvenues, un fork aussi.",
     "faq_title": "Questions et réponses",
     "faq": [
         ("Combien coûte Lyn ?", "Rien. Lyn est gratuit et open source sous licence MIT, sans compte ni version "
@@ -135,8 +126,6 @@ T = {
     ],
     "faq_more": f'Autre chose ? Consultez la page <a href="/support">Assistance</a> ou ouvrez une issue sur '
                 f'<a href="{REPO}/issues">GitHub</a>.',
-    "cta_title": "Calme, rapide, à vous.",
-    "cta_text": "Gratuit · Open source · Rien ne quitte votre Mac.",
     "footer_tagline": "Un terminal calme et rapide pour Mac.",
     "privacy_seo_title": "Confidentialité de Lyn – sans compte, télémétrie ni réseau",
     "privacy_seo_description": "Lyn ne collecte rien : pas de compte, pas d’analytics, aucune requête réseau hormis celles que vous "

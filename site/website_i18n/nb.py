@@ -6,98 +6,94 @@ T = {
     "description": "Lyn er en gratis terminal for macOS med åpen kildekode, skrevet i Rust: programmenes egne ikoner i "
                    "faner og paneler, skall som overlever omstart, ingen konto.",
     "og_tagline": "En rolig, rask terminal for Mac.",
-    "og_lines": ["En rolig, rask", "terminal for Mac."],
     "nav": [("#funksjoner", "Funksjoner"), ("#personvern", "Personvern"), ("#sporsmal", "Spørsmål")],
     "support": "Støtte", "privacy": "Personvern", "nav_label": "Hovedmeny", "lang_label": "Språk",
     "github": "GitHub",
-    "eyebrow": "For Mac · Åpen kildekode",
-    "promise": "En rolig, rask terminal.",
-    "lead": "Lyn holder vinduet rolig og setter det som kjører i det, først. Hver fane og hvert panel viser "
-            "programmets eget ikon, skallene dine fortsetter å kjøre når Lyn avsluttes, og ingenting forlater Macen. "
-            "Lyn betyr det samme på dansk som på norsk.",
-    "download": "Last ned for Mac", "download_sub": "Gratis · versjon {version}",
-    "source": "Se kildekoden", "source_sub": "MIT-lisens, på GitHub",
-    "or_brew": "Eller med Homebrew",
-    "copy": "Kopier", "copied": "Kopiert",
-    "requirements": "macOS 12 eller nyere · Apple Silicon og Intel · signert og notarisert av Apple",
-    "shot_alt": {
-        "hero-light": "Lyn med tre faner i en avrundet list og tre paneler: en git-logg, vim med sin egen mørke "
-                      "bakgrunn og en testkjøring",
-        "hero-dark": "Det samme Lyn-vinduet i mørk modus",
-        "agents": "Claude Code i det ene panelet med Claudes ikon i fanen og panelets topplinje; et bilde og "
-                  "farge-emoji i det andre",
-        "quit": "Lyn spør «Avslutte Lyn?»: en kommando kjører fortsatt, og Lyn tar vare på skallene dine i ti minutter "
-                "etter at det er avsluttet",
+    "field": {
+        "title_lines": ["Lyn uten", "torden."],
+        "lead": "Lyn er en terminal for Mac. Den svarer på 27 mikrosekunder, holder skallene dine i gang når "
+                "den avsluttes, og er helt stille om begge deler.",
+        "download": "Last ned for Mac",
+        "brew": "Kopier Homebrew-kommandoen",
+        "brew_done": "Kommandoen er kopiert",
+        "quit": "Avslutt Lyn",
+        "open": "Åpne Lyn",
+        "closed": "Lyn er avsluttet. Alle tre skallene kjører fortsatt, og utviklingsserveren svarer som før.",
+        "closed_one": "Lyn er avsluttet. Alle tre skallene kjører fortsatt, og utviklingsserveren har besvart"
+                      " 1 forespørsel til.",
+        "closed_many": "Lyn er avsluttet. Alle tre skallene kjører fortsatt, og utviklingsserveren har "
+                       "besvart {n} forespørsler til.",
+        "word": "Sent i august kan det lyne over kornet uten at du hører torden. Kornmo heter det på norsk, "
+                "kornmod på dansk. Uværet er så langt unna at bare lyset når fram. Slik er Lyn ment: rask, og"
+                " helt stille.",
+        "survive_title": "Avslutt. Åpne igjen. Kjører fortsatt.",
+        "survive": ["En liten hjelper holder skallene dine i live når Lyn avsluttes, krasjer eller "
+                    "oppdateres. Åpne Lyn igjen innen ti minutter, så er hvert panel tilbake med utdataene "
+                    "sine: vim, utviklingsserveren og agenten du forlot midt i en setning.",
+                    "Faner, navn, farger, delinger og mapper kommer også tilbake. Lagre et vindu som en "
+                    "arbeidsområdefil, og commit den sammen med prosjektet ditt."],
+        "icons_title": "Se hva som kjører hvor",
+        "icons_text": "Hver fane og hvert panel bærer ikonet til programmet som kjører der. Del en fane, så "
+                      "viser den ett kort per panel. Her er {shown} av de {total} innebygde ikonene. Ved "
+                      "ledeteksten bruker Lyn prosjektets eget.",
+        "icons_label": "Skriv en kommando, eller velg et ikon",
+        "fast_title": "Svaret er der før lyden har flyttet seg en centimeter",
+        "fast_text": "Programmer spør terminalen om noe hele dagen: hvor er markøren, hvilken farge er dette."
+                     " Lyn svarer på 27 mikrosekunder. På den tiden kommer tordenen 9 millimeter. Så langt "
+                     "kommer den mens hver terminal tenker.",
+        "fast_chart": "Så langt kommer lyden før hver terminal svarer",
+        "fast_bars": [("Lyn, 27 µs", "9 mm"), ("Ghostty, 44 µs", "15 mm"), ("Rex, 47 µs", "16 mm")],
+        "fast_notes": ["Fra oppstart til et skall som er klart til at du kan skrive, går det 141 "
+                       "millisekunder.",
+                       "Å skrive ut 20 000 linjer ender uavgjort. Alle tre er ferdige innenfor 3 "
+                       "millisekunder av hverandre.",
+                       "Medianer, med de tre på omgang på den samme Macen."],
+        "fast_link": "Slik ble det målt, med rådataene",
+        "look_title": ["Mørk i skumringen,", "lys om morgenen"],
+        "look_text": "Lyn følger Macen mellom lys og mørk modus, eller blir på den du velger.",
+        "look_drag": "Dra over åkeren.",
+        "look_label": "Sammenlign mørk og lys modus",
+        "look_light": "Lyn med tre faner i en avrundet list og tre paneler: en git-logg, vim med sin egen "
+                      "mørke bakgrunn og en testkjøring",
+        "look_dark": "Det samme Lyn-vinduet i mørk modus",
+        "sync_title": "Skriv én gang, kjør i alle paneler",
+        "sync_text": "Trykk ⌘⇧I, så går det du skriver, til alle panelene i fanen til du trykker igjen. Prøv:"
+                     " klikk på et panel og skriv.",
+        "synced": "Synk",
+        "sync_label": "Kommando for {folder}",
+        "more": [("Få en ny vurdering",
+                  "⌘⇧E tar svaret i ett panel og gir det til agenten i et annet, med spørsmål om det stemmer."),
+                 ("Ta et panel og flytt det",
+                  "Dra et panel i topplinjen for å bytte plass med et annet, feste det på én side eller gi "
+                  "det en hel kolonne.")],
+        "just_title": "Det en terminal bare skal klare",
+        "just": ["Bilder i teksten og farge-emoji, flagg og 👩‍💻 inkludert",
+                 "Kitty-tastaturprotokollen, så Skift-Retur kommer fram til Claude Code",
+                 "En kommandologg med resultatet av hver kommando og hvor lang tid den tok",
+                 "En varsling når en lang kommando blir ferdig i et panel du ikke ser",
+                 "Søk som finner treff på tvers av brutte linjer og i hele historikken",
+                 "Kommandoer blir grønne mens du skriver dem, så snart zsh kan kjøre dem",
+                 "Bracketed paste, med forhåndsvisning før du limer inn flere linjer",
+                 "Tolv språk, norsk bokmål er ett av dem"],
+        "keys_title": "Alt fra tastaturet",
+        "keys": [("⌘ T", "Ny fane"),
+                 ("⌘ D", "Del til høyre"),
+                 ("⌘ ⇧ D", "Del nedover"),
+                 ("⌘ ⇧ ↩", "Zoom et panel"),
+                 ("⌘ P", "Kommandopalett"),
+                 ("⌘ F", "Søk i historikken"),
+                 ("⌘ G", "Git-panel"),
+                 ("⌘ ⇧ H", "Kommandologg")],
+        "private_title": ["Ingenting forlater", "Macen din"],
+        "private": ["Det er ingen konto, ingen telemetri og ingen nettvisning. Lyn går på nettet når du ser "
+                    "etter oppdateringer, og ellers bare hvis du lar den hente symboler fra nettstedene til "
+                    "prosjektene dine.",
+                    "Lyn er gratis under MIT-lisensen og har ingen betalt versjon. Peter Theill laget den i "
+                    "Danmark som sin egen terminal, og kildekoden ligger der så du kan gjøre den til din."],
+        "private_link": "Les personvernerklæringen",
+        "end_title": ["Rolig, rask,", "din"],
+        "end_note": "Versjon {version}, gratis, for macOS 12 eller nyere",
     },
-    "icons_kicker": "Faner og paneler",
-    "icons_title": "Se hva som kjører hvor.",
-    "icons_text": "Hver fane heter det som kjører i den, og har programmets eget ikon. Kjør claude, så får du Claudes. "
-                  "En fane med tre paneler viser tre små kort, ett per panel.",
-    "icons_points": ["Ikonene kommer fra programmets app, eller fra en PNG du legger i Lyns ikonmappe",
-                     "Hvert panel er et avrundet kort med en topplinje der du deler, zoomer og lukker det",
-                     "Paneler uten fokus er dempet, så det du skriver i, skiller seg ut",
-                     "Delingene holder seg like store til du selv drar i en skillelinje, opptil 32 paneler per fane"],
-    "survive_kicker": "Skallene overlever",
-    "survive_title": "Avslutt. Åpne igjen. Kjører fortsatt.",
-    "survive_text": "En liten hjelper holder skallene dine i gang når Lyn avsluttes, krasjer eller oppdateres. Åpne Lyn "
-                    "igjen, så er hvert panel tilbake med utdataene sine: vim, utviklingsserveren din og agenten du "
-                    "forlot midt i en setning, er der de var.",
-    "survive_points": ["Faner, navn, farger, delinger og mapper kommer tilbake av seg selv",
-                       "De siste 4 MB av utdataene fra hvert skall vises igjen",
-                       "En oppdatering starter Lyn på nytt uten å avslutte ett eneste skall",
-                       "Lagre et vindu som en arbeidsområdefil, og commit den sammen med prosjektet ditt"],
-    "fast_kicker": "Rask, og målt",
-    "fast_title": "Skrevet i Rust, tegnet med Metal.",
-    "fast_text": "Lyn leser skallet ditt i en egen tråd, tegner bare det som er endret, og svarer på et programs "
-                 "spørsmål fra tråden som leste dem. Med Lyn, Ghostty og Rex på omgang på den samme Macen er dette "
-                 "medianene.",
-    "stats": [("27 µs", "for å svare på et programs spørsmål til terminalen. Ghostty brukte 44 µs, Rex 47 µs."),
-              ("141 ms", "fra oppstart til et skall som er klart til at du kan skrive."),
-              ("Uavgjort", "ved utskrift av 20 000 linjer: alle tre innenfor 3 ms av hverandre.")],
-    "fast_link": "Slik ble det målt, med rådataene",
-    "look_kicker": "Lys og mørk",
-    "look_title": "Programmene bestemmer fargen.",
-    "look_text": "Lyn følger Macen mellom lys og mørk modus, eller blir på den du velger. Et program i fullskjerm som "
-                 "maler sin egen bakgrunn, som vim med et mørkt fargeskjema, fyller hele kortet sitt med den, "
-                 "topplinjen også.",
-    "look_points": ["San Francisco for grensesnittet, Menlo eller hvilken som helst skrift du vil, for terminalen",
-                    "Seks rolige farger til å merke en fane, og ingenting annet som roper",
-                    "Et ekte Mac-vindu for Innstillinger og en ekte menylinje med alle kommandoene"],
-    "keys_kicker": "Tastaturet først",
-    "keys_title": "Alt er en snarvei unna.",
-    "keys": [(["⌘", "T"], "Ny fane"), (["⌘", "D"], "Del til høyre"), (["⌘", "⇧", "D"], "Del nedover"),
-             (["⌘", "⇧", "↩"], "Zoom et panel"), (["⌘", "P"], "Kommandopalett"), (["⌘", "F"], "Søk i historikken"),
-             (["⌘", "G"], "Git-panel"), (["⌘", "⇧", "H"], "Kommandologg")],
-    "more_kicker": "Også med",
-    "more_title": "Det en terminal bare skal klare.",
-    "more_points": ["Bilder i teksten og farge-emoji, flagg og 👩‍💻 inkludert",
-                    "Kitty-tastaturprotokollen, så Skift-Retur kommer fram til Claude Code",
-                    "En kommandologg med resultatet av hver kommando og hvor lang tid den tok",
-                    "En varsling når en lang kommando blir ferdig i et panel du ikke ser",
-                    "Søk som finner treff på tvers av brutte linjer og i hele historikken",
-                    "Flere vinduer; flytt en fane til et nytt, med skall og alt",
-                    "Slipp filer på vinduet for å skrive inn banene deres",
-                    "Kommandoer blir grønne mens du skriver dem, så snart zsh kan kjøre dem",
-                    "Bracketed paste, med forhåndsvisning før du limer inn flere linjer"],
-    "private_kicker": "Personvern",
-    "private_title": "Ingen konto. Ingen telemetri. Intet nettverk.",
-    "private_text": "Lyn gjør ingen nettverkskall på egen hånd. Den spør GitHub om en nyere versjon når du velger Se "
-                    "etter oppdateringer, og går ellers bare på nettet hvis du lar den hente symboler fra nettstedene til"
-                    " prosjektene dine. Det du skriver, og det programmene dine skriver ut, blir mellom deg og dem.",
-    "private_facts": ["Ingen konto, ingen statistikk, ingen nettvisninger",
-                      "Kommandologgen ligger i minnet og forsvinner når panelet lukkes",
-                      "Skallhjelperen svarer bare en Lyn som er signert av Lyns utvikler",
-                      "Oppdateringer kontrolleres mot Lyns signatur og Gatekeeper før de installeres"],
-    "private_link": "Les personvernerklæringen",
-    "price_title": "En terminal, ikke et abonnement.",
-    "price_lines": ["Lyn er gratis og har åpen kildekode.",
-                    "Ingen konto, ingen betalt versjon, ingenting holdt tilbake til senere. Koden ligger på GitHub "
-                    "under MIT-lisensen, og alt i den er det som kjører på Macen din."],
-    "selfware_title": "Laget for én person. Din å ta fra hverandre.",
-    "selfware_text": "Lyn begynte som Peters egen terminal, formet etter hvordan han jobber, og var terminalen han brukte "
-                     "hver dag to timer etter den første kodelinjen. Han kaller det selfware: programvare laget for seg "
-                     "selv. Den har åpen kildekode, så du kan bygge din egen ut fra den. Issues og pull requests er "
-                     "velkomne, og en fork er også velkommen.",
     "faq_title": "Spørsmål og svar",
     "faq": [
         ("Hva koster Lyn?", "Ingenting. Lyn er gratis og har åpen kildekode under MIT-lisensen, uten konto og uten "
@@ -122,8 +118,6 @@ T = {
                             "apper som holder dataene dine på enheten din."),
     ],
     "faq_more": f'Noe annet? Se <a href="/support">Støtte</a>, eller opprett en sak på <a href="{REPO}/issues">GitHub</a>.',
-    "cta_title": "Rolig, rask, din.",
-    "cta_text": "Gratis · Åpen kildekode · Ingenting forlater Macen.",
     "footer_tagline": "En rolig, rask terminal for Mac.",
     "privacy_seo_title": "Personvern i Lyn – ingen konto, telemetri eller nettverk",
     "privacy_seo_description": "Lyn samler ikke inn noe: ingen konto, ingen statistikk og ingen nettverkskall utenom dem du selv ber"
